@@ -84,6 +84,10 @@ public final class CombatNetwork {
             if(LuffyPowers.rooted(p)||CelestialPowers.rooted(p)||StringFruit.controlled(p)||PairPowers.rooted(p))return;
             if (!payload.validRequest() || !p.isAlive() || p.isSpectator()&&!DoorSpace.active(p)&&!NaturePowers.phased(p) || !(payload.action()==10&&(CelestialPowers.flying(p)||NaturePowers.flying(p))||payload.action()==12&&CelestialPowers.customMelee(p))&&!allow(p)) return;
             if(NaturePowers.phased(p)){if(payload.action()==5&&(payload.value()&3)==2)Creeperborn.say(p,NaturePowers.exitPhase(p,false)?"Reappeared!":"Find an open place to emerge.");return;}
+            if (payload.action() == 12 && Tremor.selected(p)) {
+                if ((payload.value() & 1) != 0) Tremor.clickPunch(p);
+                return;
+            }
             if(payload.action()==12){if(payload.value()>0&&!CelestialPowers.current(p).isEmpty())FormCarry.useSelected(p);CelestialPowers.basicButtons(p,payload.value());return;}
             if(payload.action()==10){ZoanPowers.input(p,payload.value());CelestialPowers.input(p,payload.value());NaturePowers.input(p,payload.value());ClimatePowers.input(p,payload.value());Azure.input(p,payload.value());return;}
             if(ClimatePowers.rooted(p))return;

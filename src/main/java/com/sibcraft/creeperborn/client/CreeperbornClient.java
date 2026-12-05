@@ -10,12 +10,26 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class CreeperbornClient implements ClientModInitializer {
     private boolean combat, fruit, checkedBindings;
-    private Element selected;private int selectedPower=-1;
+    private Element selected;
+    private static int selectedPower = -1;
+
+    public static boolean tryTremorPunch(Minecraft client) {
+        if (selectedPower != 13 || client.player == null || client.player.isSpectator()
+            || !client.player.getMainHandItem().isEmpty() || !ClientPlayNetworking.canSend(ControlPayload.TYPE)) return false;
+        var hit = client.hitResult;
+        if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return false;
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
+            && !(entityHit.getEntity() instanceof net.minecraft.world.entity.monster.Enemy)
+            && !(entityHit.getEntity() instanceof net.minecraft.world.entity.player.Player)) return false;
+        ClientPlayNetworking.send(new ControlPayload(12, 1));
+        return true;
+    }
     private int ticks, lastAirStep=-100;
     private final boolean[] held=new boolean[3];
     private boolean waitingForRelease;

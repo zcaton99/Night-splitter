@@ -17,6 +17,10 @@ import net.minecraft.world.phys.*;
 
 /** Quakes never edit blocks, fluids or explosions. All geometry is temporary display data. */
 public final class Tremor {
+    private static final int PUNCH_LIMIT = 9;
+    private static final int PUNCH_SPACING = 6;
+    private static final int PUNCH_REST = 30;
+
     private static final class State {Player owner;ServerLevel level;int held=-1;long press,heartbeat,recent=-1000;Vec3 last;Display.BlockDisplay charge,chargeOther,chargeCircle;}
     private static final class Pulse {Player owner;ServerLevel level;Vec3 from,to,normal;int age,duration,kind;double radius,width,height;float damage;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
     private static final class Slam {Player owner;ServerLevel level;int age;long ends;}
@@ -53,6 +57,44 @@ public final class Tremor {
     private static boolean weapon(Player p){String name=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()).getPath();return name.endsWith("_sword")||name.endsWith("_axe")||name.equals("trident")||name.equals("mace");}
     private static Vec3 heading(Player p){Vec3 v=p.getLookAngle().multiply(1,0,1).normalize();return v.lengthSqr()<.01?new Vec3(0,0,1):v;}
     private static Vec3 aim(Player p,double range){Vec3 a=p.getEyePosition(),b=a.add(p.getLookAngle().scale(range));var h=p.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return h.getType()==HitResult.Type.MISS?b:h.getLocation();}
+    public static boolean clickPunch(Player p) {
+        if (!usable(p) || !p.getMainHandItem().isEmpty() || p.getFoodData().getFoodLevel() <= 6
+            || LuffyPowers.rooted(p) || CelestialPowers.rooted(p) || NaturePowers.rooted(p)
+            || NaturePowers.phased(p) || PairPowers.rooted(p) || ClimatePowers.rooted(p)) return false;
+        long time = now(p);
+        if (time < saved(p, "cb_tremor_click_ready_")) return false;
+
+        FormCarry.useSelected(p);
+        int punches = (int) saved(p, "cb_tremor_click_count_") + 1;
+        boolean resting = punches >= PUNCH_LIMIT;
+        saved(p, "cb_tremor_click_count_", resting ? 0 : punches);
+        saved(p, "cb_tremor_click_ready_", time + (resting ? PUNCH_REST : PUNCH_SPACING));
+        quakePunch(p, scale(p, 4, 5, 6), scale(p, 5, 7, 9), .55, scale(p, 2, 3, 4), 10);
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+        p.causeFoodExhaustion(.15f);
+        credit(p);
+        if (resting) Creeperborn.say(p, "Quake punches recovering for 1.5s");
+        return true;
+    }
+
+    private static void quakePunch(Player p, double range, float damage, double knockback, float size, int duration) {
+        Vec3 start = p.getEyePosition();
+        Vec3 end = aim(p, range);
+        LivingEntity target = null;
+        double nearest = start.distanceTo(end);
+        for (var entity : p.level().getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(.6))) {
+            if (!enemy(p, entity)) continue;
+            var contact = entity.getBoundingBox().inflate(.4).clip(start, end);
+            if (contact.isPresent() && start.distanceTo(contact.get()) < nearest) {
+                target = entity;
+                nearest = start.distanceTo(contact.get());
+                end = contact.get();
+            }
+        }
+        if (target != null) hit(p, target, damage, p.getLookAngle().scale(knockback).add(0, .3, 0));
+        flash(p, end, p.getLookAngle(), size, 1, duration);
+    }
+
     public static void press(Player p,int move){if(!usable(p)||move<0||move>2)return;State s=state(p);if(s.held>=0)return;s.held=move;s.press=now(p);s.heartbeat=now(p)+15;}
     public static void heartbeat(Player p){State s=states.get(p.getUUID());if(s!=null)s.heartbeat=now(p)+15;}
     public static void cancelInput(Player p){State s=states.get(p.getUUID());if(s!=null){s.held=-1;if(s.charge!=null)s.charge.discard();if(s.chargeOther!=null)s.chargeOther.discard();if(s.chargeCircle!=null)s.chargeCircle.discard();s.charge=null;s.chargeOther=null;s.chargeCircle=null;}}
@@ -64,8 +106,11 @@ public final class Tremor {
         if(p.getFoodData().getFoodLevel()<=6)return "Eat before using Tremor.";
         ServerLevel level=(ServerLevel)p.level();Vec3 forward=heading(p);String result;int cooldown;
         if(move==0){
-            Vec3 end=aim(p,scale(p,5,7,9));
-            if(!hold){LivingEntity target=null;double nearest=p.getEyePosition().distanceTo(end);for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(p.getEyePosition(),end).inflate(.6))){if(!enemy(p,e))continue;var h=e.getBoundingBox().inflate(.4).clip(p.getEyePosition(),end);if(h.isPresent()&&p.getEyePosition().distanceTo(h.get())<nearest){target=e;end=h.get();nearest=p.getEyePosition().distanceTo(end);}}if(target!=null)hit(p,target,scale(p,7,10,14),p.getLookAngle().scale(1.2).add(0,.3,0));flash(p,end,p.getLookAngle(),scale(p,3,5,7),1,16);result=!weapon(p)?"Quake Punch — air shattered!":"Kabutowari — quake-coated strike!";cooldown=20;}
+            if(!hold){
+                quakePunch(p, scale(p, 5, 7, 9), scale(p, 7, 10, 14), 1.2, scale(p, 3, 5, 7), 16);
+                result=!weapon(p)?"Quake Punch — air shattered!":"Kabutowari — quake-coated strike!";
+                cooldown=20;
+            }
             else{Vec3 center=p.position().add(0,1,0);burst(p,center,scale(p,4,7,10),scale(p,12,18,26));Radial q=new Radial();q.owner=p;q.level=level;q.center=p.position().add(0,.35,0);q.starts=now(p);q.radius=scale(p,4,7,10);radials.add(q);radialGround(q);result="Gekishin!";cooldown=160;}
         }else if(move==1){
             if(!hold){pulse(p,p.getEyePosition().add(p.getLookAngle().scale(1)),p.getLookAngle(),scale(p,24,36,48),24,2,1.4,1.4,scale(p,7,10,14));result="Shock Ball!";cooldown=50;}
@@ -144,5 +189,5 @@ public final class Tremor {
         cancelInput(p);states.remove(p.getUUID());Slam s=slams.get(p.getUUID());if(s!=null)endSlam(s,false);for(Pulse q:List.copyOf(pulses))if(q.owner==p){if(q.visual!=null)q.visual.discard();pulses.remove(q);}}
     static void resetGrace(Player p){landing.remove(p.getUUID());}
     public static void clear(){for(State s:List.copyOf(states.values()))forget(s.owner);for(Pulse q:pulses)if(q.visual!=null)q.visual.discard();pulses.clear();radials.clear();slams.clear();for(Carry c:List.copyOf(carries.values()))endCarry(c);carries.clear();groundPieces.clear();for(Visual v:visuals.values())v.display().discard();visuals.clear();visualOwners.clear();landing.clear();moving.clear();}
-    public static String status(Player p){return unlocked(p)?"Tremor tier "+tier(p)+"/3 | Z Quake Punch/Gekishin | X Shock Ball/Seaquake | C Gurash/Island Shaking":"Tremor locked";}
+    public static String status(Player p){return unlocked(p)?"Tremor tier "+tier(p)+"/3 | Z Quake Punch/Gekishin | X Shock Ball/Seaquake | C Gurash/Island Shaking\nEmpty-hand left-click: 9 quake punches, then 1.5s rest":"Tremor locked";}
 }

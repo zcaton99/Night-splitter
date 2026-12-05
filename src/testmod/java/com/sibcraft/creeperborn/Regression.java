@@ -1224,6 +1224,18 @@ public final class Regression implements ModInitializer {
         for(int x=14;x<=66;x++)for(int z=14;z<=80;z++)for(int dy=11;dy<=30;dy++)level.setBlockAndUpdate(new BlockPos(x,(int)y+dy,z),dy==11?Blocks.STONE.defaultBlockState():Blocks.AIR.defaultBlockState());
         check(Tremor.consume(p,Relics.tremorFruit())&&Tremor.tier(p)==1&&CombatNetwork.selection(p)==13,"Tremor unique consumption and server controls");
         check(!Tremor.consume(player(level),Relics.tremorFruit())&&WaterRules.vulnerable(p),"Tremor ownership and water rules");FruitClaims.load(server);check(Tremor.unlocked(p),"Tremor claim survives world reload");
+        Zombie clickTarget = tremorTarget(level, 40, y+12, 43);
+        check(Tremor.clickPunch(p) && clickTarget.getHealth() == 195, "Tremor click punch hits a real target");
+        check(!Tremor.clickPunch(p), "Tremor click spam respects punch spacing");
+        clickTarget.discard();
+        for (int i = 1; i < 9; i++) {
+            clock(level, level.getGameTime() + 6);
+            check(Tremor.clickPunch(p), "Tremor combo permits punch " + (i + 1));
+        }
+        clock(level, level.getGameTime() + 29);
+        check(!Tremor.clickPunch(p), "Ninth punch starts a 30-tick rest");
+        clock(level, level.getGameTime() + 1);
+        check(Tremor.clickPunch(p), "Tremor chain restarts after 30 ticks");
         Zombie punch=tremorTarget(level,40,y+12,44);check(Tremor.cast(p,0,0).contains("Quake Punch")&&punch.getHealth()==193,"Quake punch damages real aimed target");check(Tremor.cast(p,0,0).contains("recovering"),"Punch cooldown enforced");punch.discard();
         clock(level,level.getGameTime()+25);p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.TRIDENT));Zombie weapon=tremorTarget(level,40,y+12,44);check(Tremor.cast(p,0,0).contains("Kabutowari")&&weapon.getHealth()==193,"Weapon-coated quake strike hits");weapon.discard();p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
         check(Tremor.cast(p,0,19).contains("one second"),"Gekishin requires compression");Zombie close=tremorTarget(level,42,y+12,42);check(Tremor.cast(p,0,20).equals("Gekishin!")&&close.getHealth()==188,"Gekishin damages immediate area");check(Tremor.radialCount()==1,"Gekishin schedules outward vibration ripples centered on caster");close.discard();

@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 @Mixin(Minecraft.class)
 public abstract class StringClientInteractionMixin {
     @Inject(method="startAttack",at=@At("HEAD"),cancellable=true)
-    private void creeperborn$stringAttack(CallbackInfoReturnable<Boolean> cir){if(com.sibcraft.creeperborn.client.LuffyControls.attack(Minecraft.getInstance())){cir.setReturnValue(false);return;}if(StringVisuals.controlling()){StringVisuals.attack();cir.setReturnValue(false);}}
+    private void creeperborn$stringAttack(CallbackInfoReturnable<Boolean> cir){if(com.sibcraft.creeperborn.client.CreeperbornClient.tryTremorPunch(Minecraft.getInstance())||com.sibcraft.creeperborn.client.LuffyControls.attack(Minecraft.getInstance())){cir.setReturnValue(false);return;}if(StringVisuals.controlling()){StringVisuals.attack();cir.setReturnValue(false);}}
     @Inject(method="continueAttack",at=@At("HEAD"),cancellable=true)
     private void creeperborn$stringBreak(boolean held,CallbackInfo ci){if(com.sibcraft.creeperborn.client.LuffyControls.attack(Minecraft.getInstance())){ci.cancel();return;}if(StringVisuals.controlling()){if(held)StringVisuals.attack();ci.cancel();}}
     @Inject(method="startUseItem",at=@At("HEAD"),cancellable=true)
