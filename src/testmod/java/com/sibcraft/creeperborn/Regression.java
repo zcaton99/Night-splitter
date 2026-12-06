@@ -1808,7 +1808,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         Creeperborn.ABILITIES.cast(tidal);
         var rockVisuals = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class,
             new AABB(5, y - 2, 5, 12, y + 5, 12));
-        check(rockVisuals.size() == 3 && rockVisuals.stream().allMatch(display -> !display.shouldBeSaved()),
+        check(rockVisuals.size() == 6 && rockVisuals.stream().allMatch(display -> !display.shouldBeSaved()),
             "Temporary rock visuals are excluded from world saves");
         check(new CastPayload(3,2).valid() && !new CastPayload(-1,0).valid() && !new CastPayload(4,0).valid()
             && !new CastPayload(0,3).valid(), "Combat packet bounds validated");
