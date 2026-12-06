@@ -161,13 +161,26 @@ public final class Regression implements ModInitializer {
         Zombie airborne = tremorTarget(level, 13.5, floor + 6, 22.5);
         Zombie unsupported = tremorTarget(level, 14.5, floor + 9, 24.5);
         BlockPos support = new BlockPos(13, (int)floor - 1, 22);
+        var previous = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        for (Zombie target : List.of(airborne, unsupported)) {
+            var column = target.blockPosition();
+            for (int drop = 0; drop <= 48; drop++) {
+                BlockPos pos = column.below(drop);
+                var block = level.getBlockState(pos);
+                if (!block.isAir()) {
+                    previous.put(pos, block);
+                    level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
         level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
         Mastery.grant(caster, Element.EARTH, 3);
         Progress.select(caster, Element.EARTH);
         var abilities = new Abilities();
         abilities.move(caster, 2);
         check(abilities.cast(caster).equals("Slab Shackles!") && Shackles.remaining(airborne) == 80
-            && Shackles.remaining(unsupported) == 0, "Airborne Shackles bind only where stone can anchor to real terrain");
+            && Shackles.remaining(unsupported) == 0, "Airborne Shackles bind only where stone can anchor: supported="
+                + Shackles.remaining(airborne) + ", unsupported=" + Shackles.remaining(unsupported));
 
         clock(level, level.getGameTime() + Rocks.RISE_TICKS);
         Shackles.tick();
@@ -183,6 +196,7 @@ public final class Regression implements ModInitializer {
         abilities.clear();
         airborne.discard();
         unsupported.discard();
+        previous.forEach(level::setBlockAndUpdate);
     }
 
     private void checkShackleArea(ServerLevel level) {
