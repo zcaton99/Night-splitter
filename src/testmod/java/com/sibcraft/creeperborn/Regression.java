@@ -1552,17 +1552,23 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
 
         clock(level,level.getGameTime()+160);
         magma.getFoodData().setFoodLevel(20);
-        for (int z=200; z<=232; z++) {
-            level.getChunk(220 >> 4, z >> 4);
-            for (int dy=12; dy<=16; dy++) level.setBlockAndUpdate(new BlockPos(220,(int)y+dy,z),Blocks.AIR.defaultBlockState());
+        magma.snapTo(243.5,y+12,220.5);
+        magma.setYRot(0);
+        magma.setXRot(0);
+        for (int z=220; z<=252; z++) {
+            level.setChunkForced(243 >> 4, z >> 4, true);
+            level.getChunk(243 >> 4, z >> 4);
+            for (int dy=11; dy<=16; dy++) level.setBlockAndUpdate(new BlockPos(243,(int)y+dy,z),Blocks.AIR.defaultBlockState());
         }
         check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts with no target in the lane");
         climateTicks(level,24,both);
-        boolean terminalBurst = level.getEntitiesOfClass(Display.BlockDisplay.class,
-            new net.minecraft.world.phys.AABB(218,y+11,228,222,y+17,232),
-            display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18")).size()==1;
-        check(ClimatePowers.shotCount()==0 && terminalBurst,"Eruption detonates once at the end of its open-air range: shot count="+ClimatePowers.shotCount()+", terminal burst="+terminalBurst);
+        var bursts = level.getEntitiesOfClass(Display.BlockDisplay.class, magma.getBoundingBox().inflate(34),
+            display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18"));
+        check(ClimatePowers.shotCount()==0 && bursts.size()==1 && Math.abs(bursts.getFirst().getZ()-250.5)<.1,
+            "Eruption detonates once at the end of its open-air range: shots="+ClimatePowers.shotCount()+", bursts="+
+                bursts.stream().map(Entity::position).toList());
         ClimatePowers.stopOwned(magma);
+        magma.snapTo(220,y+12,200);
 
         for (int z=207; z<=249; z++) {
             level.setBlockAndUpdate(new BlockPos(220,(int)y+11,z),Blocks.STONE.defaultBlockState());
