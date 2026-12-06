@@ -1,5 +1,8 @@
 package com.sibcraft.creeperborn;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -21,8 +24,41 @@ public final class TerrainSurface {
         return hit.getType() == HitResult.Type.BLOCK ? hit : null;
     }
 
-    static BlockHitResult at(Level level, Entity entity, Vec3 column) {
-        return below(level, entity, column.add(0, HEIGHT + .05, 0), HEIGHT * 2 + .1);
+    static List<BlockHitResult> layers(Level level, Vec3 column, int limit) {
+        BlockPos origin = BlockPos.containing(column);
+        if (!level.hasChunkAt(origin)) return List.of();
+        int top = Math.min(level.getMaxY(), origin.getY() + HEIGHT);
+        int bottom = Math.max(level.getMinY(), origin.getY() - HEIGHT - 1);
+        var layers = new ArrayList<BlockHitResult>();
+        var at = new BlockPos.MutableBlockPos();
+        // A roof and the exposed floor underneath it are different surfaces in the same column.
+        boolean openAbove = true;
+        for (int y = top; y >= bottom; y--) {
+            at.set(origin.getX(), y, origin.getZ());
+            var block = level.getBlockState(at);
+            if (block.isAir()) {
+                openAbove = true;
+                continue;
+            }
+            var from = new Vec3(column.x, y + 1.001, column.z);
+            var to = new Vec3(column.x, y - .001, column.z);
+            var shape = block.getCollisionShape(level, at);
+            var upper = shape.clip(from, to, at);
+            if (upper == null) {
+                openAbove = true;
+                continue;
+            }
+            if ((openAbove || upper.getLocation().y < y + .98)
+                    && Math.abs(upper.getLocation().y - column.y) <= HEIGHT) {
+                layers.add(new BlockHitResult(upper.getLocation(), upper.getDirection(), at.immutable(), false));
+            }
+            var lower = shape.clip(to, from, at);
+            openAbove = lower != null && lower.getLocation().y > y + .02;
+        }
+        layers.sort(Comparator.comparingDouble(hit -> Math.abs(hit.getLocation().y - column.y)));
+        if (layers.size() > limit) layers.subList(limit, layers.size()).clear();
+        layers.sort(Comparator.comparingDouble(hit -> hit.getLocation().y));
+        return layers;
     }
 
     static boolean nearFloor(Entity entity, double height) {

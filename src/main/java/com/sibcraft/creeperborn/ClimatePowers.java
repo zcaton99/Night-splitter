@@ -19,9 +19,10 @@ import net.minecraft.world.phys.*;
 
 /** Scripted ice/magma never place terrain, liquids or fire blocks. */
 public final class ClimatePowers {
+    public static final int FIELD_PATCH = 32;
     private static final class State{Player owner;ServerLevel level;String fruit;int held=-1,keys;long press,heartbeat,inputUntil,recent=-1000,slideEnds,cloakEnds,correction=-100;boolean slide,flying;double floor;Vec3 last,lastTrail;Field age,pool;Display.BlockDisplay charge,platform,cloak,column,armor;}
     private static final class Shot{Player owner;ServerLevel level;String fruit;Vec3 at,dir;int kind;float damage,frost,size;double remaining,splash;long ends;boolean ground;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
-    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind,visualRadius;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
+    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind,visualRadius;Set<UUID> hit=new HashSet<>();Map<Long,Display.BlockDisplay> patches=new HashMap<>();
     private static final class Frost{Player owner;LivingEntity target;ServerLevel level;float amount,integrity;long last,ends,resist,next;boolean oldNoAi,aiHeld,coffin;Display.BlockDisplay visual;}
     private static final class Meteor{Player owner;ServerLevel level;Vec3 from,peak,target;long starts;Display.BlockDisplay visual;}
     private record Visual(Player owner,Display.BlockDisplay display,long ends){}
@@ -113,17 +114,13 @@ public final class ClimatePowers {
         field.radius = radius;
         field.starts = now(player);
         field.ends = field.starts + duration;
-        field.visual = display(player, center, kind, duration + 1);
-        if (field.visual != null) {
-            // The anchor can sit above the terrain its mesh covers.
-            ((com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)field.visual).creeperborn$height(0);
-        }
         fields.add(field);
+        updateFieldPatches(field, 1);
         return field;
     }
     private static final net.minecraft.resources.Identifier AGE_SPEED=net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn","ice_age_speed");
     private static void ageSpeed(Player p,boolean active){var speed=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);if(speed==null)return;if(active&&!speed.hasModifier(AGE_SPEED))speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(AGE_SPEED,2,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));else if(!active&&speed.hasModifier(AGE_SPEED))speed.removeModifier(AGE_SPEED);}
-    private static void removeField(Field q){if(q==null)return;if(q.visual!=null)q.visual.discard();fields.remove(q);State s=states.get(q.owner.getUUID());if(s!=null){if(s.age==q){ageSpeed(q.owner,false);s.age=null;if(s.armor!=null)s.armor.discard();s.armor=null;}if(s.pool==q)s.pool=null;}}
+    private static void removeField(Field q){if(q==null)return;q.patches.values().forEach(Entity::discard);q.patches.clear();fields.remove(q);State s=states.get(q.owner.getUUID());if(s!=null){if(s.age==q){ageSpeed(q.owner,false);s.age=null;if(s.armor!=null)s.armor.discard();s.armor=null;}if(s.pool==q)s.pool=null;}}
     public static boolean rooted(LivingEntity e){if(!(e.level() instanceof ServerLevel))return e.getUUID().equals(clientPlayer)&&(clientFlags&4)!=0;Frost q=frost.get(e.getUUID());return q!=null&&q.ends>now(e);}
     public static boolean locked(LivingEntity e){if(moving.contains(e.getUUID()))return false;if(!(e.level() instanceof ServerLevel))return e.getUUID().equals(clientPlayer)&&(clientFlags&7)!=0;if(moving.contains(e.getUUID()))return false;State s=states.get(e.getUUID());return rooted(e)||s!=null&&(s.slide||s.flying);}
     public static boolean sliding(Player p){State s=states.get(p.getUUID());return s!=null&&s.slide;}
@@ -268,10 +265,10 @@ public final class ClimatePowers {
             boolean blocked = wall.getType() != HitResult.Type.MISS;
             if (blocked) end = wall.getLocation();
             if (shot.splash > 0) {
-                var contact = nearestContact(shot, shot.at, end);
-                if (contact != null) {
-                    hitWithShot(shot, contact.target());
-                    burst(shot, contact.target().getBoundingBox().getCenter());
+                LivingEntity target = nearestContact(shot, shot.at, end);
+                if (target != null) {
+                    hitWithShot(shot, target);
+                    burst(shot, target.getBoundingBox().getCenter());
                     removeShot(shot);
                     return;
                 }
@@ -297,11 +294,9 @@ public final class ClimatePowers {
         }
     }
 
-    private record Contact(LivingEntity target, Vec3 at) {}
-
-    private static Contact nearestContact(Shot shot, Vec3 from, Vec3 end) {
+    private static LivingEntity nearestContact(Shot shot, Vec3 from, Vec3 end) {
         double width = shot.size * .3;
-        Contact first = null;
+        LivingEntity first = null;
         double closest = Double.POSITIVE_INFINITY;
         for (LivingEntity target : shot.level.getEntitiesOfClass(LivingEntity.class, new AABB(from,end).inflate(width))) {
             if (!enemy(shot.owner,target) || shot.hit.contains(target.getUUID())) continue;
@@ -309,7 +304,7 @@ public final class ClimatePowers {
             Vec3 contact = box.contains(from) ? from : box.clip(from,end).orElse(null);
             if (contact == null || from.distanceToSqr(contact) >= closest
                     || clipShot(shot, contact, target.getBoundingBox().getCenter()).getType() != HitResult.Type.MISS) continue;
-            first = new Contact(target, contact);
+            first = target;
             closest = from.distanceToSqr(contact);
         }
         return first;
@@ -366,18 +361,14 @@ public final class ClimatePowers {
     private static void tickField(Field field) {
         Player owner = field.owner;
         long tick = now(owner);
-        if (!valid(owner, field.level, field.fruit) || tick >= field.ends || field.visual == null || field.visual.isRemoved()) {
+        if (!valid(owner, field.level, field.fruit) || tick >= field.ends) {
             removeField(field);
             return;
         }
 
         double extent = fieldExtent(field, tick);
-        int visualRadius = (int) Math.floor(extent);
-        if (visualRadius != field.visualRadius) {
-            field.visualRadius = visualRadius;
-            field.visual.setCustomName(Component.literal("cb_climate_" + field.kind + "|" + visualRadius));
-        }
-        if (tick % 20 == 0) touch(field.visual, owner, 40);
+        int visualRadius = (int)Math.floor(extent);
+        if (visualRadius != field.visualRadius || tick % 10 == 0) updateFieldPatches(field, visualRadius);
 
         long age = tick - field.starts;
         if (field.kind != 5 && age % 20 != 0) return;
@@ -395,6 +386,33 @@ public final class ClimatePowers {
                 applyHit(owner, target, scale(owner, "magma", 4, 6, 8), true);
             }
         }
+    }
+    private static void updateFieldPatches(Field field, int radius) {
+        String label = "cb_climate_" + field.kind + "|" + radius + "|" + field.center.x + "|" + field.center.z;
+        int minX = (int)Math.floor((field.center.x - radius) / FIELD_PATCH);
+        int maxX = (int)Math.floor((field.center.x + radius) / FIELD_PATCH);
+        int minZ = (int)Math.floor((field.center.z - radius) / FIELD_PATCH);
+        int maxZ = (int)Math.floor((field.center.z + radius) / FIELD_PATCH);
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+            int baseX = x * FIELD_PATCH, baseZ = z * FIELD_PATCH;
+            double dx = Math.clamp(field.center.x, baseX, baseX + FIELD_PATCH) - field.center.x;
+            double dz = Math.clamp(field.center.z, baseZ, baseZ + FIELD_PATCH) - field.center.z;
+            if (dx * dx + dz * dz > radius * radius) continue;
+            var anchor = new Vec3(baseX + FIELD_PATCH / 2.0, field.center.y, baseZ + FIELD_PATCH / 2.0);
+            long key = net.minecraft.world.level.ChunkPos.pack(x, z);
+            var visual = field.patches.get(key);
+            if (visual == null || visual.isRemoved()) {
+                if (!field.level.hasChunkAt(BlockPos.containing(anchor))) continue;
+                visual = display(field.owner, anchor, field.kind, field.ends - now(field.owner) + 1);
+                if (visual == null) continue;
+                ((com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)visual).creeperborn$height(0);
+                field.patches.put(key, visual);
+                visual.setCustomName(Component.literal(label));
+            } else if (radius != field.visualRadius) {
+                visual.setCustomName(Component.literal(label));
+            }
+        }
+        field.visualRadius = radius;
     }
     private static Display.BlockDisplay display(Player p,Vec3 at,int kind,long ticks){ServerLevel level=(ServerLevel)p.level();var d=EntityTypes.BLOCK_DISPLAY.create(level,EntitySpawnReason.TRIGGERED);if(d==null)return null;d.addTag("cb_temporary_rock");d.setCustomName(Component.literal("cb_climate_"+kind+((kind==11||kind==16||kind==17||kind==19)?"|"+p.getUUID():"")));d.setCustomNameVisible(false);d.setBlockState(Blocks.STONE.defaultBlockState());var a=(com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)d;a.creeperborn$duration(kind==4||kind==11||kind==16||kind==17||kind==19?2:0);a.creeperborn$positionDuration(kind==4||kind==11||kind==16||kind==17||kind==19?2:0);a.creeperborn$width(256);a.creeperborn$height(80);a.creeperborn$view(6);d.snapTo(at.x,at.y,at.z);if(!level.addFreshEntity(d))return null;visuals.put(d.getUUID(),new Visual(p,d,now(p)+ticks));return d;}
     private static void touch(Display.BlockDisplay d,Player p,long duration){if(d!=null&&visuals.containsKey(d.getUUID()))visuals.put(d.getUUID(),new Visual(p,d,now(p)+duration));}

@@ -21,9 +21,10 @@ public final class Tremor {
     private static final int PUNCH_SPACING = 6;
     private static final int PUNCH_REST = 30;
     private static final int WAVE_SECTIONS = 7;
+    private static final int WAVE_LAYERS = 3;
 
     private static final class State {Player owner;ServerLevel level;int held=-1;long press,heartbeat,recent=-1000;Vec3 last;Display.BlockDisplay charge,chargeOther,chargeCircle;}
-    private static final class Pulse {Player owner;ServerLevel level;Vec3 from,to,normal;int age,duration,kind;double width,height;float damage;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;Display.BlockDisplay[] sections;}
+    private static final class Pulse {Player owner;ServerLevel level;Vec3 from,to,normal;int age,duration,kind;double width,height;float damage;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;Display.BlockDisplay[][] sections;}
     private static final class Slam {Player owner;ServerLevel level;int age;long ends;}
     private static final class Carry {Player owner;LivingEntity target;ServerLevel level;Vec3 center;long ends,arrived=-1;}
     private record Ground(Display.BlockDisplay display,Vec3 base,long starts,int duration,float size,float lift){}
@@ -175,7 +176,7 @@ public final class Tremor {
         pulse.height = height;
         pulse.damage = damage;
         if (kind == 3) {
-            pulse.sections = new Display.BlockDisplay[WAVE_SECTIONS];
+            pulse.sections = new Display.BlockDisplay[WAVE_SECTIONS][WAVE_LAYERS];
         } else {
             pulse.visual = display(player, from, direction, kind);
             transform(pulse.visual, from, direction, (float)width, (float)height, 1.4f);
@@ -186,13 +187,25 @@ public final class Tremor {
     private static Display.BlockDisplay display(Player p,Vec3 at,Vec3 facing,int kind){ServerLevel level=(ServerLevel)p.level();var d=EntityTypes.BLOCK_DISPLAY.create(level,EntitySpawnReason.TRIGGERED);if(d==null)return null;d.addTag("cb_temporary_rock");d.setCustomName(Component.literal(kind==6?"cb_tremor_ground":"cb_tremor_"+kind));d.setCustomNameVisible(false);d.setBlockState(Blocks.STONE.defaultBlockState());var a=(com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)d;a.creeperborn$duration(0);a.creeperborn$positionDuration(0);a.creeperborn$width(128);a.creeperborn$height(128);a.creeperborn$view(4);d.snapTo(at.x,at.y,at.z);if(!level.addFreshEntity(d))return null;visuals.put(d.getUUID(),new Visual(d,now(p)+40));visualOwners.put(d.getUUID(),p.getUUID());return d;}
     private static void transform(Display.BlockDisplay d,Vec3 at,Vec3 direction,float x,float y,float z){if(d==null)return;d.snapTo(at.x,at.y,at.z);d.setTransformation(new com.mojang.math.Transformation(new org.joml.Vector3f(),Paw.orientation(direction),new org.joml.Vector3f(x,y,z),new org.joml.Quaternionf()));}
     private static void flash(Player p,Vec3 at,Vec3 facing,float size,int kind,int duration){var d=display(p,at,facing,kind);if(d!=null){transform(d,at,facing,size,size,size);visuals.put(d.getUUID(),new Visual(d,now(p)+duration));}}
-    private static void radialGround(Radial q){double radius=q.radius*(q.ring+1)/4;if(q.terrain){int n=16+q.ring*8;for(int i=0;i<n;i++){double a=i*Math.PI*2/n;groundPiece(q.owner,q.center.add(Math.cos(a)*radius,0,Math.sin(a)*radius),1,24,1.8f);}}else flash(q.owner,q.center,new Vec3(0,1,0),(float)radius*2,8,14);q.ring++;}
+    private static void radialGround(Radial quake) {
+        double radius = quake.radius * (quake.ring + 1) / 4;
+        if (quake.terrain) {
+            int samples = 16 + quake.ring * 8;
+            for (int i = 0; i < samples; i++) {
+                double angle = i * Math.PI * 2 / samples;
+                Vec3 column = quake.center.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                for (var floor : TerrainSurface.layers(quake.level, column, WAVE_LAYERS)) {
+                    groundPiece(quake.owner, floor, 1, 24, 1.8f);
+                }
+            }
+        } else {
+            flash(quake.owner, quake.center, new Vec3(0,1,0), (float)radius * 2, 8, 14);
+        }
+        quake.ring++;
+    }
     public static int radialCount(){return radials.size();}
-    private static void groundPiece(Player p,Vec3 center,float size,int duration){groundPiece(p,center,size,duration,.8f);}
-    private static void groundPiece(Player p,Vec3 center,float size,int duration,float lift){
+    private static void groundPiece(Player p, BlockHitResult hit, float size, int duration, float lift) {
         ServerLevel level = (ServerLevel)p.level();
-        var hit = TerrainSurface.at(level, p, center);
-        if (hit == null) return;
         BlockPos block = hit.getBlockPos();
         var state = level.getBlockState(block);
         if (state.isAir()) return;
@@ -276,30 +289,35 @@ public final class Tremor {
         float width = (float)(pulse.width / WAVE_SECTIONS);
         for (int i = 0; i < WAVE_SECTIONS; i++) {
             Vec3 column = next.add(side.scale((i + .5) * width - pulse.width / 2));
-            var surface = TerrainSurface.at(pulse.level, pulse.owner, column);
-            var display = pulse.sections[i];
-            if (surface == null) {
-                if (display != null) display.discard();
-                pulse.sections[i] = null;
-                continue;
+            var surfaces = TerrainSurface.layers(pulse.level, column, WAVE_LAYERS);
+            for (int layer = 0; layer < WAVE_LAYERS; layer++) {
+                var display = pulse.sections[i][layer];
+                if (layer >= surfaces.size()) {
+                    if (display != null) display.discard();
+                    pulse.sections[i][layer] = null;
+                    continue;
+                }
+                var surface = surfaces.get(layer);
+                Vec3 base = surface.getLocation();
+                if (display == null || display.isRemoved()) {
+                    display = display(pulse.owner, base, pulse.normal, 3);
+                    pulse.sections[i][layer] = display;
+                }
+                if (display != null) {
+                    transform(display, base, pulse.normal, width * 1.08f, (float)pulse.height, 2);
+                    visuals.put(display.getUUID(), new Visual(display, now(pulse.owner) + 40));
+                }
+                if (pulse.age % 5 == 0 && i % 2 == 0) groundPiece(pulse.owner, surface, 1.2f, 10, .8f);
             }
-            Vec3 base = surface.getLocation();
-            if (display == null || display.isRemoved()) {
-                display = display(pulse.owner, base, pulse.normal, 3);
-                pulse.sections[i] = display;
-            }
-            if (display != null) {
-                transform(display, base, pulse.normal, width * 1.08f, (float)pulse.height, 2);
-                visuals.put(display.getUUID(), new Visual(display, now(pulse.owner) + 40));
-            }
-            if (pulse.age % 5 == 0 && i % 2 == 0) groundPiece(pulse.owner, column, 1.2f, 10);
         }
     }
 
     private static void removePulse(Pulse pulse) {
         if (pulse.visual != null) pulse.visual.discard();
         if (pulse.sections != null) {
-            for (var display : pulse.sections) if (display != null) display.discard();
+            for (var section : pulse.sections) {
+                for (var display : section) if (display != null) display.discard();
+            }
         }
         pulses.remove(pulse);
     }

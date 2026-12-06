@@ -1388,20 +1388,30 @@ public final class Regression implements ModInitializer {
         clock(level,level.getGameTime()+600);Tremor.grant(p,3);p.getFoodData().setFoodLevel(20);Zombie left=tremorTarget(level,30,y+19,52),right=tremorTarget(level,50,y+5,52);
         level.setBlockAndUpdate(new BlockPos(30,(int)y+18,52),Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(new BlockPos(50,(int)y+4,52),Blocks.STONE.defaultBlockState());BlockPos build=new BlockPos(40,(int)y+12,64),water=new BlockPos(41,(int)y+12,64);level.setBlockAndUpdate(build,Blocks.GOLD_BLOCK.defaultBlockState());level.setBlockAndUpdate(water,Blocks.WATER.defaultBlockState());
-        check(Tremor.cast(p,1,20).contains("ground tremors")&&Tremor.pulseCount()==2,"Mastered Seaquake creates exactly two opposing ground fronts");tremorTicks(level,45);check(left.getHealth()<200&&right.getHealth()<200&&left.getX()>38&&right.getX()<42&&Tremor.pulseCount()==0,"Opposing waves reach both an upper and a lower terrace");check(level.getBlockState(build).is(Blocks.GOLD_BLOCK)&&level.getBlockState(water).is(Blocks.WATER),"Tsunamis leave builds and real fluids unchanged");left.discard();right.discard();
+        check(Tremor.cast(p,1,20).contains("ground tremors")&&Tremor.pulseCount()==2,"Mastered Seaquake creates exactly two opposing ground fronts");
+        tremorTicks(level,20);
+        var waveLayers=level.getEntitiesOfClass(Display.BlockDisplay.class,
+            new net.minecraft.world.phys.AABB(49,y+3,51,51,y+14,53),
+            d -> d.getCustomName()!=null && d.getCustomName().getString().equals("cb_tremor_3"));
+        check(waveLayers.stream().anyMatch(d -> Math.abs(d.getY() - (y+12)) < .1)
+                && waveLayers.stream().anyMatch(d -> Math.abs(d.getY() - (y+5)) < .1),
+            "Seaquake displays both the ledge and its lower floor in the same column");
+        tremorTicks(level,25);check(left.getHealth()<200&&right.getHealth()<200&&left.getX()>38&&right.getX()<42&&Tremor.pulseCount()==0,"Opposing waves reach both an upper and a lower terrace");check(level.getBlockState(build).is(Blocks.GOLD_BLOCK)&&level.getBlockState(water).is(Blocks.WATER),"Tsunamis leave builds and real fluids unchanged");left.discard();right.discard();
         p.getFoodData().setFoodLevel(20);for(int i=0;i<8;i++){double a=i*Math.PI/4;int xx=(int)Math.floor(40+Math.cos(a)*11),zz=(int)Math.floor(40+Math.sin(a)*11);level.setBlockAndUpdate(new BlockPos(xx,(int)y+11,zz),(i%2==0?Blocks.GRASS_BLOCK:Blocks.SAND).defaultBlockState());}
         Zombie island=tremorTarget(level,48,y+12,40);
         Zombie upperQuake = tremorTarget(level, 51, y + 22, 40);
         Zombie lowerQuake = tremorTarget(level, 29, y + 4, 40);
         level.setBlockAndUpdate(new BlockPos(51,(int)y+21,40),Blocks.GOLD_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(new BlockPos(51,(int)y+5,40),Blocks.LAPIS_BLOCK.defaultBlockState());
         level.setBlockAndUpdate(new BlockPos(29,(int)y+3,40),Blocks.STONE.defaultBlockState());check(Tremor.cast(p,2,39).contains("two seconds"),"Island grab needs full charge");check(Tremor.cast(p,2,40).contains("Island Shaking")&&island.getHealth()==176,"Island Shaking applies real radial quake damage");
         check(upperQuake.getHealth()==176 && lowerQuake.getHealth()==176,
             "Island Shaking hits grounded hostiles eleven blocks above and eight below the caster");
         island.discard();upperQuake.discard();lowerQuake.discard();
         check(Tremor.radialCount()==1,"Island burst schedules expanding circular terrain rings");tremorTicks(level,7);
         check(Tremor.groundStates().stream().anyMatch(b->b.is(Blocks.GRASS_BLOCK))&&Tremor.groundStates().stream().anyMatch(b->b.is(Blocks.SAND)),"Island Shaking copies actual grass and sand block states into native display pieces");
-        check(Tremor.groundStates().stream().anyMatch(b -> b.is(Blocks.GOLD_BLOCK)),
-            "Island Shaking lifts rock visuals from terrain well above the caster");
+        check(Tremor.groundStates().stream().anyMatch(b -> b.is(Blocks.GOLD_BLOCK))
+                && Tremor.groundStates().stream().anyMatch(b -> b.is(Blocks.LAPIS_BLOCK)),
+            "Island Shaking lifts the real material on both exposed floors of a stacked column");
         Zombie slam=tremorTarget(level,42,y+12,40);var origin=p.position();check(Tremor.cast(p,2,0).contains("Gurash")&&Tremor.airborne(p),"Gurash takes bounded server flight authority");p.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(4,0,0));check(p.position().equals(origin),"Native movement cannot interrupt quake launch");check(Tremor.immune(p,p.damageSources().fall()),"Gurash grants temporary fall immunity");tremorTicks(level,30);check(!Tremor.airborne(p)&&slam.getHealth()==182&&p.position().distanceTo(origin)<1.2,"Gurash rises and strikes real ground without breaking floor");slam.discard();
         p.getFoodData().setFoodLevel(20);Tremor.press(p,0);for(int i=0;i<10;i++){clock(level,level.getGameTime()+1);Tremor.heartbeat(p);Tremor.tickPlayer(p);}check(Tremor.chargeCount(p)==2&&Tremor.chargePositions(p).get(0).distanceTo(Tremor.chargePositions(p).get(1))>1,"Gekishin creates two separated hand-centered vibration spheres");check(Tremor.chargeCirclePosition(p)!=null&&Tremor.chargeCirclePosition(p).subtract(p.position()).multiply(1,0,1).lengthSqr()<.0001,"Gekishin also charges a full circle around caster");Tremor.cancelInput(p);check(Tremor.chargeCount(p)==0&&Tremor.chargeCirclePosition(p)==null,"Cancel clears hands and surrounding charge circle");
         Tremor.press(p,1);for(int i=0;i<10;i++){clock(level,level.getGameTime()+1);Tremor.heartbeat(p);Tremor.tickPlayer(p);}check(Tremor.chargeCount(p)==2,"Seaquake also charges around both hands");Tremor.cancelInput(p);
