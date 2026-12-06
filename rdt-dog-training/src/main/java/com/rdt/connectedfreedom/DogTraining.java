@@ -49,17 +49,17 @@ public final class DogTraining implements ModInitializer {
         ServerEntityEvents.ENTITY_LOAD.register((e,l)->{if(e instanceof Wolf w&&managed(w))install(w);});
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e,source,amount)->!managed(e));
         ServerTickEvents.END_SERVER_TICK.register(DogTraining::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{requests.remove(h.player.getUUID());save();});
+        ServerPlayConnectionEvents.DISCONNECT.register((h,s)->{requests.remove(h.player.getUUID());var state=state(h.player);if(state!=null)stopTug(state);save();});
         ServerPlayConnectionEvents.JOIN.register((h,sender,server)->{
             var p=h.player;var s=state(p);if(s!=null){s.playerLast=null;s.stillTicks=0;s.pendingName=false;var w=dog(server,s);if(w!=null&&s.leashed&&w.level()==p.level())w.setLeashedTo(p,true);}
             p.awardRecipesByKey(List.of(ResourceKey.create(Registries.RECIPE,Identifier.fromNamespaceAndPath("rdt","field_guide"))));
             send(p,false);
         });
-        UseItemCallback.EVENT.register((p,l,hand)->{if(p.getItemInHand(hand).is(JOURNAL)){if(p instanceof ServerPlayer sp)send(sp,true);return InteractionResult.SUCCESS;}if(p.getItemInHand(hand).is(TOY)){if(p instanceof ServerPlayer sp)action(sp,"ready","");return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
-        UseEntityCallback.EVENT.register((p,l,hand,e,hit)->{if(!managed(e))return InteractionResult.PASS;if(p instanceof ServerPlayer sp){var s=state(sp);if(s!=null&&e.getUUID().toString().equals(s.dog))send(sp,true);else sp.sendSystemMessage(Component.literal("This pup already has a walking partner. Open your own RDT field guide to meet yours."));}return InteractionResult.SUCCESS;});
+        UseItemCallback.EVENT.register((p,l,hand)->{if(p.getItemInHand(hand).is(JOURNAL)){if(p instanceof ServerPlayer sp)send(sp,true);return InteractionResult.SUCCESS;}if(p.getItemInHand(hand).is(TOY)){if(p instanceof ServerPlayer sp)action(sp,"toy","");return InteractionResult.SUCCESS;}return InteractionResult.PASS;});
+        UseEntityCallback.EVENT.register((p,l,hand,e,hit)->{if(!managed(e))return InteractionResult.PASS;if(p instanceof ServerPlayer sp){var s=state(sp);if(s!=null&&e.getUUID().toString().equals(s.dog)){if(p.getItemInHand(hand).is(TOY))action(sp,"toy","");else send(sp,true);}else sp.sendSystemMessage(Component.literal("This pup already has a walking partner. Open your own RDT field guide to meet yours."));}return InteractionResult.SUCCESS;});
         CommandRegistrationCallback.EVENT.register((dispatcher,access,env)->dispatcher.register(Commands.literal("rdt").executes(ctx->{send(ctx.getSource().getPlayerOrException(),true);return 1;})));
     }
-    public static void load(MinecraftServer server){path=server.getWorldPath(LevelResource.ROOT).resolve("rdt-progress.json");data=WorldStore.read(path,Data.class,new Data());if(data.pups==null)throw new IllegalStateException("Invalid RDT progress");for(var entry:data.pups.entrySet()){var s=entry.getValue();if(s==null||s.learning==null||s.dog==null||!entry.getKey().equals(s.owner))throw new IllegalStateException("Invalid RDT pup record");UUID.fromString(s.dog);s.runtime();s.installed=false;s.pendingName=false;s.exploreTarget=null;if(Set.of("work","here_hold","together").contains(s.learning.mode))s.learning.mode="settle";}}
+    public static void load(MinecraftServer server){path=server.getWorldPath(LevelResource.ROOT).resolve("rdt-progress.json");data=WorldStore.read(path,Data.class,new Data());if(data.pups==null)throw new IllegalStateException("Invalid RDT progress");for(var entry:data.pups.entrySet()){var s=entry.getValue();if(s==null||s.learning==null||s.dog==null||!entry.getKey().equals(s.owner))throw new IllegalStateException("Invalid RDT pup record");UUID.fromString(s.dog);s.runtime();s.installed=false;s.pendingName=false;s.exploreTarget=null;if(Set.of("work","here_hold","together").contains(s.learning.mode)||s.learning.mode.startsWith("tug_"))s.learning.mode="settle";}}
     public static void save(){if(path!=null)WorldStore.write(path,data);}
     public static String cleanName(String text){String name=text.strip().replaceAll("[^\\p{L}\\p{N} '\\-]","");return name.isBlank()?"Pup":name.substring(0,Math.min(24,name.length()));}
     public static PupState adopt(ServerPlayer p,String name){
@@ -79,6 +79,29 @@ public final class DogTraining implements ModInitializer {
         MobGoalsAccessor goals=(MobGoalsAccessor)dog;goals.rdt$goals().removeAllGoals(g->true);goals.rdt$targets().removeAllGoals(g->true);goals.rdt$goals().addGoal(0,new WalkingGoal(dog,s));
         dog.setTarget(null);dog.setOrderedToSit(false);dog.setPersistenceRequired();dog.setPermanentlyInvulnerable(true);s.installed=true;
     }
+    static void stopTug(PupState state) {
+        if (state.tug == null) return;
+        state.tug.clear();
+        state.tug = null;
+        state.learning.mode = "settle";
+    }
+
+    private static void toggleLine(ServerPlayer player, Wolf dog, PupState state) {
+        if (!state.leashed && dog.distanceToSqr(player) > 16) {
+            state.learning.notice = "Come within four blocks of your pup to pick up the line.";
+            return;
+        }
+        state.leashed = !state.leashed;
+        if (state.leashed) dog.setLeashedTo(player, true);
+        else dog.removeLeash();
+        state.atLimit = state.tangled = state.helping = state.pendingName = state.returning = false;
+        state.blockedTicks = state.clearTicks = 0;
+        state.exploreTarget = null;
+        state.learning.notice = state.leashed
+            ? "Line picked up."
+            : "Line set down. Your pup will walk near you when free. Come close to pick it back up.";
+    }
+
     public static void action(ServerPlayer p,String action,String value){
         if(action.equals("open")){send(p,true);return;}
         if(!p.isAlive()||p.isSpectator())return;
@@ -86,9 +109,27 @@ public final class DogTraining implements ModInitializer {
         PupState s=state(p);if(s==null){send(p,true);return;}Wolf w=dog(p.level().getServer(),s);
         if(w==null||w.level()!=p.level()||w.distanceToSqr(p)>32*32){s.learning.notice="Your pup is waiting near "+(int)s.x+", "+(int)s.y+", "+(int)s.z+" in "+s.dimension+". Return to continue together.";send(p,false);return;}
         int now=p.level().getServer().getTickCount();Learning l=s.learning;
-        if((s.holding||s.recall!=null)&&!Set.of("yes","good","help","line").contains(action)){
+        if((s.holding||s.recall!=null)&&!Set.of("yes","good","help","line","lead").contains(action)){
             l.notice="Finish this job with Yes before changing activities. Good means keep going.";send(p,false);return;
         }
+        if (s.tug != null) {
+            switch (action) {
+                case "yes" -> {
+                    if (!s.tug.release(l)) l.notice = "Keep playing. Use Out after your pup wins to start a pause.";
+                    send(p, false);
+                    return;
+                }
+                case "out", "toy", "ready", "celebrate", "name", "letsgo", "here", "help" -> {
+                    if (action.equals("out")) s.tug.out(l);
+                    else if (action.equals("celebrate") && l.mode.equals("tug_win")) l.notice = "Take a short victory lap together, then choose Out.";
+                    else l.notice = "Finish this play round with Out and Yes to restart, or Done to change activities.";
+                    send(p, false);
+                    return;
+                }
+                default -> {}
+            }
+        }
+        if (action.equals("toy") && !l.curious) action = l.mode.equals("investigate") ? "observe" : "ready";
         switch(action){
             case "yes"->{s.recall=null;s.holding=false;s.holdAt=null;s.recallHelp=false;s.atLimit=false;s.helping=false;s.returning=false;l.yes();s.exploreTarget=null;s.pendingName=false;w.setOrderedToSit(false);}
             case "letsgo","here"->{
@@ -105,6 +146,24 @@ public final class DogTraining implements ModInitializer {
             }
             case "help"->{if(s.recall!=null){if(now-s.recallAt>=15){s.recallHelp=true;l.notice="Help begins after the cue: encourage the familiar return. Here finishes in a front sit; Let's go reconnects for movement.";}else l.notice="Give the cue a brief moment, then help.";}else if(s.tangled){s.helping=true;l.notice="Walk back toward the same side of the obstacle and encourage your pup. Help means finding a clear path, not dragging.";w.getNavigation().moveTo(p,1.0);}else if(s.pendingName&&now-s.nameAt>=15){s.helping=true;s.returning=true;l.notice="Help the pup turn and come closer. Your name cue is still being learned.";}else l.notice="Give the pup a moment after your cue. At a tangle, pause and help them find the route back.";}
             case "celebrate"->{if(s.celebrateAt>=0){l.notice="Celebrate together for a short lap; let your pup move with you.";break;}if(l.connections+l.obstacles+s.recalls.letsGo+s.recalls.here<=l.celebrations){l.notice="Build a successful check-in or solve a line problem first. Then share a moving celebration.";break;}s.celebrateAt=now;s.celebrateTicks=0;s.celebrateLast=p.position();l.mode="celebrate";l.notice="Celebrate! Move in a small, clear loop together. Match this pup's pace and give them room.";}
+            case "observe" -> l.notice = "Give your pup a moment to come over and investigate the toy.";
+            case "toy" -> {
+                if (!TugSession.holdingToy(p)) {
+                    l.notice = "Hold the RDT Play Toy and choose Tug.";
+                    break;
+                }
+                if (w.distanceToSqr(p) > 16 || p.isInWater() || w.isInWater()) {
+                    l.notice = "Find a dry, clear spot and start close to your pup.";
+                    break;
+                }
+                s.celebrateAt = -1;
+                s.pendingName = s.returning = s.helping = false;
+                s.tug = new TugSession();
+                s.tug.tease(l);
+                l.ready = false;
+            }
+            case "out" -> l.notice = "Out asks for the toy during play. Try it after your pup wins a tug round.";
+            case "lead" -> toggleLine(p, w, s);
             case "ready"->{
                 if(!p.getMainHandItem().is(TOY)&&!p.getOffhandItem().is(TOY)&&p.getOffhandItem().isEmpty()){
                     for(int slot=0;slot<p.getInventory().getContainerSize();slot++)if(p.getInventory().getItem(slot).is(TOY)){p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,p.getInventory().removeItem(slot,1));break;}
@@ -112,7 +171,7 @@ public final class DogTraining implements ModInitializer {
                 if(!p.getMainHandItem().is(TOY)&&!p.getOffhandItem().is(TOY)){l.notice="Hold your RDT Play Toy before Ready, then Yes. Let the pup investigate it in their own time.";break;}
                 if(l.invite())w.setOrderedToSit(false);s.exploreTarget=null;
             }
-            case "done"->{l.done();s.pendingName=false;s.helping=false;s.returning=false;s.celebrateAt=-1;w.getNavigation().stop();w.setIsInterested(false);}
+            case "done"->{stopTug(s);l.done();s.pendingName=false;s.helping=false;s.returning=false;s.celebrateAt=-1;w.getNavigation().stop();w.setIsInterested(false);}
             case "line"->{s.line=s.line<4?5:s.line<6?7:3;s.exploreTarget=null;l.notice="Line length: "+(int)s.line+" blocks. Give room where it is suitable; shorten it before tight spaces.";}
             case "good"->l.notice="Good reassures the pup to continue. It is different from Yes, which releases them.";
             default->{return;}
@@ -123,8 +182,9 @@ public final class DogTraining implements ModInitializer {
     public static void send(ServerPlayer p,boolean open){if(ServerPlayNetworking.canSend(p,CoachPayload.TYPE))ServerPlayNetworking.send(p,new CoachPayload(WorldStore.JSON.toJson(view(p)),open));}
     public static void tick(MinecraftServer server){
         for(var p:server.getPlayerList().getPlayers()){
-            var s=state(p);if(s==null)continue;Wolf w=dog(server,s);if(w==null||w.level()!=p.level()||!p.isAlive()){s.playerLast=null;continue;}if(!s.installed)install(w);
+            var s=state(p);if(s==null)continue;Wolf w=dog(server,s);if(w==null||w.level()!=p.level()||!p.isAlive()){s.playerLast=null;stopTug(s);continue;}if(!s.installed)install(w);
             if(s.leashed&&w.getLeashHolder()!=p)w.setLeashedTo(p,true);
+            if(!s.leashed&&w.getLeashHolder()!=null)w.removeLeash();
             s.x=w.getX();s.y=w.getY();s.z=w.getZ();s.dimension=w.level().dimension().identifier().toString();
             double dogMoved=s.dogLast==null?0:w.position().distanceTo(s.dogLast);s.dogLast=w.position();
             double moved=s.playerLast==null?0:p.position().distanceTo(s.playerLast);s.playerLast=p.position();s.stillTicks=moved<.03?s.stillTicks+1:0;

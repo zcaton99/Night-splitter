@@ -7,6 +7,7 @@ public final class PupState {
     public Learning learning=new Learning();
     public boolean leashed=true;
     public RecallLearning recalls=new RecallLearning();
+    transient TugSession tug;
     public transient String recall;
     public transient boolean recallHelp,holding;
     public transient int recallAt,lastRecall=-1000,recallArrival;

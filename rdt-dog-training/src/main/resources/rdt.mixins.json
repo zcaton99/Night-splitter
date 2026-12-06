@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "MobGoalsAccessor",
-    "TrainingLeadMixin"
+    "TrainingLeadMixin",
+    "TugDisplayAccessor",
+    "TugVisualSaveMixin"
   ],
   "client": [
     "CoachHudMixin"

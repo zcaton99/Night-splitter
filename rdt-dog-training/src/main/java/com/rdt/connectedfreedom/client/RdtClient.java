@@ -17,8 +17,10 @@ public final class RdtClient implements ClientModInitializer {
     @Override public void onInitializeClient(){
         ClientPlayNetworking.registerGlobalReceiver(CoachPayload.TYPE,(packet,ctx)->{var next=JSON.fromJson(packet.json(),CoachPayload.View.class);if(view==null||!view.notice().equals(next.notice()))CoachOverlay.show(next.notice());view=next;if(packet.open())ctx.client().gui.setScreen(new JournalScreen());});
         ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{view=null;CoachOverlay.clear();});
+        KeyMapping wheel=key("wheel",InputConstants.KEY_I);
         KeyMapping journal=key("journal",InputConstants.KEY_J),name=key("name",InputConstants.KEY_N),yes=key("yes",InputConstants.KEY_Y),help=key("help",InputConstants.KEY_H),celebrate=key("celebrate",InputConstants.KEY_K),ready=key("ready",InputConstants.KEY_U),done=key("done",InputConstants.KEY_O);
         ClientTickEvents.END_CLIENT_TICK.register(c->{if(c.player==null||c.gui.screen()!=null||c.isPaused())return;
+            if(wheel.consumeClick()){if(view==null||view.name().isEmpty())send("open","");else c.gui.setScreen(new CueWheel());return;}
             while(journal.consumeClick())send("open","");while(name.consumeClick())send("name","");while(yes.consumeClick())send("yes","");while(help.consumeClick())send("help","");while(celebrate.consumeClick())send("celebrate","");while(ready.consumeClick())send("ready","");while(done.consumeClick())send("done","");
         });
     }

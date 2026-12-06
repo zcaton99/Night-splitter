@@ -12,7 +12,7 @@ public final class JournalScreen extends Screen {
         "CELEBRATE TOGETHER\nAfter a connection, choose Celebrate and move together in a small loop. Keep it comfortable for this pup. Movement and shared enjoyment can make the next interaction worthwhile. You do not need maximum excitement.",
         "NEUTRAL SOCIALIZATION\nA walk near another dog can be useful practice when your pup has space and can keep moving and connecting with you. A greeting is not required. Simply being near a dog does not prove comfort. This game records separate practice with different dogs; it does not declare every dog safe.",
         "LINE PROBLEMS\nWalk around a tree or post while the pup explores. If the line crosses it, pause. Retrace your path, then use Help to encourage a clear route. Be the pup's cheat sheet. Do not drag or leave them stuck to guess.",
-        "FIRST CURIOSITY\nAfter shared walking, check-ins, celebrations and a line problem, try Ready, then Yes. Watch the pup investigate. A sniff or approach is enough. Full tug and fetch arrive in later chapters.",
+        "FIRST CURIOSITY\nAfter shared walking, check-ins, celebrations and a line problem, try Ready, then Yes. Watch the pup investigate. A sniff or approach is enough. Hold the toy and choose Tug for a first round. Sweep it gently, let your pup win, then use Out. Yes restarts the game.",
         "DONE + THE FOUR WINDOWS\nWork gives a taught job; Enough is settling after Done; Play begins with Ready, then Yes; Free is exploration released with Yes. In this prototype, Done starts a quiet pause. Settling is learned, not an instant emotional switch.",
         "UNDERSTANDING LEARNING\nAcquisition builds the behavior and cue. Fluency makes it smoother. Generalization adds places and situations. Discrimination clarifies the exact cue. Relationship meters here are game estimates, not a way to measure a real dog's feelings.",
         "TWO RECALL PICTURES\nLet's go reconnects for moving together. Here returns to a front sit held until Yes. Say the cue once, give a short opportunity, then help. The first 3 completed returns build familiarity here. Familiar practice is only a start: new places and distractions need their own teaching.",
@@ -42,9 +42,9 @@ public final class JournalScreen extends Screen {
         g.text(font,"RDT: Connected Freedom",left,12,0xFFFFE7AD);var v=RdtClient.view;
         if(v==null||v.name().isEmpty()){
             g.textWithWordWrap(font,Component.literal("CHAPTER 1: A FIRST CONNECTION\nName a hesitant, curious pup. Begin on clear ground in the Overworld. We will walk, reconnect, celebrate, and discover the first curiosity about play."),left,40,w,0xFFF0F2DF);
-            g.textWithWordWrap(font,Component.literal("Craft the field guide with a Book + Bone. You can also open it with J or /rdt."),left,158,w,0xFFD0DBCE);
+            g.textWithWordWrap(font,Component.literal("Craft the field guide with a Book + Bone. Open it with J or /rdt. Press I for quick cues after you meet your pup."),left,158,w,0xFFD0DBCE);
         }else if(page==0){
-            g.text(font,v.name()+" | Line "+(int)v.line()+" blocks | "+v.mode(),left,59,0xFFFFE7AD);
+            g.text(font,v.name()+" | "+(v.leashed()?"Line "+(int)v.line()+" blocks":"Line set down")+" | "+v.mode(),left,59,0xFFFFE7AD);
             var lines=font.split(Component.literal(v.notice()),w);int y=74;for(int i=0;i<Math.min(4,lines.size());i++){g.text(font,lines.get(i),left,y,0xFFF0F2DF);y+=9;}
         }else if(page==1){
             g.textWithWordWrap(font,Component.literal(LESSONS[lesson]),left,65,w,0xFFF0F2DF);

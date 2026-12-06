@@ -3,7 +3,11 @@ import com.rdt.connectedfreedom.client.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.*;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.*;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.*;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 public final class MultiplayerClient implements ClientModInitializer {
@@ -25,6 +29,39 @@ public final class MultiplayerClient implements ClientModInitializer {
             if(stage==10&&ticks==10)RdtClient.send("letsgo","");
             if(stage==11&&ticks==100)RdtClient.send("here","");
             if(stage==13&&ticks==10)RdtClient.send("yes","");
+            if (stage == 14 && alpha) {
+                if (ticks == 10 || ticks == 63) {
+                    var wheel = new CueWheel();
+                    c.gui.setScreen(wheel);
+                    if (wheel.isPauseScreen()) throw new AssertionError("Cue wheel paused the game");
+                    wheel.keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, 0));
+                    wheel.mouseMoved(wheel.width / 2.0 - 66, wheel.height / 2.0 - 4);
+                }
+                if (ticks == 20 || ticks == 70) {
+                    if (!(c.gui.screen() instanceof CueWheel wheel)) throw new AssertionError("Cue wheel did not stay open");
+                    if (ticks == 20) net.minecraft.client.Screenshot.grab(c.gameDirectory, "rdt-play-wheel.png",
+                        c.gameRenderer.mainRenderTarget(), 1, m -> {});
+                    if (ticks == 20) {
+                        var click = new MouseButtonEvent(wheel.width / 2.0 - 66, wheel.height / 2.0 - 4,
+                            new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                        if (!wheel.mouseClicked(click, false)) throw new AssertionError("Wheel did not accept the leash click");
+                    } else {
+                        wheel.mouseMoved(wheel.width / 2.0 - 46, wheel.height / 2.0 + 42);
+                        wheel.mouseScrolled(0, 0, 0, -1);
+                        wheel.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                    }
+                }
+            }
+            if (stage == 16 && alpha) {
+                if (ticks == 12) RdtClient.send("toy", "");
+                if (ticks > 37) c.player.setYRot((float) (Math.sin(ticks * .55) * 24));
+            }
+            if (stage == 17 && alpha) {
+                if (ticks == 10) RdtClient.send("out", "");
+                if (ticks == 24) RdtClient.send("good", "");
+                if (ticks == 54) RdtClient.send("yes", "");
+                if (ticks == 85) RdtClient.send("done", "");
+            }
             if(stage==7&&ticks==15)RdtClient.send("done","");
             if(stage==8&&ticks==10)RdtClient.send("open","");if(stage==8&&ticks==55){if(!(c.gui.screen() instanceof JournalScreen)||RdtClient.view==null||!RdtClient.view.complete())throw new AssertionError("Completed journal did not synchronize");net.minecraft.client.Screenshot.grab(c.gameDirectory,"rdt-native-journal.png",c.gameRenderer.mainRenderTarget(),1,m->{});ClientPlayNetworking.send(new Probe(8,1));}
         }catch(Throwable e){e.printStackTrace();System.exit(1);}});

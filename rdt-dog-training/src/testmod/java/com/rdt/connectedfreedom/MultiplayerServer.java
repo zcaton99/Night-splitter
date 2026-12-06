@@ -67,8 +67,78 @@ public final class MultiplayerServer implements ModInitializer {
         if(stage==11&&sa.holding&&sb.holding){check(sa.recalls.here==1&&sb.recalls.here==1&&dog(a).getZ()>a.getZ()&&dog(b).getZ()>b.getZ(),"Here returns both pups to front sits and credits each actual return");next(12,a,b);return;}
         if(stage==12&&age==5){for(var p:List.of(a,b)){DogTraining.action(p,"good","");DogTraining.action(p,"done","");place(p,p.getX()+2,-10);}}
         if(stage==12&&age==45){check(sa.holding&&sb.holding&&dog(a).isInSittingPose()&&dog(b).isInSittingPose(),"Good, Done and handler movement do not silently release a held Here sit");check(dog(a).position().distanceTo(sa.holdAt)<.2&&dog(b).position().distanceTo(sb.holdAt)<.2,"Held pups stay at their completed position as handlers move away");next(13,a,b);return;}
-        if(stage==13&&age>45){check(!sa.holding&&!sb.holding&&sa.learning.mode.equals("explore")&&sb.learning.mode.equals("explore"),"Yes explicitly releases both held work pictures through native client packets");DogTraining.save();DogTraining.load(server);check(DogTraining.state(a).recalls.here==1&&DogTraining.state(b).recalls.letsGo==1,"Each pup's recall learning survives progress reload");next(8,a,b);return;}
+        if(stage==13&&age>45){check(!sa.holding&&!sb.holding&&sa.learning.mode.equals("explore")&&sb.learning.mode.equals("explore"),"Yes explicitly releases both held work pictures through native client packets");DogTraining.save();DogTraining.load(server);check(DogTraining.state(a).recalls.here==1&&DogTraining.state(b).recalls.letsGo==1,"Each pup's recall learning survives progress reload");next(14,a,b);return;}
+        if (stage == 14) {
+            if (age == 45) {
+                check(!sa.leashed && !dog(a).isLeashed() && sb.leashed && dog(b).getLeashHolder() == b,
+                    "Wheel click sets only the owner's line down and keeps it down over server ticks");
+                place(a, -10, -8);
+                dog(a).teleportTo(-10, 121, -5);
+                DogTraining.save();
+                DogTraining.load(server);
+                check(!DogTraining.state(a).leashed, "A set-down line stays down after reopening saved progress");
+            }
+            if (age == 92) {
+                check(sa.leashed && dog(a).getLeashHolder() == a, "Wheel click picks the line back up near the pup");
+                var level = server.overworld();
+                for (int x = -12; x <= -8; x++) for (int z = -15; z <= -10; z++) {
+                    level.setBlock(new BlockPos(x, 121, z), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+                }
+                a.teleportTo(level, -10.5, 122, -13, Set.of(), 0, 0, false);
+                dog(a).getNavigation().stop();
+                dog(a).teleportTo(-10.5, 121, -8.5);
+                sa.learning.mode = "explore";
+                sa.exploreTarget = null;
+                sa.atLimit = false;
+                check(!WalkingGoal.crossed(dog(a), a), "A one-block rise is not treated as a line crossing");
+                next(15, a, b);
+                return;
+            }
+        }
+        if (stage == 15 && age == 65) {
+            check(dog(a).getY() > 121.8 && !sa.tangled, "The native wolf climbs the rise while following on the line");
+            place(a, -10.5, -7.5);
+            dog(a).getNavigation().stop();
+            dog(a).teleportTo(-10.5, 121, -6.1);
+            a.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(DogTraining.TOY));
+            next(16, a, b);
+            return;
+        }
+        if (stage == 16) {
+            if (age == 32) {
+                check(sa.learning.mode.equals("tug_tease") && sa.learning.tugRounds == 0,
+                    "The toy enters Tease without awarding play for holding still");
+            }
+            if (sa.learning.mode.equals("tug_win")) {
+                check(sa.learning.tugRounds == 1 && sb.learning.tugRounds == 0,
+                    "Toy movement produces a grab and one earned win for the owner's dog");
+                check(hasToyDisplay(a), "A tug toy display is present at the pup for multiplayer rendering");
+                next(17, a, b);
+                return;
+            }
+            if (age == 140) throw new AssertionError("Tug did not progress: " + sa.learning.mode + " " + sa.learning.notice);
+        }
+        if (stage == 17) {
+            if (age == 44) check(sa.learning.mode.equals("tug_pause") && !hasToyDisplay(a),
+                "Out releases the toy and holds the pause even after Good");
+            if (age == 72) check(sa.learning.mode.equals("tug_tease") && sa.learning.tugRounds == 1,
+                "Yes starts a new tug round without granting another win");
+            if (age == 102) {
+                check(sa.learning.mode.equals("settle") && sa.tug == null && !hasToyDisplay(a),
+                    "Done closes play and removes the shared toy display");
+                DogTraining.save();
+                DogTraining.load(server);
+                check(DogTraining.state(a).learning.tugRounds == 1, "The completed round survives progress reload");
+                next(8, a, b);
+                return;
+            }
+        }
         if(stage==8&&age>90&&seen.size()==2){check(true,"Both native clients open and render their own field-guide journal");report(true,"");next(9,a,b);return;}
     }
+    private boolean hasToyDisplay(ServerPlayer player) {
+        return !server.overworld().getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class,
+            player.getBoundingBox().inflate(8), e -> e.entityTags().contains("rdt_tug_visual")).isEmpty();
+    }
+
     private void report(boolean success,String failure){try{Files.writeString(Path.of("multiplayer-report.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(Map.of("passed",success,"checks",passed,"failure",failure,"native_clients",2)));if(success)System.out.println("RDT_NATIVE_MULTIPLAYER_PASSED");}catch(Exception e){throw new RuntimeException(e);}}
 }
