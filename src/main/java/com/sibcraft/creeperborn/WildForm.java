@@ -2,14 +2,15 @@ package com.sibcraft.creeperborn;
 
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 public enum WildForm {
-    WOLF("Wolf", EntityType.WOLF, .67f, false),
-    BEAR("Polar Bear", EntityType.POLAR_BEAR, 1.18f, false),
-    SPIDER("Spider", EntityType.SPIDER, .64f, false),
-    PARROT("Parrot", EntityType.PARROT, .66f, false),
-    DOLPHIN("Dolphin", EntityType.DOLPHIN, .48f, true),
-    TURTLE("Turtle", EntityType.TURTLE, .36f, true);
+    WOLF("Wolf", EntityTypes.WOLF, .67f, false),
+    BEAR("Polar Bear", EntityTypes.POLAR_BEAR, 1.18f, false),
+    SPIDER("Spider", EntityTypes.SPIDER, .64f, false),
+    PARROT("Parrot", EntityTypes.PARROT, .66f, false),
+    DOLPHIN("Dolphin", EntityTypes.DOLPHIN, .48f, true),
+    TURTLE("Turtle", EntityTypes.TURTLE, .36f, true);
 
     public final String title;
     public final EntityType<?> type;
