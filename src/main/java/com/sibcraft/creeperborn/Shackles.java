@@ -2,6 +2,7 @@ package com.sibcraft.creeperborn;
 
 import java.util.*;
 import com.mojang.math.Transformation;
+import com.sibcraft.creeperborn.mixin.PunchDisplayAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
@@ -112,6 +113,7 @@ public final class Shackles {
             for (int i = 0; i < 3; i++) {
                 var rock = Rocks.visual(binding.level(), target.position(), 1);
                 rock.addTag(ANCHOR_TAG);
+                ((PunchDisplayAccessor)rock).creeperborn$height((float)ANCHOR_DEPTH);
                 rock.setBlockState(i == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.STONE.defaultBlockState());
                 binding.spike().add(rock);
             }

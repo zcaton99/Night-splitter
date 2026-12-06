@@ -2,6 +2,7 @@ package com.sibcraft.creeperborn;
 
 import java.util.*;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket.RandomizationType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -74,7 +75,10 @@ public final class Vortices {
                 Vec3 at = swirl.center.add(Math.cos(angle) * radius + drift,
                     .4 + rise * height, Math.sin(angle) * radius);
                 Vec3 air = new Vec3(-Math.sin(angle) * .15, .09, Math.cos(angle) * .15);
-                swirl.level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 0, air.x, air.y, air.z, 1);
+                // Keep a sparse funnel legible on Minimal while letting the optional wisps respect particle settings.
+                boolean outline = point % 4 == 0;
+                swirl.level.sendParticles(ParticleTypes.CLOUD, outline, outline, at.x, at.y, at.z,
+                    0, air.x, air.y, air.z, 1, RandomizationType.DEFAULT);
             }
         }
     }
