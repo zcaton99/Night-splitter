@@ -22,7 +22,7 @@ public final class ClimatePowers {
     public static final int FIELD_PATCH = 32;
     private static final class State{Player owner;ServerLevel level;String fruit;int held=-1,keys;long press,heartbeat,inputUntil,recent=-1000,slideEnds,cloakEnds,correction=-100;boolean slide,flying;double floor;Vec3 last,lastTrail;Field age,pool;Display.BlockDisplay charge,platform,cloak,column,armor;}
     private static final class Shot{Player owner;ServerLevel level;String fruit;Vec3 at,dir;int kind;float damage,frost,size;double remaining,splash;long ends;boolean ground;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
-    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind,visualRadius;Set<UUID> hit=new HashSet<>();Map<Long,Display.BlockDisplay> patches=new HashMap<>();
+    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind,visualRadius;Set<UUID> hit=new HashSet<>();Map<Long,Display.BlockDisplay> patches=new HashMap<>();}
     private static final class Frost{Player owner;LivingEntity target;ServerLevel level;float amount,integrity;long last,ends,resist,next;boolean oldNoAi,aiHeld,coffin;Display.BlockDisplay visual;}
     private static final class Meteor{Player owner;ServerLevel level;Vec3 from,peak,target;long starts;Display.BlockDisplay visual;}
     private record Visual(Player owner,Display.BlockDisplay display,long ends){}
