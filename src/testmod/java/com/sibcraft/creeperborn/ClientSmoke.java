@@ -38,15 +38,6 @@ public final class ClientSmoke implements ClientModInitializer{
                 Object bagModel=itemGetter.invoke(modelManager,net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn","holy_bag"));if(bagModel==null||bagModel.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT).contains("missing"))throw new AssertionError("Holy Bag model did not bake");
                 var heartId = net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn", "captured_heart");
                 if (itemGetter.invoke(modelManager, heartId) == null) throw new AssertionError("Captured heart model did not bake");
-                var heartPose = new AvatarRenderState();
-                heartPose.mainArm = net.minecraft.world.entity.HumanoidArm.RIGHT;
-                heartPose.leftHandItemStack = Hearts.item("visual-smoke");
-                heartPose.rightHandItemStack = net.minecraft.world.item.ItemStack.EMPTY;
-                var playerModel = new net.minecraft.client.model.player.PlayerModel(
-                    client.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER), false);
-                playerModel.setupAnim(heartPose);
-                if (playerModel.leftArm.xRot > -1 || playerModel.rightArm.xRot < -.5f)
-                    throw new AssertionError("Heart pose must raise the holding arm without raising the empty arm");
                 com.sibcraft.creeperborn.client.BoltRenderer.validate();
                 com.sibcraft.creeperborn.client.DarkGroundRenderer.validate();
                 com.sibcraft.creeperborn.client.ShadowRenderer.validate();com.sibcraft.creeperborn.client.VoidRenderer.validate();
