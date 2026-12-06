@@ -160,8 +160,8 @@ public final class Regression implements ModInitializer {
         caster.snapTo(.5, feet, 22.5);
         Zombie front = tremorTarget(level, .5, feet, 30.5);
         Zombie rear = tremorTarget(level, .5, feet, 15.5);
-        Zombie harmonyRange = tremorTarget(level, 11.5, feet, 22.5);
-        Zombie outside = tremorTarget(level, 13.5, feet, 22.5);
+        Zombie harmonyRange = tremorTarget(level, 15.5, feet, 22.5);
+        Zombie outside = tremorTarget(level, .5, feet, 37.625);
         Zombie obstructed = tremorTarget(level, -5.5, feet, 22.5);
         BlockPos cover = new BlockPos(-2, (int)feet + 1, 22);
         level.setBlockAndUpdate(cover, Blocks.STONE.defaultBlockState());
@@ -177,9 +177,9 @@ public final class Regression implements ModInitializer {
         clock(level, level.getGameTime() + 40);
         check(abilities.cast(caster).equals("Slab Shackles!") && Shackles.remaining(harmonyRange) == 234
                 && Shackles.remaining(front) == 234 && Shackles.remaining(rear) == 234,
-            "Harmony extends the shackle area and uses the shorter cooldown");
+            "Harmony shackles a hostile exactly 15 blocks away and uses the shorter cooldown");
         check(Shackles.remaining(outside) == 0 && Shackles.remaining(obstructed) == 0,
-            "Harmony still respects range and terrain cover");
+            "Harmony excludes a hostile just beyond 15 blocks and respects terrain cover");
         abilities.clear();
         for (Zombie target : new Zombie[]{front, rear, harmonyRange, outside, obstructed}) target.discard();
         level.setBlockAndUpdate(cover, Blocks.AIR.defaultBlockState());

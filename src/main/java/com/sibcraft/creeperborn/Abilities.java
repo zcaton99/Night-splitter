@@ -83,7 +83,7 @@ public final class Abilities {
                     EarthLiftPayload.playWall(p);
                     rocks.guard(p, (int)Math.round((mastered ? 160 : 100) * power));
                 } else {
-                    double radius = elementRadius(p, e, 5);
+                    double radius = mastered ? 15 : 10;
                     int duration = (int)Math.round((mastered ? 180 : 80) * Mastery.collectionBonus(p));
                     for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius))) {
                         if (target instanceof Enemy && target.isAlive() && target.distanceToSqr(p) <= radius * radius
