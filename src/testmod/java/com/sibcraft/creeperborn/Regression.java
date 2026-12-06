@@ -154,6 +154,67 @@ public final class Regression implements ModInitializer {
     }
 
 
+    private void checkShackleArea(ServerLevel level) {
+        Player caster = player(level);
+        double feet = y + 22;
+        caster.snapTo(.5, feet, 22.5);
+        Zombie front = tremorTarget(level, .5, feet, 30.5);
+        Zombie rear = tremorTarget(level, .5, feet, 15.5);
+        Zombie harmonyRange = tremorTarget(level, 11.5, feet, 22.5);
+        Zombie outside = tremorTarget(level, 13.5, feet, 22.5);
+        Zombie obstructed = tremorTarget(level, -5.5, feet, 22.5);
+        BlockPos cover = new BlockPos(-2, (int)feet + 1, 22);
+        level.setBlockAndUpdate(cover, Blocks.STONE.defaultBlockState());
+        Abilities abilities = new Abilities();
+        Mastery.grant(caster, Element.EARTH, 3);
+        Progress.select(caster, Element.EARTH);
+        abilities.move(caster, 2);
+        check(abilities.cast(caster).equals("Slab Shackles!") && Shackles.remaining(front) == 80 && Shackles.remaining(rear) == 80,
+            "Slab Shackles roots multiple hostiles on both sides of the caster beyond the old five-block radius");
+        check(Shackles.remaining(harmonyRange) == 0 && Shackles.remaining(obstructed) == 0,
+            "Mastered Earth respects its area and terrain cover");
+        for (Element element : Element.values()) Mastery.grant(caster, element, 3);
+        clock(level, level.getGameTime() + 40);
+        check(abilities.cast(caster).equals("Slab Shackles!") && Shackles.remaining(harmonyRange) == 234
+                && Shackles.remaining(front) == 234 && Shackles.remaining(rear) == 234,
+            "Harmony extends the shackle area and uses the shorter cooldown");
+        check(Shackles.remaining(outside) == 0 && Shackles.remaining(obstructed) == 0,
+            "Harmony still respects range and terrain cover");
+        abilities.clear();
+        for (Zombie target : new Zombie[]{front, rear, harmonyRange, outside, obstructed}) target.discard();
+        level.setBlockAndUpdate(cover, Blocks.AIR.defaultBlockState());
+    }
+
+    private void checkElementCooldowns(ServerLevel level) {
+        Abilities abilities = new Abilities();
+        for (boolean harmony : new boolean[]{false, true}) {
+            for (Element element : Element.values()) {
+                Player caster = player(level);
+                caster.snapTo(.5, y + 22, 22.5);
+                if (harmony) {
+                    for (Element mastery : Element.values()) Mastery.grant(caster, mastery, 3);
+                } else {
+                    Mastery.grant(caster, element, 3);
+                }
+                Progress.select(caster, element);
+                for (int slot = 0; slot < element.cooldowns.length; slot++) {
+                    abilities.move(caster, slot);
+                    String name = element.moves[slot];
+                    int base = element.cooldowns[slot];
+                    int wait = harmony ? base / 4 : base;
+                    check(abilities.cast(caster).equals(name + "!"), name + " accepts the initial cast");
+                    if (wait > 0) {
+                        clock(level, level.getGameTime() + wait - 1);
+                        check(abilities.cast(caster).startsWith("Cooling down"), name + " rejects the tick before recharge");
+                        clock(level, level.getGameTime() + 1);
+                    }
+                    check(abilities.cast(caster).equals(name + "!"), name + " recharges after " + wait + " ticks");
+                }
+                abilities.clear();
+            }
+        }
+    }
+
     private void checkQuietMastery(ServerLevel level){
         int[] sounds={0};
         Player p=new Player(level,new GameProfile(UUID.randomUUID(),"QuietMaster")){
@@ -1647,6 +1708,8 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkVortex(level);
         checkQuietMastery(level);
         checkGuardMaterials(level);
+        checkShackleArea(level);
+        checkElementCooldowns(level);
         checkAirSteps(level);
         for (int x = -5; x <= 5; x++) for (int z = -5; z <= 12; z++) {
             level.setBlockAndUpdate(new BlockPos(x, (int)y - 1, z), Blocks.STONE.defaultBlockState());

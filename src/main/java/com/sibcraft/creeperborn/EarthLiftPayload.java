@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-/** Starts a short rendering pose on the caster and clients tracking them. */
+/** Starts the Stone Guard pose on the caster and clients tracking them. */
 public record EarthLiftPayload(int entityId, boolean throwing) implements CustomPacketPayload {
     public static final Type<EarthLiftPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("creeperborn", "earth_lift"));
     public static final StreamCodec<RegistryFriendlyByteBuf, EarthLiftPayload> CODEC = StreamCodec.composite(
@@ -19,9 +19,9 @@ public record EarthLiftPayload(int entityId, boolean throwing) implements Custom
     @Override
     public Type<EarthLiftPayload> type() { return TYPE; }
 
-    static void play(Player caster, boolean throwing) {
+    static void playWall(Player caster) {
         if (!(caster instanceof ServerPlayer player) || player.connection == null) return;
-        var packet = new EarthLiftPayload(player.getId(), throwing);
+        var packet = new EarthLiftPayload(player.getId(), false);
         send(player, packet);
         for (ServerPlayer viewer : PlayerLookup.tracking(player)) {
             if (viewer != player) send(viewer, packet);

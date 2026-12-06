@@ -18,7 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class Abilities {
-    private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
+    private final Map<UUID, Map<String, Long>> lastCasts = new HashMap<>();
     private final Map<UUID, Integer> moves = new HashMap<>();
     public final Rocks rocks = new Rocks();
     public final AirSteps airSteps = new AirSteps();
@@ -33,8 +33,8 @@ public final class Abilities {
     private final Map<UUID, Push> pushes = new HashMap<>();
     public double pushRemaining(LivingEntity target) { Push p = pushes.get(target.getUUID()); return p == null ? 0 : p.remaining; }
     public static double elementRadius(Player p,Element e,double base){return Mastery.harmony(p)?12.5:Mastery.tier(p,e)>=3?10:base;}
-    public void forget(Player p){cooldowns.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);gustTrail.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
-    public void clear() { FireAnimations.clear(); WaterAnimations.clear(); cooldowns.clear(); moves.clear(); rocks.clear(); gustTrail.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
+    public void forget(Player p){lastCasts.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);gustTrail.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
+    public void clear() { FireAnimations.clear(); WaterAnimations.clear(); lastCasts.clear(); moves.clear(); rocks.clear(); gustTrail.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
     public void tick() {
         rocks.tick(); gustTrail.tick(); Shackles.tick(); vortices.tick(); WaterAnimations.tick(); FireAnimations.tick();
         Iterator<Push> iterator = pushes.values().iterator();
@@ -61,25 +61,36 @@ public final class Abilities {
         int move = move(p);
         if (!Mastery.allowed(p, e, move)) return e.moves[move] + " locked: move 2 needs 10 meaningful uses + 5 active minutes; move 3 needs 40 uses + 20 active minutes.";
         double power = EnvironmentPower.strength(p, e)*Mastery.collectionBonus(p);
+        boolean mastered = Mastery.harmony(p);
         double harmony = Mastery.multiplier(p);
         String key = e.key() + move;
-        Map<String, Long> timers = cooldowns.computeIfAbsent(p.getUUID(), id -> new HashMap<>());
-        long now = level.getGameTime(), due = timers.getOrDefault(key, 0L);
-        if (now < due) return "Cooling down: " + ((due - now + 19) / 20) + "s.";
+        Map<String, Long> timers = lastCasts.computeIfAbsent(p.getUUID(), id -> new HashMap<>());
+        int baseCooldown = e.cooldowns[move];
+        int cooldown = mastered ? (baseCooldown + 3) / 4 : baseCooldown;
+        long now = level.getGameTime();
+        Long previousCast = timers.get(key);
+        if (previousCast != null && now < previousCast + cooldown) {
+            return "Cooling down: " + ((previousCast + cooldown - now + 19) / 20) + "s.";
+        }
         if(e==Element.AIR&&move==1&&!airSteps.use(p,now))
             return "Air Step recharging: "+airSteps.recoverySeconds(p,now)+"s. Master all four elements for unlimited steps.";
-        timers.put(key, now + e.cooldowns[move]);
-        if (e == Element.EARTH) EarthLiftPayload.play(p, move == 0);
+        timers.put(key, now);
         if (move == 0 && e == Element.EARTH) rocks.throwBoulder(p, power);
         else if (move == 0) bolt(level, p, e, power);
         else switch (e) {
             case EARTH -> {
-                if (move == 1) rocks.guard(p, (int)Math.round((Mastery.harmony(p)?160:100) * power));
-                else {
-                    int duration=(int)Math.round((Mastery.harmony(p)?180:80)*Mastery.collectionBonus(p));
-                    for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(5)))
-                        if(!Azure.ownedProxy(target,p)&&target instanceof Enemy&&target.isAlive()&&target.distanceToSqr(p)<=25&&p.hasLineOfSight(target))
-                            Shackles.bind(p,target,duration);
+                if (move == 1) {
+                    EarthLiftPayload.playWall(p);
+                    rocks.guard(p, (int)Math.round((mastered ? 160 : 100) * power));
+                } else {
+                    double radius = elementRadius(p, e, 5);
+                    int duration = (int)Math.round((mastered ? 180 : 80) * Mastery.collectionBonus(p));
+                    for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius))) {
+                        if (target instanceof Enemy && target.isAlive() && target.distanceToSqr(p) <= radius * radius
+                                && p.hasLineOfSight(target)) {
+                            Shackles.bind(p, target, duration);
+                        }
+                    }
                 }
             }
             case WATER -> {

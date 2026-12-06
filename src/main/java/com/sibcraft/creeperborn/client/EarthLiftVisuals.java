@@ -12,19 +12,18 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import org.joml.Quaternionf;
 
 public final class EarthLiftVisuals {
-    private record Cast(long start, boolean throwing) {}
-    private record Pose(float lift, float reach, float weight) {}
-    private static final Map<Integer, Cast> casts = new HashMap<>();
+    private record Pose(float lift, float weight) {}
+    private static final Map<Integer, Long> casts = new HashMap<>();
 
     private EarthLiftVisuals() {}
 
     public static void start(EarthLiftPayload message, Minecraft client) {
-        if (client.level != null) casts.put(message.entityId(), new Cast(client.level.getGameTime(), message.throwing()));
+        if (client.level != null && !message.throwing()) casts.put(message.entityId(), client.level.getGameTime());
     }
 
     public static void tick(Minecraft client) {
         if (client.level == null) casts.clear();
-        else casts.values().removeIf(cast -> client.level.getGameTime() - cast.start() >= 17);
+        else casts.values().removeIf(start -> client.level.getGameTime() - start >= 17);
     }
 
     private static float ease(float fraction) {
@@ -34,12 +33,11 @@ public final class EarthLiftVisuals {
 
     private static Pose sample(int entity, float partial) {
         var level = Minecraft.getInstance().level;
-        Cast cast = casts.get(entity);
-        if (level == null || cast == null) return null;
-        float age = level.getGameTime() - cast.start() + partial;
+        Long start = casts.get(entity);
+        if (level == null || start == null) return null;
+        float age = level.getGameTime() - start + partial;
         if (age < 0 || age >= 17) return null;
-        float throwReach = cast.throwing() ? ease((age - 8) / 2) : 0;
-        return new Pose(ease(age / 8) * (1 - .52f * throwReach), throwReach, 1 - ease((age - 10) / 7));
+        return new Pose(ease(age / 8), 1 - ease((age - 10) / 7));
     }
 
     public static void pose(PlayerModel model, AvatarRenderState state) {
@@ -48,7 +46,7 @@ public final class EarthLiftVisuals {
         for (boolean left : new boolean[]{true, false}) {
             var arm = left ? model.leftArm : model.rightArm;
             float blend = pose.weight();
-            arm.xRot += (-.35f - 2.25f * pose.lift() - .32f * pose.reach() - arm.xRot) * blend;
+            arm.xRot += (-.35f - 2.25f * pose.lift() - arm.xRot) * blend;
             arm.yRot += ((left ? -.15f : .15f) - arm.yRot) * blend;
             arm.zRot += ((left ? -.17f : .17f) - arm.zRot) * blend;
             (left ? model.leftSleeve : model.rightSleeve).loadPose(arm.storePose());
@@ -65,9 +63,9 @@ public final class EarthLiftVisuals {
             int side = left ? -1 : 1;
             var sleeve = left ? PlayerModelPart.LEFT_SLEEVE : PlayerModelPart.RIGHT_SLEEVE;
             poses.pushPose();
-            poses.translate(side * (.48 - .12 * pose.reach()),
-                -.83 + (.73 * pose.lift() + .21 * pose.reach()) * pose.weight(),
-                -.68 - .17 * pose.reach() * pose.weight());
+            poses.translate(side * .48,
+                -.83 + .73 * pose.lift() * pose.weight(),
+                -.68);
             poses.rotate(new Quaternionf().rotationXYZ(-(.7f + pose.lift()) * pose.weight(), 0, side * .16f));
             PunchRenderer.submit(new PunchRenderer.SkinData(skin.body().texturePath(), left, false, slim,
                 player.isModelPartShown(sleeve)), poses, nodes, 0xF000F0);
