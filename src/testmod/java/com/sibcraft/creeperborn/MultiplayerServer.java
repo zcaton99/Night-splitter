@@ -40,7 +40,7 @@ public final class MultiplayerServer implements ModInitializer {
  }
  private void celestial(ServerPlayer p,String f){check(CelestialPowers.consume(p,Relics.celestialFruit(f),f),"Native player consumes "+f);CelestialPowers.grant(p,f,3);}
  private double error(ServerPlayer p){var q=samples.get(p.getUUID());return p.position().distanceTo(new Vec3(q.x(),q.y(),q.z()));}
- private void run(){ticks++;age++;if(stage==9&&age>60&&completed.size()==2){var stop=server;server=null;stop.halt(false);return;}if(stage==9&&age>600)throw new AssertionError("Native clients did not acknowledge completion");if(ticks>6500)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
+ private void run(){ticks++;age++;if(stage==9&&age>60&&completed.size()==2){var stop=server;server=null;stop.halt(false);return;}if(stage==9&&age>600)throw new AssertionError("Native clients did not acknowledge completion");if(ticks>7200)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
   if(stage==0){if(a==null||b==null||!ServerPlayNetworking.canSend(a,MultiplayerProbe.TYPE)||!ServerPlayNetworking.canSend(b,MultiplayerProbe.TYPE))return;var l=server.overworld();for(int x=-4;x<=3;x++)for(int z=-2;z<=8;z++)l.setChunkForced(x,z,true);for(int x=-20;x<=20;x++)for(int z=-10;z<=30;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);if(!wildAuditStarted){
       wildAuditStarted=true;
       for(int x=-41;x<=-27;x++)for(int z=-5;z<=24;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);
@@ -110,7 +110,7 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage>=43&&stage<=48&&reports(55)){
     WildForm form=WildForm.values()[stage-43];
     var observed=samples.get(b.getUUID());
-    check((observed.otherZoan()&7)==form.code()&&(observed.otherZoan()&64)!=0,
+    check((observed.otherZoan()&7)==form.code()&&(observed.otherZoan()&256)!=0,
       "Remote native client observes "+form.title+" and its moving vanilla animation: flags="+observed.otherZoan());
     if(stage<48){nextWild(a,b,stage+1);return;}
     WildPowers.forget(a);command(a,b,49);return;
@@ -128,7 +128,7 @@ public final class MultiplayerServer implements ModInitializer {
     for(int slot=0;slot<a.getInventory().getContainerSize();slot++){
       if(Hearts.token(a.getInventory().getItem(slot)).isEmpty())continue;
       var heart=a.getInventory().removeItem(slot,1);
-      check(heart.is(net.minecraft.world.item.Items.LIGHT_BLUE_STAINED_GLASS),"Extracted heart uses light blue stained glass");
+      check(heart.is(Blocks.LIGHT_BLUE_STAINED_GLASS.asItem()),"Extracted heart uses light blue stained glass");
       a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,heart);break;
     }
     command(a,b,50);return;

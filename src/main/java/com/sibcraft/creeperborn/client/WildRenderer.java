@@ -68,7 +68,7 @@ public final class WildRenderer {
         state.distanceToCameraSq = avatar.distanceToCameraSq;
         state.walkAnimationPos = avatar.walkAnimationPos;
         state.walkAnimationSpeed = avatar.walkAnimationSpeed;
-        state.isInWater = avatar.isInWater;
+        state.isInWater = avatar.isInWater || (flags & WildPowers.IN_WATER) != 0;
         state.isInvisible = avatar.isInvisible;
         state.isInvisibleToPlayer = avatar.isInvisibleToPlayer;
         state.outlineColor = avatar.outlineColor;
@@ -79,6 +79,7 @@ public final class WildRenderer {
             : new net.minecraft.world.phys.Vec3(0, form.dimensions().height() + .2, 0);
         state.scoreText = null;
         boolean acting = (flags & WildPowers.ACTING) != 0;
+        boolean swimming = (flags & WildPowers.SWIMMING) != 0;
         boolean airborne = (flags & WildPowers.AIRBORNE) != 0;
         boolean climbing = (flags & WildPowers.CLIMBING) != 0;
         if (state instanceof WolfRenderState wolf) {
@@ -90,16 +91,16 @@ public final class WildRenderer {
             bird.pose = airborne ? ParrotModel.Pose.FLYING : ParrotModel.Pose.STANDING;
             bird.flapAngle = airborne ? .95f + .88f * (float)Math.sin(state.ageInTicks * 1.4) : 0;
         } else if (state instanceof DolphinRenderState dolphin) {
-            dolphin.isMoving = avatar.isInWater && (avatar.walkAnimationSpeed > .02f || acting || player.getKnownMovement().lengthSqr() > .002);
+            dolphin.isMoving = state.isInWater && (swimming || avatar.walkAnimationSpeed > .02f || acting || player.getKnownMovement().lengthSqr() > .002);
         } else if (state instanceof TurtleRenderState turtle) {
-            turtle.isOnLand = !avatar.isInWater;
+            turtle.isOnLand = !state.isInWater;
             if (acting) state.walkAnimationSpeed = 0;
         }
         if (climbing) {
             // Vertical strides are absent from the vanilla humanoid's horizontal walk cycle.
             state.walkAnimationPos = state.ageInTicks * .75f;
             state.walkAnimationSpeed = .75f;
-        } else if (state instanceof TurtleRenderState && avatar.isInWater && player.getKnownMovement().lengthSqr() > .002 && !acting) {
+        } else if (state instanceof TurtleRenderState && state.isInWater && (swimming || player.getKnownMovement().lengthSqr() > .002) && !acting) {
             state.walkAnimationPos = state.ageInTicks * .55f;
             state.walkAnimationSpeed = Math.max(.35f, state.walkAnimationSpeed);
         }

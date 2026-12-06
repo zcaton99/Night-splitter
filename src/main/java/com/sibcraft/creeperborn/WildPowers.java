@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
 public final class WildPowers {
     static final int FLIGHT_TICKS = 9 * 60 * 20;
     static final int REST_TICKS = 30 * 20;
-    public static final int AIRBORNE = 8, ACTING = 16, CLIMBING = 32;
+    public static final int AIRBORNE = 8, ACTING = 16, CLIMBING = 32, IN_WATER = 64, SWIMMING = 128;
     private static final String FUEL = "cb_wild_flight_";
     private static final String REST = "cb_wild_rest_";
     private static final String OWN_FLIGHT = "cb_wild_granted_flight";
@@ -41,11 +41,13 @@ public final class WildPowers {
     private static final class State {
         final Player owner;
         final ServerLevel level;
+        Vec3 lastPosition;
         int held = -1, fuel;
         long pressed, heartbeat, swapReady, actionReady, actionEnds, restUntil;
         State(Player player) {
             owner = player;
             level = (ServerLevel) player.level();
+            lastPosition = player.position();
             fuel = player.entityTags().stream().anyMatch(t -> t.startsWith(FUEL)) ? Mastery.get(player, FUEL) : FLIGHT_TICKS;
             restUntil = player.entityTags().stream().filter(t -> t.startsWith(REST))
                 .map(t -> t.substring(REST.length())).mapToLong(WildPowers::readTime).max().orElse(0);
@@ -285,9 +287,12 @@ public final class WildPowers {
         Player p = s.owner;
         WildForm f = form(p);
         if (f == null) return;
+        boolean moved = s.lastPosition.distanceToSqr(p.position()) > .0003 || p.getDeltaMovement().lengthSqr() > .001;
+        s.lastPosition = p.position();
         int flag = f.code();
         if (!p.onGround() && !p.isInWater()) flag |= AIRBORNE;
         if (climb(p)) flag |= CLIMBING;
+        if (f.aquatic && p.isInWater()) flag |= IN_WATER | (moved ? SWIMMING : 0);
         if (now(p) < s.actionEnds) flag |= ACTING;
         ((WildFormData)p).creeperborn$wildFlags(flag);
     }

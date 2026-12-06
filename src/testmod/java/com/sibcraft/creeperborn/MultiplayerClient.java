@@ -107,7 +107,7 @@ public final class MultiplayerClient implements ClientModInitializer {
     }
     if(c.level.getEntity(peer) instanceof net.minecraft.world.entity.player.Player other){
       wildPeer=WildPowers.flags(other);
-      if(!owner&&stage<49&&WildPowers.form(other)!=null){
+      if(!owner&&stage<49&&WildPowers.form(other)==WildForm.values()[stage-43]){
         var aim=other.position().add(0,other.getBbHeight()/2,0).subtract(c.player.getEyePosition());
         c.player.setYRot((float)Math.toDegrees(Math.atan2(-aim.x,aim.z)));
         c.player.setXRot((float)-Math.toDegrees(Math.atan2(aim.y,aim.horizontalDistance())));
@@ -124,7 +124,7 @@ public final class MultiplayerClient implements ClientModInitializer {
           net.minecraft.client.Screenshot.grab(c.gameDirectory,"wild-observer-"+WildPowers.form(other).name().toLowerCase(java.util.Locale.ROOT)+".png",c.gameRenderer.mainRenderTarget(),1,message->{});
         }
       }
-      if(sawWildMotion)wildPeer|=64;
+      if(sawWildMotion)wildPeer|=256;
     }
    }
    if(stage==50){

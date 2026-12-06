@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:gui/sprites/hud/heart/full",
+      "sprite": "creeperborn:item/captured_heart_pixel"
+    }
+  ]
+}
