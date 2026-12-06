@@ -75,11 +75,14 @@ public final class HolyBag {
         p.addTag("cb_mode_fruit");WorldJson.write(path,data);
         return FruitHelp.describe(p);
     }
-    public static String cycle(Player p) {
+    public static String cycle(Player p, int direction) {
         snapshot(p);List<String> known=Dark.FRUITS.stream().filter(f->collection(p).fruits.containsKey(f)).toList();
         if(known.isEmpty())return "Your Holy Bag is empty. Find and eat a Creeper Fruit.";
         String f=active(p);int i=known.indexOf(f);
-        return select(p,!p.entityTags().contains("cb_mode_fruit")&&i>=0?f:known.get((i+1)%known.size()));
+        boolean backward = direction < 0;
+        if (i >= 0 && !backward && !p.entityTags().contains("cb_mode_fruit")) return select(p, f);
+        int next = i < 0 ? (backward ? known.size() - 1 : 0) : Math.floorMod(i + (backward ? -1 : 1), known.size());
+        return select(p, known.get(next));
     }
     public static void died(Player p) { FormCarry.cancel(p);WorldJson.write(path,data); }
     public static void show(Player p) {

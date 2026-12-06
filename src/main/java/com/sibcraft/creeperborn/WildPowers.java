@@ -17,6 +17,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -31,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 public final class WildPowers {
     static final int FLIGHT_TICKS = 9 * 60 * 20;
     static final int REST_TICKS = 30 * 20;
+    private static final int AGGRO_TICKS = 30 * 20;
     public static final int AIRBORNE = 8, ACTING = 16, CLIMBING = 32, IN_WATER = 64, SWIMMING = 128;
     private static final String FUEL = "cb_wild_flight_";
     private static final String REST = "cb_wild_rest_";
@@ -41,6 +43,7 @@ public final class WildPowers {
     private static final class State {
         final Player owner;
         final ServerLevel level;
+        final Map<UUID, Long> provoked = new HashMap<>();
         Vec3 lastPosition;
         int held = -1, fuel;
         long pressed, heartbeat, swapReady, actionReady, actionEnds, restUntil;
@@ -61,6 +64,20 @@ public final class WildPowers {
         return p.entityTags().contains("cb_fruit_wild") && p.getUUID().equals(FruitClaims.owner("wild"));
     }
     public static boolean selected(Player p) { return unlocked(p) && p.entityTags().contains("cb_mode_fruit") && Dark.matches(p, "wild"); }
+    public static boolean pacifies(Mob mob, LivingEntity target) {
+        if (!(target instanceof Player player) || !(mob.level() instanceof ServerLevel)
+                || player.level() != mob.level() || form(player) == null) return false;
+        var state = states.get(player.getUUID());
+        return state != null && state.owner == player && state.provoked.getOrDefault(mob.getUUID(), 0L) <= now(player);
+    }
+
+    public static void provoke(LivingEntity target, DamageSource source, float damage) {
+        if (!(target instanceof Mob mob) || !(source.getEntity() instanceof Player player) || damage <= 0
+                || mob.level() != player.level() || form(player) == null) return;
+        var state = states.get(player.getUUID());
+        if (state != null && state.owner == player) state.provoked.put(mob.getUUID(), now(player) + AGGRO_TICKS);
+    }
+
     public static boolean aquatic(Player p) { WildForm f = form(p); return f != null && f.aquatic; }
     public static int tier(Player p) { return unlocked(p) ? Rubber.progressTier(Mastery.get(p, "cb_wild_uses_"), Mastery.get(p, "cb_wild_time_")) : 0; }
     public static void grant(Player p, int tier) {
@@ -136,6 +153,7 @@ public final class WildPowers {
     private static void form(State s, WildForm next) {
         Player p = s.owner;
         if (next != WildForm.PARROT) recover(p);
+        if (next == null) s.provoked.clear();
         ((WildFormData)p).creeperborn$wildFlags(next == null ? 0 : next.code());
         p.refreshDimensions();
         var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -313,6 +331,7 @@ public final class WildPowers {
         }
         if (!selected(p) || now(p) > s.heartbeat) s.held = -1;
         if (form(p) != null) {
+            if (now(p) % 20 == 0) s.provoked.values().removeIf(until -> until <= now(p));
             flight(s);
             updateFlags(s);
         }
@@ -331,6 +350,6 @@ public final class WildPowers {
         WildForm f = form(p);
         return "Wild-Wild T" + tier(p) + (f == null ? "" : " • " + f.title)
             + " | Z Wolf / hold Polar Bear | X Spider / hold Parrot | C Dolphin / hold Turtle"
-            + "\nRepeat a form to turn human. Left-click uses its specialty.";
+            + "\nRepeat a form to turn human. Left-click uses its specialty. Mobs stay peaceful until hit.";
     }
 }

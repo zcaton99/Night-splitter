@@ -9,6 +9,8 @@
     "NatureEyesMixin",
     "ZoanDimensionsMixin",
     "WildPlayerDataMixin",
+    "WildMobTargetMixin",
+    "WildTargetingConditionsMixin",
     "AirStepConnectionAccessor",
     "RubberDamageMixin",
     "FruitWaterPlayerMixin",

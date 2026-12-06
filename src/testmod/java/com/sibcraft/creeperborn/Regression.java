@@ -105,6 +105,17 @@ public final class Regression implements ModInitializer {
         routed.setOnGround(true);double grounded=EnvironmentPower.strength(routed,Element.AIR);
         routed.setOnGround(false);
         check(grounded==.75&&EnvironmentPower.strength(routed,Element.AIR)==1.25,"Air has enhanced airborne environmental strength");
+        Player diving = player(level);
+        Mastery.grant(diving,Element.AIR,2);
+        Progress.select(diving,Element.AIR);
+        diving.setOnGround(false);
+        Creeperborn.ABILITIES.move(diving,1);
+        for (float pitch : new float[]{-45, 0, 45, 90}) {
+            diving.setXRot(pitch);
+            check(Creeperborn.ABILITIES.cast(diving).equals("Air Step!")
+                && diving.getDeltaMovement().normalize().dot(diving.getLookAngle()) > .9999,
+                "Air Step follows the full midair aim at pitch " + pitch);
+        }
         Creeperborn.ABILITIES.clear();
     }
 
@@ -1541,12 +1552,16 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
 
         clock(level,level.getGameTime()+160);
         magma.getFoodData().setFoodLevel(20);
+        for (int z=200; z<=232; z++) {
+            level.getChunk(220 >> 4, z >> 4);
+            for (int dy=12; dy<=16; dy++) level.setBlockAndUpdate(new BlockPos(220,(int)y+dy,z),Blocks.AIR.defaultBlockState());
+        }
         check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts with no target in the lane");
         climateTicks(level,24,both);
         boolean terminalBurst = level.getEntitiesOfClass(Display.BlockDisplay.class,
             new net.minecraft.world.phys.AABB(218,y+11,228,222,y+17,232),
             display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18")).size()==1;
-        check(ClimatePowers.shotCount()==0 && terminalBurst,"Eruption detonates once at the end of its open-air range");
+        check(ClimatePowers.shotCount()==0 && terminalBurst,"Eruption detonates once at the end of its open-air range: shot count="+ClimatePowers.shotCount()+", terminal burst="+terminalBurst);
         ClimatePowers.stopOwned(magma);
 
         for (int z=207; z<=249; z++) {
@@ -1794,14 +1809,32 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
                     level.setBlockAndUpdate(new BlockPos(x, (int)y + dy, z), Blocks.AIR.defaultBlockState());
         check(WildPowers.consume(p, Relics.wildFruit()) && CombatNetwork.selection(p) == 29 && WildPowers.tier(p) == 1,
             "Wild-Wild is a distinct claim and selection");
+        Zombie hostile = tremorTarget(level, -12.5, y + 24, 4.5);
+        Zombie unprovoked = tremorTarget(level, -12.5, y + 24, 5.5);
+        hostile.setTarget(p);
+        check(hostile.getTarget() == p, "Wild-Wild owner in human form can be targeted normally");
         for (WildForm form : WildForm.values()) {
             clock(level, level.getGameTime() + 20);
             check(WildPowers.cast(p, form.ordinal() / 2, form.ordinal() % 2 == 0 ? 0 : 12).contains(form.title)
                 && WildPowers.form(p) == form, "Wild tier one can enter " + form.title);
+            unprovoked.setTarget(p);
+            check(unprovoked.getTarget() == null, "Hostiles ignore unprovoked " + form.title + " form");
+            if (form == WildForm.WOLF) {
+                check(hostile.getTarget() == null && !net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat().test(level, hostile, p),
+                    "Transforming hides an existing target from mob goals and combat sensors");
+                hostile.hurtServer(level, p.damageSources().playerAttack(p), 3);
+                hostile.setTarget(p);
+                check(hostile.getTarget() == p && unprovoked.getTarget() == null,
+                    "Successful damage provokes only the mob the Wild player hit");
+            }
             check(WaterRules.protectedWater(p) == form.aquatic, "Only the aquatic Wild forms bypass the water curse");
         }
         clock(level, level.getGameTime() + 20);
         check(WildPowers.cast(p, 2, 12).contains("human") && WildPowers.form(p) == null, "Repeat form returns to human");
+        unprovoked.setTarget(p);
+        check(unprovoked.getTarget() == p, "Returning to human restores ordinary mob targeting");
+        hostile.discard();
+        unprovoked.discard();
         clock(level, level.getGameTime() + 20);
         check(WildPowers.cast(p, 1, 12).contains("Parrot") && p.getAbilities().mayfly
             && WildPowers.flightRemaining(p) == 10800, "Parrot grants survival flight for nine minutes");
@@ -1866,6 +1899,12 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         Progress.consume(cycling, Relics.heart(Element.AIR));
         check(Progress.cycle(cycling, 1) == Element.EARTH && Progress.cycle(cycling, -1) == Element.AIR,
             "Forward and reverse cycling skip locked elements and wrap");
+        Progress.consume(cycling, Relics.heart(Element.WATER));
+        cycling.addTag("cb_mode_fruit");
+        check(Progress.cycle(cycling,1)==Element.WATER && !cycling.entityTags().contains("cb_mode_fruit")
+            && Progress.cycle(cycling,1)==Element.AIR,"First R restores Water from fruit mode and the next R cycles");
+        check(new ControlPayload(4,-1).validRequest() && new ControlPayload(4,1).validRequest()
+            && !new ControlPayload(4,-2).validRequest(),"Fruit-cycle packets validate both directions");
         check(new ControlPayload(0,0).validRequest() && new ControlPayload(1,-1).validRequest()
             && new ControlPayload(1,1).validRequest() && new ControlPayload(2,2).validRequest()
             && !new ControlPayload(1,0).validRequest() && !new ControlPayload(2,3).validRequest()
@@ -1980,6 +2019,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             Zombie target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
             target.snapTo(.5, y, 3.5); target.setNoAi(true); check(level.addFreshEntity(target), "Move target added");
             Creeperborn.ABILITIES.move(caster, slot);
+            if (e == Element.AIR && slot == 1) caster.setOnGround(true);
             check(Creeperborn.ABILITIES.cast(caster).equals(e.moves[slot] + "!"), "Every move casts: " + e.moves[slot]);
             if (e == Element.EARTH && slot == 0) for (int i = 0; i < 10 + Rocks.RISE_TICKS; i++) Creeperborn.ABILITIES.rocks.tick();
             if(e==Element.AIR&&slot==2)Creeperborn.ABILITIES.vortices.tick();
@@ -2002,7 +2042,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
                 "Flame Ring requests sustained four-block push scaled by environment");
             if (slot == 2 && e == Element.WATER) check(caster.getHealth() == 16, "Mending Flow heals four health");
             if (slot == 2 && e == Element.FIRE) check(caster.hasEffect(MobEffects.FIRE_RESISTANCE), "Heat Shield protects");
-            if (slot == 1 && e == Element.AIR) check(caster.getDeltaMovement().y > .6, "Air Step has upward impulse");
+            if (slot == 1 && e == Element.AIR) check(caster.getDeltaMovement().y > .45, "Air Step lifts a grounded caster");
             if (slot == 2 && e == Element.AIR) check(target.getDeltaMovement().z < 0, "Vortex pulls target inward");
             if (e == Element.AIR && slot == 1)
                 check(Creeperborn.ABILITIES.cast(caster).equals("Air Step!") && Mastery.uses(caster,e) == 40,

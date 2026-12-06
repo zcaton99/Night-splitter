@@ -122,7 +122,9 @@ public final class Abilities {
                 if (move == 1) {
                     Vec3 direction = p.getLookAngle();
                     p.setIgnoreFallDamageFromCurrentImpulse(true, p.position());
-                    p.setDeltaMovement(direction.x * 1.2 * power * harmony, .65 * power * harmony, direction.z * 1.2 * power * harmony);
+                    Vec3 impulse = direction.scale(1.2 * power * harmony);
+                    if (p.onGround()) impulse = new Vec3(impulse.x, Math.max(.65 * power * harmony, impulse.y), impulse.z);
+                    p.setDeltaMovement(impulse);
                     if (p instanceof ServerPlayer sp) {
                         ((com.sibcraft.creeperborn.mixin.AirStepConnectionAccessor)sp.connection).creeperborn$resetAirStepCounter(0);
                         sp.connection.send(new ClientboundSetEntityMotionPacket(p));

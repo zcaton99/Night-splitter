@@ -117,7 +117,7 @@ public final class CreeperbornClient implements ClientModInitializer {
                 client.player.sendOverlayMessage(Component.literal("Creeperborn combat "+(combat?"ON — R elements; G fruits; Z/X/C moves":"OFF")));
             }
             while(cycle.consumeClick()){if(ClientPlayNetworking.canSend(ControlPayload.TYPE)){combat=true;changeSelection();send(1,client.options.keyShift.isDown()?-1:1);}}
-            while(fruits.consumeClick()){if(ClientPlayNetworking.canSend(ControlPayload.TYPE)){combat=true;changeSelection();send(4,0);}}
+            while(fruits.consumeClick()){if(ClientPlayNetworking.canSend(ControlPayload.TYPE)){combat=true;changeSelection();send(4,client.options.keyShift.isDown()?-1:1);}}
             boolean down=false;for(KeyMapping mapping:moves)down|=mapping.isDown();
             if(waitingForRelease&&!down)waitingForRelease=false;
             for(int i=0;i<3;i++)while(moves[i].consumeClick()){

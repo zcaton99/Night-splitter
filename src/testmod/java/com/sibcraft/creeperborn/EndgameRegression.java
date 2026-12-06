@@ -102,6 +102,17 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
         }
         HolyBag.died(owner);HolyBag.load(server);FruitClaims.load(server);
         for(String fruit:Dark.FRUITS){HolyBag.select(owner,fruit);check(Dark.fruitTier(owner,fruit)==3&&Dark.FRUITS.stream().filter(fruitId->owner.entityTags().contains("cb_fruit_"+fruitId)).allMatch(fruitId->fruitId.equals(fruit)||FormCarry.carries(owner,fruitId)),"All-fruit collection restores only "+fruit+" at its own mastery");}
+        HolyBag.select(owner,"magma");
+        int magma = Dark.FRUITS.indexOf("magma");
+        String previous = Dark.FRUITS.get(Math.floorMod(magma - 1, Dark.FRUITS.size()));
+        HolyBag.cycle(owner,-1);
+        check(HolyBag.active(owner).equals(previous),"Shift+G chooses the previous fruit in the collection");
+        HolyBag.cycle(owner,1);
+        check(HolyBag.active(owner).equals("magma"),"G cycles forward from the previous fruit");
+        Progress.select(owner,Element.WATER);
+        HolyBag.cycle(owner,1);
+        check(HolyBag.active(owner).equals("magma") && Progress.cycle(owner,1)==Element.WATER,
+            "G resumes Magma and R restores the previously selected Water element");
         owner.hurtServer(l,l.damageSources().genericKill(),10000);
         check(!owner.isAlive()&&HolyBag.unlocked(owner)&&Dark.FRUITS.stream().allMatch(fruit->owner.getUUID().equals(FruitClaims.owner(fruit))),"Actual player death retains all 26 fruit claims");
         for(String fruit:Dark.FRUITS)FruitClaims.setOwner(fruit,null);

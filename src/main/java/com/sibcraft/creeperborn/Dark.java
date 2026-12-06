@@ -46,8 +46,9 @@ public final class Dark{
         for(String t:Set.copyOf(p.entityTags()))if(t.startsWith("cb_dark_choice_"))p.removeTag(t);
         p.addTag("cb_dark_choice_"+fruit);p.addTag("cb_mode_fruit");
     }
-    public static String cycle(Player p){
-        String current=choice(p),other=extra(p),next=!p.entityTags().contains("cb_mode_fruit")?current:current.equals("dark")&&other!=null?other:"dark";
+    public static String cycle(Player p) { return cycle(p, 1); }
+    public static String cycle(Player p,int direction){
+        String current=choice(p),other=extra(p),next=!p.entityTags().contains("cb_mode_fruit")&&direction>=0?current:current.equals("dark")&&other!=null?other:"dark";
         if(!next.equals(current)){FormCarry.prepare(p);cancelInput(p);}
         choose(p,next);return "Creeper Fruit: "+next+" | G switches Dark / second power";
     }

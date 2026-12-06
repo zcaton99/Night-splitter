@@ -26,6 +26,10 @@ public final class Progress {
     }
     public static Element cycle(Player player, int direction) {
         Element current = selected(player);
+        if (current != null && player.entityTags().contains("cb_mode_fruit")) {
+            select(player, current);
+            return current;
+        }
         for (int i = 1; i <= 4; i++) {
             Element next = Element.values()[Math.floorMod((current == null ? (direction > 0 ? -1 : 0) : current.ordinal()) + i * direction, 4)];
             if (select(player, next)) return next;

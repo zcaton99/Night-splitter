@@ -117,8 +117,8 @@ public final class CombatNetwork {
             }
             if (payload.action() == 4) {
                 WildPowers.cancelInput(p);GasPowers.cancelInput(p);TimePowers.cancelInput(p);ZoanPowers.cancelInput(p);CelestialPowers.cancelInput(p);NaturePowers.cancelInput(p);LuffyPowers.cancelInput(p);Rubber.cancelInput(p);Phoenix.cancelInput(p);Lightning.cancelInput(p);Dark.cancelInput(p);Op.cancelInput(p);Gravity.cancelInput(p);StringFruit.cancelInput(p);Paw.cancelInput(p);Tremor.cancelInput(p);PairPowers.cancelInput(p);ClimatePowers.cancelInput(p);Azure.cancelInput(p);
-                if(HolyBag.unlocked(p)){Creeperborn.say(p,HolyBag.cycle(p));}
-                else if(Dark.unlocked(p)){Creeperborn.say(p,Dark.cycle(p));}
+                if(HolyBag.unlocked(p)){Creeperborn.say(p,HolyBag.cycle(p,payload.value()));}
+                else if(Dark.unlocked(p)){Creeperborn.say(p,Dark.cycle(p,payload.value()));}
                 else if(WildPowers.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,WildPowers.status(p));}
                 else if(GasPowers.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,GasPowers.status(p));}
                 else if(TimePowers.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,TimePowers.status(p));}
