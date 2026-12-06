@@ -19,9 +19,9 @@ public final class CreeperbornClient implements ClientModInitializer {
     private Element selected;
     private static int selectedPower = -1;
 
-    public static boolean tryTremorPunch(Minecraft client) {
-        if (selectedPower != 13 || client.player == null || client.player.isSpectator()
-            || !client.player.getMainHandItem().isEmpty() || !ClientPlayNetworking.canSend(ControlPayload.TYPE)) return false;
+    public static boolean tryFruitClick(Minecraft client) {
+        if ((selectedPower != 13 && selectedPower != 29) || client.player == null || client.player.isSpectator()
+            || (selectedPower == 29 ? com.sibcraft.creeperborn.WildPowers.form(client.player) == null : !client.player.getMainHandItem().isEmpty()) || !ClientPlayNetworking.canSend(ControlPayload.TYPE)) return false;
         var hit = client.hitResult;
         if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return false;
         if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
@@ -67,7 +67,7 @@ public final class CreeperbornClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             ticks++;
             EarthLiftVisuals.tick(client);
-            if(client.player==null||client.getConnection()==null){SelectionOverlay.clear();GasVisuals.clear();LuffyVisuals.clear();com.sibcraft.creeperborn.LuffyPowers.clientSelected(false);selectedPower=-1;ZoanVisuals.clear();CelestialVisuals.clear();NatureVisuals.clear();StringVisuals.clear();AzureVisuals.clear();WaterRules.clearClient();com.sibcraft.creeperborn.ClimatePowers.clearClient();PhoenixVisuals.clear();LightningVisuals.clear();DarkVisuals.clear();combat=false;fruit=false;selected=null;java.util.Arrays.fill(held,false);waitingForRelease=true;return;}
+            if(client.player==null||client.getConnection()==null){SelectionOverlay.clear();WildRenderer.clear();GasVisuals.clear();LuffyVisuals.clear();com.sibcraft.creeperborn.LuffyPowers.clientSelected(false);selectedPower=-1;ZoanVisuals.clear();CelestialVisuals.clear();NatureVisuals.clear();StringVisuals.clear();AzureVisuals.clear();WaterRules.clearClient();com.sibcraft.creeperborn.ClimatePowers.clearClient();PhoenixVisuals.clear();LightningVisuals.clear();DarkVisuals.clear();combat=false;fruit=false;selected=null;java.util.Arrays.fill(held,false);waitingForRelease=true;return;}
             ZoanVisuals.tick(client);CelestialVisuals.tick(client);NatureVisuals.tick(client);StringVisuals.tick(client,ticks);AzureVisuals.tick(client);
             if(ticks%2==0&&(selectedPower==4||LuffyVisuals.flags(client.player.getId())!=0)&&ClientPlayNetworking.canSend(com.sibcraft.creeperborn.LuffyInputPayload.TYPE)){boolean active=combat&&client.gui.screen()==null&&!client.isPaused();int buttons=!active?4:selectedPower==4?((client.options.keyAttack.isDown()&&LuffyControls.attack(client)?1:0)|(client.options.keyUse.isDown()&&LuffyControls.use(client)?2:0)):0;int keys=active?((client.options.keyUp.isDown()?1:0)|(client.options.keyDown.isDown()?2:0)|(client.options.keyLeft.isDown()?4:0)|(client.options.keyRight.isDown()?8:0)|(client.options.keyJump.isDown()?16:0)|(client.options.keyShift.isDown()?32:0)|(client.options.keyAttack.isDown()?64:0)):0;ClientPlayNetworking.send(new com.sibcraft.creeperborn.LuffyInputPayload(buttons,keys,client.player.getYRot(),client.player.getXRot()));}
             int azureKeys=client.gui.screen()!=null||client.isPaused()?0:(client.options.keyUp.isDown()?1:0)|(client.options.keyDown.isDown()?2:0)|(client.options.keyLeft.isDown()?4:0)|(client.options.keyRight.isDown()?8:0)|(client.options.keyJump.isDown()?16:0)|(client.options.keyShift.isDown()?32:0)|(client.options.keyAttack.isDown()?64:0);

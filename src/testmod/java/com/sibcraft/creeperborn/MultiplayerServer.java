@@ -101,13 +101,36 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==38&&age%6==0){var fight=ThreeHeadedDragon.state();for(int i=1;i<3;i++)if(fight.headHealth[i]>0){var head=(net.minecraft.world.entity.LivingEntity)server.overworld().getEntity(UUID.fromString(fight.heads[i]));head.hurtServer(server.overworld(),server.overworld().damageSources().playerAttack(a),100);}}
   if(stage==38&&reports(90)){check(ThreeHeadedDragon.aliveHeads()==1&&ThreeHeadedDragon.active(),"Both native clients see the final head attached for the last phase");var fight=ThreeHeadedDragon.state();fight.health=20;var head=(net.minecraft.world.entity.LivingEntity)server.overworld().getEntity(UUID.fromString(fight.heads[0]));head.hurtServer(server.overworld(),server.overworld().damageSources().playerAttack(a),100);check(!ThreeHeadedDragon.active(),"The final head disappears together with the defeated boss");place(a,-8,-18);place(b,8,-18);HolyBag.consume(a,Relics.holyBag());Rubber.consume(a,Relics.fruit());Rubber.grant(a,3);ZoanPowers.consume(a,Relics.zoanFruit("fox"),"fox");HolyBag.select(a,"rubber");SelectionInfo.send(a,FruitHelp.describe(a));command(a,b,39);return;}
   if(stage==39&&reports(110)){check(Rubber.selected(a)&&ZoanPowers.mode(a)==0&&!FormCarry.carries(a,"fox"),"A native selected-fruit attack transfers out of the carried Fox form");LuffyPowers.cancelInput(a);CelestialPowers.consume(a,Relics.celestialFruit("glint"),"glint");CelestialPowers.grant(a,"glint",3);CelestialPowers.cast(a,"glint",2,20);check(CelestialPowers.flying(a),"Glint long-flight fixture enters Light Body");command(a,b,40);return;}
-  if(stage==40&&reports(180)){check(a.getZ()>20&&error(a)<.35,"Light Body streams chunks and settles within 0.35 blocks after sustained flight");PlayerReset.apply(a);place(a,-8,-18);command(a,b,9);write(true,"");System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_PASSED");prepared=true;return;}
+  if(stage==40&&reports(180)){check(a.getZ()>20&&error(a)<.35,"Light Body streams chunks and settles within 0.35 blocks after sustained flight");PlayerReset.apply(a);PlayerReset.apply(b);check(WildPowers.consume(a,Relics.wildFruit()),"Native player eats Wild-Wild");nextWild(a,b,43);return;}
+  if(stage>=43&&stage<=48&&reports(55)){
+    WildForm form=WildForm.values()[stage-43];
+    var observed=samples.get(b.getUUID());
+    check((observed.otherZoan()&7)==form.code()&&(observed.otherZoan()&64)!=0,
+      "Remote native client observes "+form.title+" and its moving vanilla animation: flags="+observed.otherZoan());
+    if(stage<48){nextWild(a,b,stage+1);return;}
+    WildPowers.forget(a);command(a,b,49);return;
+  }
+  if(stage==49&&reports(20)){
+    check(samples.get(b.getUUID()).otherZoan()==0&&!a.getAbilities().mayfly,"Remote form and granted flight clear after Wild-Wild ends");
+    command(a,b,9);write(true,"");System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_PASSED");prepared=true;return;
+  }
   if(stage==42&&!gasExposureChecked&&age>=100){check(b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)&&b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),"Native concentrated Gas poisons and disorients an actual connected opponent: hp="+b.getHealth()+" at="+b.position()+" caster="+a.position()+" clouds="+GasPowers.cloudCount(a)+" poison="+b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)+" nausea="+b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA));gasExposureChecked=true;}
   if(stage==42&&!gasIgnited&&age>=110){check(GasPowers.cast(a,2,0).contains("Combustion")&&GasPowers.cloudCount(a)>0,"Native C tap telegraphs Combustion before consuming clouds");gasIgnited=true;}
   if(stage==42&&!gasBlastChecked&&age>=140){check(GasPowers.cloudCount(a)==0,"Native Combustion consumes all marked clouds");gasBlastChecked=true;}
   if(stage==42&&reports(330)){check(gasExposureChecked&&gasBlastChecked&&GasPowers.body(a)&&a.getZ()>64&&error(a)<1.5,"Native Gas Body flies beyond its original chunk view and settles within 1.5 blocks: "+a.position());check(HolyBag.consume(a,Relics.holyBag())&&Rubber.consume(a,Relics.fruit()),"Native Holy Bag collects Gas and Rubber");HolyBag.select(a,"gas");GasPowers.grant(a,3);for(String tag:Set.copyOf(a.entityTags()))if(tag.startsWith("cb_gas_ready_5_"))a.removeTag(tag);GasPowers.cast(a,2,20);HolyBag.select(a,"rubber");FormCarry.useSelected(a);check(!GasPowers.body(a)&&!GasPowers.veil(a)&&!a.getAbilities().mayfly,"Native fruit transfer clears Gas form, veil and granted flight");PlayerReset.apply(a);PlayerReset.apply(b);b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20);b.setHealth(20);command(a,b,0);return;}
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
   if(stage==9&&age>60&&completed.size()==2){server=null;a.level().getServer().halt(false);}
+ }
+ private void nextWild(ServerPlayer a,ServerPlayer b,int next){
+   WildForm form=WildForm.values()[next-43];
+   place(a,-8,0);place(b,-4,5);
+   if(form.aquatic){
+     for(int x=-10;x<=-6;x++)for(int z=-1;z<=19;z++)for(int y=121;y<=123;y++)
+       server.overworld().setBlock(new BlockPos(x,y,z),Blocks.WATER.defaultBlockState(),3);
+   }
+   check(WildPowers.cast(a,form.ordinal()/2,form.ordinal()%2==0?0:12).contains(form.title),"Native server enters "+form.title);
+   if(form==WildForm.PARROT){a.getAbilities().flying=true;a.onUpdateAbilities();}
+   command(a,b,next);
  }
  private void write(boolean success,String failure){try{var sorted=new ArrayList<>(durations);Collections.sort(sorted);var report=new LinkedHashMap<String,Object>();report.put("passed",success);report.put("checks",passed);report.put("failure",failure);report.put("native_clients",2);report.put("transport","real TCP, offline test identities, Fabric payload negotiation; loopback delay set by CI");report.put("flight_error_blocks",flightError);report.put("dragon_demonio_error_blocks",dragonError);report.put("server_tick_p50_ms",sorted.get(sorted.size()/2));report.put("server_tick_p95_ms",sorted.get((int)(sorted.size()*.95)));report.put("performance_note","CI software-rendered clients share CPU; not a production hardware benchmark");Files.writeString(Path.of("multiplayer-report.json"),new GsonBuilder().setPrettyPrinting().create().toJson(report));}catch(Exception e){throw new RuntimeException(e);}}
 }

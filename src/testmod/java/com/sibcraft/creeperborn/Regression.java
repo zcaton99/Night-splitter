@@ -1582,6 +1582,49 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         check(!new LuffyInputPayload(0,0,Float.NaN,0).valid()&&!new LuffyInputPayload(9,0,0,0).valid(),"Luffy input rejects invalid rotations and mouse masks");FruitClaims.releaseOnDeath(p);check(!Rubber.gear(p)&&LuffyPowers.shotCount()==0&&LuffyPowers.visualCount(p)==0&&!p.getAbilities().mayfly,"Death cleans Luffy visuals, stored attacks, control, and Gear flight");p.discard();caster.discard();LuffyPowers.clear();Rubber.clear();System.out.println("CREEPERBORN_LUFFY_REGRESSION_PASSED");
     }
 
+    private void checkWild(ServerLevel level) {
+        Player p = player(level);
+        p.snapTo(-12.5, y + 24, 3.5);
+        for (int dy = 24; dy < 27; dy++)
+            for (int x = -14; x < -10; x++)
+                for (int z = 2; z < 6; z++)
+                    level.setBlockAndUpdate(new BlockPos(x, (int)y + dy, z), Blocks.AIR.defaultBlockState());
+        check(WildPowers.consume(p, Relics.wildFruit()) && CombatNetwork.selection(p) == 29 && WildPowers.tier(p) == 1,
+            "Wild-Wild is a distinct claim and selection");
+        for (WildForm form : WildForm.values()) {
+            clock(level, level.getGameTime() + 20);
+            check(WildPowers.cast(p, form.ordinal() / 2, form.ordinal() % 2 == 0 ? 0 : 12).contains(form.title)
+                && WildPowers.form(p) == form, "Wild tier one can enter " + form.title);
+            check(WaterRules.protectedWater(p) == form.aquatic, "Only the aquatic Wild forms bypass the water curse");
+        }
+        clock(level, level.getGameTime() + 20);
+        check(WildPowers.cast(p, 2, 12).contains("human") && WildPowers.form(p) == null, "Repeat form returns to human");
+        clock(level, level.getGameTime() + 20);
+        check(WildPowers.cast(p, 1, 12).contains("Parrot") && p.getAbilities().mayfly
+            && WildPowers.flightRemaining(p) == 10800, "Parrot grants survival flight for nine minutes");
+        p.setOnGround(true);
+        WildPowers.tickPlayer(p);
+        check(WildPowers.flightRemaining(p) == 10800, "Standing does not spend Parrot flight");
+        p.setOnGround(false);
+        p.getAbilities().flying = true;
+        for (int i = 0; i < 10800; i++) {
+            clock(level, level.getGameTime() + 1);
+            WildPowers.tickPlayer(p);
+        }
+        check(WildPowers.flightRemaining(p) == 0 && !p.getAbilities().mayfly && !p.getAbilities().flying,
+            "Parrot loses granted flight after exactly 10800 airborne flight ticks");
+        WildPowers.forget(p);
+        WildPowers.cast(p, 1, 12);
+        check(!p.getAbilities().mayfly, "Reentering Parrot during rest cannot refresh flight");
+        clock(level, level.getGameTime() + WildPowers.REST_TICKS);
+        WildPowers.tickPlayer(p);
+        check(p.getAbilities().mayfly && WildPowers.flightRemaining(p) == 10800, "Parrot flight refills after 30 seconds");
+        FruitClaims.releaseOnDeath(p);
+        check(WildPowers.form(p) == null && !p.getAbilities().mayfly && FruitClaims.owner("wild") == null,
+            "Losing Wild-Wild clears the native form, granted flight and claim");
+        System.out.println("CREEPERBORN_WILD_REGRESSION_PASSED");
+    }
+
     private void run(ServerLevel level) {
         try { Class.forName("net.minecraft.server.network.ServerGamePacketListenerImpl"); }
         catch (ClassNotFoundException error) { throw new AssertionError(error); }
@@ -1599,7 +1642,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkFoundSecondFruit(level);
         checkOp(level);
         checkGravity(level);
-        checkStringFruit(level);checkPaw(level);checkTremor(level);checkLoveSand(level);checkIceMagma(level);checkAzure(level);checkNature(level);checkCelestial(level);checkSolar(level);checkZoans(level);checkLuffy(level);checkTime(level);
+        checkStringFruit(level);checkPaw(level);checkTremor(level);checkLoveSand(level);checkIceMagma(level);checkAzure(level);checkNature(level);checkCelestial(level);checkSolar(level);checkZoans(level);checkLuffy(level);checkTime(level);checkWild(level);
         checkElementCollection(level);checkFruitArtwork(level);
         checkVortex(level);
         checkQuietMastery(level);

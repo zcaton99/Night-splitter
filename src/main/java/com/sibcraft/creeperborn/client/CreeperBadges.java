@@ -19,7 +19,7 @@ public final class CreeperBadges {
             {"tremor","Tremor-Tremor"},{"love","Love-Love"},{"sand","Sand-Sand"},{"ice","Ice-Ice"},
             {"magma","Magma-Magma"},{"azure","Azure Dragon"},{"tree","Tree-Tree"},{"petal","Petal-Petal"},
             {"glint","Glint-Glint"},{"straw","Straw-Straw"},{"flame","Flame-Flame"},{"buddha","Golden Buddha"},
-            {"fox","Nine-Tailed Fox"},{"axolotl","Axolotl"},{"time","Time-Time"},{"gas","Gas-Gas"}};
+            {"fox","Nine-Tailed Fox"},{"axolotl","Axolotl"},{"time","Time-Time"},{"gas","Gas-Gas"},{"wild","Wild-Wild"}};
         for (String[] f : fruits) result.put(f[1] + " Fruitborn Creeper", "fruit_" + f[0]);
         return Map.copyOf(result);
     }

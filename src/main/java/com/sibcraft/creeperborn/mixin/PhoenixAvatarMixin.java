@@ -16,6 +16,7 @@ public abstract class PhoenixAvatarMixin{
         if(state instanceof net.minecraft.client.renderer.entity.state.CreeperRenderState)CreeperBadges.submit(state,poses,nodes);
         if(((AzureHiddenState)state).creeperborn$azureHidden()){ci.cancel();return;}
         if(state instanceof AvatarRenderState avatar){
+            if(WildRenderer.submit(avatar,poses,nodes,camera)){ci.cancel();return;}
             var local=net.minecraft.client.Minecraft.getInstance().player;if(local!=null&&avatar.id==local.getId()&&(ZoanVisuals.flags(avatar.id)&15)==13&&ZoanVisuals.hideLocalFoxBody()){ci.cancel();return;}
             int gas=GasVisuals.flags(avatar.id);if((gas&1)!=0){GasRenderer.avatar(avatar,poses,nodes,gas);ci.cancel();return;}
             int overlayLuffy=LuffyVisuals.flags(avatar.id);if((overlayLuffy&1)!=0&&(overlayLuffy&2)==0)LuffyRenderer.avatar(avatar,poses,nodes,overlayLuffy);int overlayZoan=ZoanVisuals.flags(avatar.id);if((overlayZoan&3)==2&&((overlayZoan>>2)&3)!=0&&!ZoanRenderer.full(overlayZoan))ZoanRenderer.avatar(avatar,poses,nodes,overlayZoan);

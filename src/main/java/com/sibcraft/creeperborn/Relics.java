@@ -35,6 +35,12 @@ public final class Relics {
         item.set(DataComponents.CUSTOM_NAME, Component.literal(element.title + " Creeper Heart — right-click to consume"));
         return item;
     }
+    public static ItemStack wildFruit(){
+        ItemStack item=new ItemStack(Items.CHORUS_FRUIT);
+        mark(item,"fruit:wild");
+        item.set(DataComponents.CUSTOM_NAME,Component.literal("Wild-Wild Creeper Fruit — right-click to consume"));
+        return item;
+    }
     public static ItemStack gasFruit(){ItemStack item=new ItemStack(Items.CHORUS_FRUIT);mark(item,"fruit:gas");item.set(DataComponents.CUSTOM_NAME,Component.literal("Gas-Gas Creeper Fruit — right-click to consume"));return item;}
     public static ItemStack timeFruit(){ItemStack item=new ItemStack(Items.CHORUS_FRUIT);mark(item,"fruit:time");item.set(DataComponents.CUSTOM_NAME,Component.literal("Time-Time Creeper Fruit — right-click to consume"));return item;}
     public static ItemStack zoanFruit(String f){ItemStack item=new ItemStack(Items.CHORUS_FRUIT);mark(item,"fruit:"+f);item.set(DataComponents.CUSTOM_NAME,Component.literal((f.equals("fox")?"Dog-Dog, Model: Nine-Tailed Fox":"Salamander-Salamander, Model: Axolotl")+" Creeper Fruit — right-click to consume"));return item;}
@@ -55,7 +61,7 @@ public final class Relics {
         item.set(DataComponents.CUSTOM_NAME,Component.literal("Dark Creeper Fruit — right-click to consume"));return item;
     }
     public static ItemStack fruit(String type){
-        return switch(type){case "gas"->gasFruit();case "time"->timeFruit();case "fox","axolotl"->zoanFruit(type);case "rubber"->fruit();case "door"->doorFruit();case "phoenix"->phoenixFruit();case "lightning"->lightningFruit();case "dark"->darkFruit();case "op"->opFruit();case "glint","straw","flame","buddha"->celestialFruit(type);case "tree","petal"->natureFruit(type);case "azure"->azureFruit();case "ice"->iceFruit();case "magma"->magmaFruit();case "love"->loveFruit();case "sand"->sandFruit();case "tremor"->tremorFruit();case "paw"->pawFruit();case "string"->stringFruit();case "gravity"->gravityFruit();default->ItemStack.EMPTY;};
+        return switch(type){case "wild"->wildFruit();case "gas"->gasFruit();case "time"->timeFruit();case "fox","axolotl"->zoanFruit(type);case "rubber"->fruit();case "door"->doorFruit();case "phoenix"->phoenixFruit();case "lightning"->lightningFruit();case "dark"->darkFruit();case "op"->opFruit();case "glint","straw","flame","buddha"->celestialFruit(type);case "tree","petal"->natureFruit(type);case "azure"->azureFruit();case "ice"->iceFruit();case "magma"->magmaFruit();case "love"->loveFruit();case "sand"->sandFruit();case "tremor"->tremorFruit();case "paw"->pawFruit();case "string"->stringFruit();case "gravity"->gravityFruit();default->ItemStack.EMPTY;};
     }
     public static ItemStack captured(String type,String token,int tier){
         ItemStack item=fruit(type);if(item.isEmpty())return item;

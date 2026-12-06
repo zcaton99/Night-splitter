@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import com.sibcraft.creeperborn.client.*;
 public final class MultiplayerClient implements ClientModInitializer {
+ private int lastWildStage=-1;private boolean sawWildMotion;
  private int dragonBody=-1;private org.joml.Vector3f dragonStart;
  private boolean sawLuffyChest,sawLuffyFurnace;
  private int stage,peer,tick,total,retry,blocked,exitTicks,clawSeen=-1;private boolean testedFox,clawCaptured,cloneBombSeen,windupBaseSeen,windupGearSeen;private boolean connecting,wasConnected;
@@ -94,7 +95,39 @@ public final class MultiplayerClient implements ClientModInitializer {
    if(stage==12&&(LuffyVisuals.flags(c.player.getId())&1)!=0){c.player.setYRot(0);c.player.setXRot(0);c.options.keyUse.setDown(tick>=15&&tick<65);}
    if(stage==13&&(LuffyVisuals.flags(c.player.getId())&1)==0)c.options.keyUp.setDown(tick<80);
    if(stage==14&&(LuffyVisuals.flags(c.player.getId())&1)!=0){c.player.setYRot(0);c.player.setXRot(0);c.options.keyUp.setDown(tick>15&&tick<55);}
-   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
+   int wildPeer=0;
+   if(stage>=43&&stage<=49){
+    if(lastWildStage!=stage){lastWildStage=stage;sawWildMotion=false;}
+    c.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+    boolean owner=c.player.getName().getString().equals("LanAlpha");
+    if(owner&&stage<49){
+      c.player.setYRot(0);c.player.setXRot(0);
+      c.options.keyUp.setDown(tick>=12&&tick<=45);
+      if(stage==46)c.options.keyJump.setDown(tick>=12&&tick<=32);
+    }
+    if(c.level.getEntity(peer) instanceof net.minecraft.world.entity.player.Player other){
+      wildPeer=WildPowers.flags(other);
+      if(!owner&&stage<49&&WildPowers.form(other)!=null){
+        var aim=other.position().add(0,other.getBbHeight()/2,0).subtract(c.player.getEyePosition());
+        c.player.setYRot((float)Math.toDegrees(Math.atan2(-aim.x,aim.z)));
+        c.player.setXRot((float)-Math.toDegrees(Math.atan2(aim.y,aim.horizontalDistance())));
+        var avatar=(net.minecraft.client.renderer.entity.state.AvatarRenderState)c.getEntityRenderDispatcher().extractEntity(other,.5f);
+        var animal=WildRenderer.extract(avatar,other,wildPeer);
+        if(animal==null||animal.entityType!=WildPowers.form(other).type)throw new AssertionError("Remote Wild renderer lost its native animal");
+        boolean moving=animal.walkAnimationSpeed>.08f;
+        if(animal instanceof net.minecraft.client.renderer.entity.state.ParrotRenderState bird)
+          moving=bird.pose==net.minecraft.client.model.animal.parrot.ParrotModel.Pose.FLYING&&bird.flapAngle>.15f;
+        if(animal instanceof net.minecraft.client.renderer.entity.state.DolphinRenderState dolphin)
+          moving=dolphin.isMoving;
+        if(moving&&!sawWildMotion){
+          sawWildMotion=true;
+          net.minecraft.client.Screenshot.grab(c.gameDirectory,"wild-observer-"+WildPowers.form(other).name().toLowerCase(java.util.Locale.ROOT)+".png",c.gameRenderer.mainRenderTarget(),1,message->{});
+        }
+      }
+      if(sawWildMotion)wildPeer|=64;
+    }
+   }
+   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=43&&stage<=49?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
    if(stage==9&&tick>20){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED "+c.player.getName().getString());c.stop();}
   }catch(Throwable error){error.printStackTrace();System.exit(1);}});
  }
