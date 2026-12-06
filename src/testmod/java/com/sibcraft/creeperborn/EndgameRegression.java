@@ -113,6 +113,12 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
         HolyBag.cycle(owner,1);
         check(HolyBag.active(owner).equals("magma") && Progress.cycle(owner,1)==Element.WATER,
             "G resumes Magma and R restores the previously selected Water element");
+        for (Element element : Element.values()) for (String fruit : Dark.FRUITS) {
+            Progress.select(owner,element);
+            HolyBag.select(owner,fruit);
+            check(Progress.cycle(owner,1)==element && !owner.entityTags().contains("cb_mode_fruit"),
+                "R remembers " + element.title + " after selecting " + fruit);
+        }
         owner.hurtServer(l,l.damageSources().genericKill(),10000);
         check(!owner.isAlive()&&HolyBag.unlocked(owner)&&Dark.FRUITS.stream().allMatch(fruit->owner.getUUID().equals(FruitClaims.owner(fruit))),"Actual player death retains all 26 fruit claims");
         for(String fruit:Dark.FRUITS)FruitClaims.setOwner(fruit,null);

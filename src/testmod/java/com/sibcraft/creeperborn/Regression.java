@@ -1566,7 +1566,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18"));
         check(ClimatePowers.shotCount()==0 && bursts.size()==1 && Math.abs(bursts.getFirst().getZ()-250.5)<.1,
             "Eruption detonates once at the end of its open-air range: shots="+ClimatePowers.shotCount()+", bursts="+
-                bursts.stream().map(Entity::position).toList());
+                bursts.stream().map(display -> display.position()).toList());
         ClimatePowers.stopOwned(magma);
         magma.snapTo(220,y+12,200);
 
