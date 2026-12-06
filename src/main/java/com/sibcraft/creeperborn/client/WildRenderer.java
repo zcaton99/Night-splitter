@@ -55,6 +55,8 @@ public final class WildRenderer {
             return animal instanceof LivingEntity living ? living : null;
         });
         if (model == null) return null;
+        // Vanilla item model extraction needs an entity ID even for this render-only animal.
+        model.setId(player.getId());
         model.snapTo(avatar.x, avatar.y, avatar.z);
         var dispatcher = client.getEntityRenderDispatcher();
         var state = (LivingEntityRenderState) dispatcher.extractEntity(model, 0);
