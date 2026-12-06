@@ -96,8 +96,20 @@ public final class ClientSmoke implements ClientModInitializer{
                 if(((com.sibcraft.creeperborn.client.BoltVisualState)boltState).creeperborn$pawKind()!=4)throw new AssertionError("Paw state mixin");
                 for(int kind=1;kind<=8;kind++){com.sibcraft.creeperborn.client.TremorRenderer.submit(kind,pawPoses,nodes,12);if(!pawBefore.equals(pawPoses.last().pose()))throw new AssertionError("Tremor pose leak");}
                 for(int kind=1;kind<=12;kind++){com.sibcraft.creeperborn.client.PairRenderer.submit(kind,pawPoses,nodes,12);if(!pawBefore.equals(pawPoses.last().pose()))throw new AssertionError("Love/Sand pose leak");}
-                for(int kind=1;kind<=18;kind++){com.sibcraft.creeperborn.client.ClimateRenderer.submit(kind,pawPoses,nodes,12);if(!pawBefore.equals(pawPoses.last().pose()))throw new AssertionError("Ice/Magma pose leak");}
-                if(parts[0]!=225)throw new AssertionError("Legacy model submissions changed: "+parts[0]);
+                for (int kind = 1; kind <= 18; kind++) {
+                    if (kind == 5 || kind == 10) {
+                        int radius = com.sibcraft.creeperborn.client.TerrainFieldRenderer.radius("cb_climate_" + kind + "|18");
+                        if (radius != 18) throw new AssertionError("Terrain field radius did not decode");
+                        int before = parts[0];
+                        com.sibcraft.creeperborn.client.TerrainFieldRenderer.submit(kind, radius,
+                            net.minecraft.world.phys.Vec3.ZERO, pawPoses, nodes);
+                        if (parts[0] != before) throw new AssertionError("Field submitted geometry without a loaded world");
+                    } else {
+                        com.sibcraft.creeperborn.client.ClimateRenderer.submit(kind, pawPoses, nodes, 12);
+                    }
+                    if (!pawBefore.equals(pawPoses.last().pose())) throw new AssertionError("Ice/Magma pose leak");
+                }
+                if(parts[0]!=223)throw new AssertionError("Legacy model submissions changed: "+parts[0]);
                 com.sibcraft.creeperborn.client.FireRenderer.validate();
                 for(int frame:new int[]{0,3,6,9,11}){com.sibcraft.creeperborn.client.FireRenderer.submit(16,frame,pawPoses,nodes);if(!pawBefore.equals(pawPoses.last().pose()))throw new AssertionError("Fireball leaked a pose");}
                 ((com.sibcraft.creeperborn.client.BoltVisualState)boltState).creeperborn$fireKind(1);((com.sibcraft.creeperborn.client.BoltVisualState)boltState).creeperborn$fireballLength(16);
