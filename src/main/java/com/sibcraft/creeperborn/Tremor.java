@@ -20,9 +20,10 @@ public final class Tremor {
     private static final int PUNCH_LIMIT = 9;
     private static final int PUNCH_SPACING = 6;
     private static final int PUNCH_REST = 30;
+    private static final int WAVE_SECTIONS = 7;
 
     private static final class State {Player owner;ServerLevel level;int held=-1;long press,heartbeat,recent=-1000;Vec3 last;Display.BlockDisplay charge,chargeOther,chargeCircle;}
-    private static final class Pulse {Player owner;ServerLevel level;Vec3 from,to,normal;int age,duration,kind;double radius,width,height;float damage;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
+    private static final class Pulse {Player owner;ServerLevel level;Vec3 from,to,normal;int age,duration,kind;double width,height;float damage;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;Display.BlockDisplay[] sections;}
     private static final class Slam {Player owner;ServerLevel level;int age;long ends;}
     private static final class Carry {Player owner;LivingEntity target;ServerLevel level;Vec3 center;long ends,arrived=-1;}
     private record Ground(Display.BlockDisplay display,Vec3 base,long starts,int duration,float size,float lift){}
@@ -53,7 +54,20 @@ public final class Tremor {
     private static void saved(Player p,String prefix,long value){for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(prefix))p.removeTag(t);p.addTag(prefix+value);}
     private static void credit(Player p){State s=state(p);if(now(p)-s.recent>=20)Mastery.set(p,"cb_tremor_uses_",Mastery.get(p,"cb_tremor_uses_")+1);s.recent=now(p);}
     private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!StringFruit.isKnight(e)&&(e instanceof Enemy||e instanceof Player);}
-    private static boolean hit(Player p,LivingEntity e,float damage,Vec3 push){if(!enemy(p,e)||!p.hasLineOfSight(e)||!ZoanPowers.poweredHit(p,e,"tremor",p.damageSources().playerAttack(p),damage*bonus(p)))return false;e.setDeltaMovement(push);if(e instanceof ServerPlayer sp)sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(e));return true;}
+    private static boolean hit(Player player, LivingEntity target, float damage, Vec3 push) {
+        return player.hasLineOfSight(target) && quakeHit(player, target, damage, push);
+    }
+
+    private static boolean quakeHit(Player player, LivingEntity target, float damage, Vec3 push) {
+        if (!enemy(player, target) || !ZoanPowers.poweredHit(player, target, "tremor",
+                player.damageSources().playerAttack(player), damage * bonus(player))) return false;
+        target.setDeltaMovement(push);
+        if (target instanceof ServerPlayer sp) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(target));
+        }
+        return true;
+    }
+
     private static boolean weapon(Player p){String name=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()).getPath();return name.endsWith("_sword")||name.endsWith("_axe")||name.equals("trident")||name.equals("mace");}
     private static Vec3 heading(Player p){Vec3 v=p.getLookAngle().multiply(1,0,1).normalize();return v.lengthSqr()<.01?new Vec3(0,0,1):v;}
     private static Vec3 aim(Player p,double range){Vec3 a=p.getEyePosition(),b=a.add(p.getLookAngle().scale(range));var h=p.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return h.getType()==HitResult.Type.MISS?b:h.getLocation();}
@@ -116,12 +130,59 @@ public final class Tremor {
             if(!hold){pulse(p,p.getEyePosition().add(p.getLookAngle().scale(1)),p.getLookAngle(),scale(p,24,36,48),24,2,1.4,1.4,scale(p,7,10,14));result="Shock Ball!";cooldown=50;}
             else{flash(p,p.getEyePosition().add(forward.scale(2)),forward,8,1,20);Vec3 side=new Vec3(forward.z,0,-forward.x);Vec3 center=p.position().add(forward.scale(scale(p,6,9,12)));double offset=scale(p,10,15,20);wave(p,center.add(side.scale(offset)),side.scale(-1),offset,40,scale(p,10,16,24),4,scale(p,10,14,18));wave(p,center.add(side.scale(-offset)),side,offset,40,scale(p,10,16,24),4,scale(p,10,14,18));result="Kaishin — opposing ground tremors!";cooldown=500;}
         }else if(!hold){if(Paw.airborne(p)||airborne(p)||StringFruit.locked(p))return "Finish your current flight first.";Slam s=new Slam();s.owner=p;s.level=level;s.ends=now(p)+400;slams.put(p.getUUID(),s);landing.put(p.getUUID(),now(p)+200);result="Gurash — quake descent!";cooldown=120;}
-        else{burst(p,p.position().add(0,1,0),scale(p,8,14,22),scale(p,10,16,24));flash(p,p.position().add(0,.2,0),new Vec3(0,1,0),scale(p,16,28,44),4,30);Radial q=new Radial();q.owner=p;q.level=level;q.center=p.position();q.starts=now(p);q.radius=scale(p,8,14,22);q.terrain=true;radials.add(q);radialGround(q);result="Shima Yurashi — Island Shaking!";cooldown=600;}
+        else {
+            double radius = scale(p, 8, 14, 22);
+            islandBurst(p, radius, scale(p, 10, 16, 24));
+            Radial quake = new Radial();
+            quake.owner = p;
+            quake.level = level;
+            quake.center = p.position();
+            quake.starts = now(p);
+            quake.radius = radius;
+            quake.terrain = true;
+            radials.add(quake);
+            radialGround(quake);
+            result = "Shima Yurashi — Island Shaking!";
+            cooldown = 600;
+        }
         saved(p,key,now(p)+Math.round(cooldown/bonus(p)));p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-(hold?3:1));credit(p);return result;
     }
     private static void burst(Player p,Vec3 center,double radius,float damage){for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(center,center).inflate(radius)))if(e.getBoundingBox().getCenter().distanceToSqr(center)<=radius*radius)hit(p,e,damage,e.position().subtract(center).multiply(1,0,1).normalize().scale(1.5).add(0,.8,0));flash(p,center,p.getLookAngle(),(float)radius,1,20);flash(p,center,new Vec3(0,1,0),(float)radius*2,4,20);}
+    private static void islandBurst(Player player, double radius, float damage) {
+        Vec3 center = player.position();
+        var level = (ServerLevel) player.level();
+        var area = new AABB(center, center).inflate(radius, TerrainSurface.HEIGHT, radius);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area)) {
+            Vec3 offset = target.position().subtract(center);
+            if (!enemy(player, target) || Math.abs(offset.y) > TerrainSurface.HEIGHT
+                    || offset.horizontalDistanceSqr() > radius * radius || !TerrainSurface.nearFloor(target, 2)) continue;
+            quakeHit(player, target, damage, offset.horizontal().normalize().scale(1.5).add(0, .8, 0));
+        }
+    }
+
     private static void wave(Player p,Vec3 from,Vec3 direction,double distance,int duration,double width,double height,float damage){pulse(p,from,direction,distance,duration,3,width,height,damage);}
-    private static void pulse(Player p,Vec3 from,Vec3 direction,double distance,int duration,int kind,double width,double height,float damage){Pulse q=new Pulse();q.owner=p;q.level=(ServerLevel)p.level();q.from=from;q.to=from.add(direction.normalize().scale(distance));q.normal=direction.normalize();q.duration=duration;q.kind=kind;q.width=width;q.height=height;q.radius=kind==2?2:0;q.damage=damage;q.visual=display(p,from,direction,kind);transform(q.visual,from,direction,(float)width,(float)height,kind==3?2:1.4f);pulses.add(q);}
+    private static void pulse(Player player, Vec3 from, Vec3 direction, double distance, int duration,
+                              int kind, double width, double height, float damage) {
+        Pulse pulse = new Pulse();
+        pulse.owner = player;
+        pulse.level = (ServerLevel) player.level();
+        pulse.from = from;
+        pulse.normal = direction.normalize();
+        pulse.to = from.add(pulse.normal.scale(distance));
+        pulse.duration = duration;
+        pulse.kind = kind;
+        pulse.width = width;
+        pulse.height = height;
+        pulse.damage = damage;
+        if (kind == 3) {
+            pulse.sections = new Display.BlockDisplay[WAVE_SECTIONS];
+        } else {
+            pulse.visual = display(player, from, direction, kind);
+            transform(pulse.visual, from, direction, (float)width, (float)height, 1.4f);
+        }
+        pulses.add(pulse);
+    }
+
     private static Display.BlockDisplay display(Player p,Vec3 at,Vec3 facing,int kind){ServerLevel level=(ServerLevel)p.level();var d=EntityTypes.BLOCK_DISPLAY.create(level,EntitySpawnReason.TRIGGERED);if(d==null)return null;d.addTag("cb_temporary_rock");d.setCustomName(Component.literal(kind==6?"cb_tremor_ground":"cb_tremor_"+kind));d.setCustomNameVisible(false);d.setBlockState(Blocks.STONE.defaultBlockState());var a=(com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)d;a.creeperborn$duration(0);a.creeperborn$positionDuration(0);a.creeperborn$width(128);a.creeperborn$height(128);a.creeperborn$view(4);d.snapTo(at.x,at.y,at.z);if(!level.addFreshEntity(d))return null;visuals.put(d.getUUID(),new Visual(d,now(p)+40));visualOwners.put(d.getUUID(),p.getUUID());return d;}
     private static void transform(Display.BlockDisplay d,Vec3 at,Vec3 direction,float x,float y,float z){if(d==null)return;d.snapTo(at.x,at.y,at.z);d.setTransformation(new com.mojang.math.Transformation(new org.joml.Vector3f(),Paw.orientation(direction),new org.joml.Vector3f(x,y,z),new org.joml.Quaternionf()));}
     private static void flash(Player p,Vec3 at,Vec3 facing,float size,int kind,int duration){var d=display(p,at,facing,kind);if(d!=null){transform(d,at,facing,size,size,size);visuals.put(d.getUUID(),new Visual(d,now(p)+duration));}}
@@ -129,10 +190,18 @@ public final class Tremor {
     public static int radialCount(){return radials.size();}
     private static void groundPiece(Player p,Vec3 center,float size,int duration){groundPiece(p,center,size,duration,.8f);}
     private static void groundPiece(Player p,Vec3 center,float size,int duration,float lift){
-        ServerLevel level=(ServerLevel)p.level();Vec3 above=center.add(0,4,0);if(!level.hasChunkAt(BlockPos.containing(above)))return;
-        var hit=level.clip(new ClipContext(above,above.add(0,-16,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));if(hit.getType()==HitResult.Type.MISS)return;
-        BlockPos block=BlockPos.containing(hit.getLocation().add(0,-.02,0));var state=level.getBlockState(block);if(state.isAir())return;
-        Vec3 base=new Vec3(block.getX()+.5,hit.getLocation().y+.02,block.getZ()+.5);var d=display(p,base,new Vec3(0,0,1),6);if(d==null)return;d.setBlockState(state);visuals.put(d.getUUID(),new Visual(d,now(p)+duration));groundPieces.add(new Ground(d,base,now(p),duration,size,lift));
+        ServerLevel level = (ServerLevel)p.level();
+        var hit = TerrainSurface.at(level, p, center);
+        if (hit == null) return;
+        BlockPos block = hit.getBlockPos();
+        var state = level.getBlockState(block);
+        if (state.isAir()) return;
+        Vec3 base = new Vec3(block.getX() + .5, hit.getLocation().y + .02, block.getZ() + .5);
+        var display = display(p, base, new Vec3(0, 0, 1), 6);
+        if (display == null) return;
+        display.setBlockState(state);
+        visuals.put(display.getUUID(), new Visual(display, now(p) + duration));
+        groundPieces.add(new Ground(display, base, now(p), duration, size, lift));
     }
     public static java.util.List<net.minecraft.world.level.block.state.BlockState> groundStates(){return groundPieces.stream().filter(g->!g.display().isRemoved()).map(g->g.display().getBlockState()).toList();}
     private static void carry(Pulse q,LivingEntity e){Carry old=carries.get(e.getUUID());if(old!=null)return;Carry c=new Carry();c.owner=q.owner;c.target=e;c.level=q.level;c.center=q.to;c.ends=now(q.owner)+70;carries.put(e.getUUID(),c);}
@@ -155,20 +224,90 @@ public final class Tremor {
             if(now(p)%10==0)Creeperborn.say(p,s.held==2?"Grab the air — Island Shaking "+Math.min(100,(now(p)-s.press)*100/40)+"%":"Both hands — tremor charge "+Math.min(100,(now(p)-s.press)*100/20)+"%");}
 
         if(now(p)%20==0){if(s.recent+200>now(p)||s.last!=null&&s.last.distanceToSqr(p.position())>.04)Mastery.set(p,"cb_tremor_time_",Mastery.get(p,"cb_tremor_time_")+1);s.last=p.position();}}
+    private static void tickPulse(Pulse pulse) {
+        if (!valid(pulse.owner, pulse.level) || pulse.age >= pulse.duration
+                || pulse.sections == null && (pulse.visual == null || pulse.visual.isRemoved())) {
+            removePulse(pulse);
+            return;
+        }
+        Vec3 from = pulse.from.lerp(pulse.to, pulse.age / (double)pulse.duration);
+        Vec3 next = pulse.from.lerp(pulse.to, ++pulse.age / (double)pulse.duration);
+        if (!pulse.level.hasChunkAt(BlockPos.containing(next)) || !pulse.level.getWorldBorder().isWithinBounds(BlockPos.containing(next))) {
+            removePulse(pulse);
+            return;
+        }
+        if (pulse.sections != null) {
+            waveAt(pulse, from, next);
+            return;
+        }
+        var wall = pulse.level.clip(new ClipContext(from, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, pulse.owner));
+        boolean blocked = wall.getType() != HitResult.Type.MISS;
+        if (blocked) next = wall.getLocation();
+        for (LivingEntity target : pulse.level.getEntitiesOfClass(LivingEntity.class, new AABB(from, next).inflate(1))) {
+            var box = target.getBoundingBox().inflate(1);
+            if (!pulse.hit.contains(target.getUUID()) && (box.clip(from, next).isPresent() || box.contains(from))
+                    && hit(pulse.owner, target, pulse.damage, pulse.normal.scale(1.4).add(0, .7, 0))) {
+                flash(pulse.owner, target.getBoundingBox().getCenter(), pulse.normal, 4, 1, 14);
+                blocked = true;
+            }
+        }
+        if (blocked) removePulse(pulse);
+        else {
+            transform(pulse.visual, next, pulse.normal, (float)pulse.width, (float)pulse.height, 1.4f);
+            visuals.put(pulse.visual.getUUID(), new Visual(pulse.visual, now(pulse.owner) + 40));
+        }
+    }
+
+    private static void waveAt(Pulse pulse, Vec3 from, Vec3 next) {
+        Vec3 side = new Vec3(pulse.normal.z, 0, -pulse.normal.x);
+        var area = new AABB(from, next).inflate(pulse.width / 2 + 1, TerrainSurface.HEIGHT, pulse.width / 2 + 1);
+        for (LivingEntity target : pulse.level.getEntitiesOfClass(LivingEntity.class, area)) {
+            if (pulse.hit.contains(target.getUUID()) || !enemy(pulse.owner, target)) continue;
+            Vec3 offset = target.position().subtract(next);
+            if (Math.abs(offset.dot(side)) > pulse.width / 2 || Math.abs(offset.dot(pulse.normal)) > 2
+                    || Math.abs(offset.y) > TerrainSurface.HEIGHT || !TerrainSurface.nearFloor(target, pulse.height)) continue;
+            if (quakeHit(pulse.owner, target, pulse.damage, pulse.normal.scale(.6).add(0, .05, 0))) {
+                carry(pulse, target);
+                pulse.hit.add(target.getUUID());
+                flash(pulse.owner, target.getBoundingBox().getCenter(), pulse.normal, 4, 1, 14);
+            }
+        }
+
+        float width = (float)(pulse.width / WAVE_SECTIONS);
+        for (int i = 0; i < WAVE_SECTIONS; i++) {
+            Vec3 column = next.add(side.scale((i + .5) * width - pulse.width / 2));
+            var surface = TerrainSurface.at(pulse.level, pulse.owner, column);
+            var display = pulse.sections[i];
+            if (surface == null) {
+                if (display != null) display.discard();
+                pulse.sections[i] = null;
+                continue;
+            }
+            Vec3 base = surface.getLocation();
+            if (display == null || display.isRemoved()) {
+                display = display(pulse.owner, base, pulse.normal, 3);
+                pulse.sections[i] = display;
+            }
+            if (display != null) {
+                transform(display, base, pulse.normal, width * 1.08f, (float)pulse.height, 2);
+                visuals.put(display.getUUID(), new Visual(display, now(pulse.owner) + 40));
+            }
+            if (pulse.age % 5 == 0 && i % 2 == 0) groundPiece(pulse.owner, column, 1.2f, 10);
+        }
+    }
+
+    private static void removePulse(Pulse pulse) {
+        if (pulse.visual != null) pulse.visual.discard();
+        if (pulse.sections != null) {
+            for (var display : pulse.sections) if (display != null) display.discard();
+        }
+        pulses.remove(pulse);
+    }
+
     public static void tickEffects(){
         for(Radial q:List.copyOf(radials)){if(!valid(q.owner,q.level)){radials.remove(q);continue;}while(q.ring<4&&now(q.owner)>=q.starts+q.ring*6)radialGround(q);if(q.ring>=4)radials.remove(q);}
 
-        for(Pulse q:List.copyOf(pulses)){
-            if(!valid(q.owner,q.level)||q.age>=q.duration||q.visual==null||q.visual.isRemoved()){if(q.visual!=null)q.visual.discard();pulses.remove(q);continue;}
-            Vec3 from=q.from.lerp(q.to,q.age/(double)q.duration),next=q.from.lerp(q.to,++q.age/(double)q.duration);
-            if(!q.level.hasChunkAt(BlockPos.containing(next))||!q.level.getWorldBorder().isWithinBounds(BlockPos.containing(next))){q.visual.discard();pulses.remove(q);continue;}
-            boolean blocked=false;if(q.kind==2){var wall=q.level.clip(new ClipContext(from,next,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,q.owner));if(wall.getType()!=HitResult.Type.MISS){next=wall.getLocation();blocked=true;}}
-            AABB box=new AABB(from,next).inflate(q.kind==3?q.width/2:1,q.kind==3?q.height:1,q.kind==3?q.width/2:1);
-            Vec3 side=new Vec3(q.normal.z,0,-q.normal.x);for(var e:q.level.getEntitiesOfClass(LivingEntity.class,box)){if(!enemy(q.owner,e)||q.hit.contains(e.getUUID()))continue;Vec3 center=e.getBoundingBox().getCenter(),offset=center.subtract(next);boolean contact=q.kind==2?e.getBoundingBox().inflate(1).clip(from,next).isPresent()||e.getBoundingBox().inflate(1).contains(from):Math.abs(offset.dot(side))<=q.width/2&&Math.abs(offset.dot(q.normal))<=2&&center.y>=next.y-1&&center.y<=next.y+q.height;
-                if(contact&&hit(q.owner,e,q.damage,q.normal.scale(q.kind==3?.6:1.4).add(0,q.kind==3?.05:.7,0))){if(q.kind==3)carry(q,e);q.hit.add(e.getUUID());flash(q.owner,center,q.normal,4,1,14);if(q.kind==2)blocked=true;}}
-            if(q.kind==3&&q.age%5==0)for(int i=-2;i<=2;i++)groundPiece(q.owner,next.add(side.scale(i*q.width/5)),1.2f,10);
-            transform(q.visual,next,q.normal,(float)q.width,(float)q.height,q.kind==3?2:1.4f);visuals.put(q.visual.getUUID(),new Visual(q.visual,now(q.owner)+40));if(blocked){q.visual.discard();pulses.remove(q);}
-        }
+        for (Pulse pulse : List.copyOf(pulses)) tickPulse(pulse);
         for(Carry c:List.copyOf(carries.values())){LivingEntity e=c.target;
             if(!valid(c.owner,c.level)||!e.isAlive()||e.isRemoved()||e.level()!=c.level||now(e)>=c.ends){endCarry(c);continue;}
             Vec3 toward=c.center.subtract(e.position()).multiply(1,0,1);double distance=toward.length();
@@ -186,8 +325,8 @@ public final class Tremor {
     private static void endSlam(Slam s,boolean impact){slams.remove(s.owner.getUUID());landing.put(s.owner.getUUID(),now(s.owner)+200);s.owner.setDeltaMovement(Vec3.ZERO);s.owner.resetFallDistance();if(impact)burst(s.owner,s.owner.position().add(0,1,0),scale(s.owner,5,8,12),scale(s.owner,8,12,18));}
     public static void tick(MinecraftServer server){for(var p:server.getPlayerList().getPlayers())if(unlocked(p)||states.containsKey(p.getUUID()))tickPlayer(p);tickEffects();landing.entrySet().removeIf(e->server.overworld().getGameTime()>=e.getValue());}
     public static void forget(Player p){radials.removeIf(q->q.owner==p);for(Carry c:List.copyOf(carries.values()))if(c.owner==p||c.target==p)endCarry(c);for(var id:List.copyOf(visualOwners.keySet()))if(p.getUUID().equals(visualOwners.get(id))){Visual v=visuals.remove(id);if(v!=null)v.display().discard();visualOwners.remove(id);}
-        cancelInput(p);states.remove(p.getUUID());Slam s=slams.get(p.getUUID());if(s!=null)endSlam(s,false);for(Pulse q:List.copyOf(pulses))if(q.owner==p){if(q.visual!=null)q.visual.discard();pulses.remove(q);}}
+        cancelInput(p);states.remove(p.getUUID());Slam s=slams.get(p.getUUID());if(s!=null)endSlam(s,false);for(Pulse q:List.copyOf(pulses))if(q.owner==p)removePulse(q);}
     static void resetGrace(Player p){landing.remove(p.getUUID());}
-    public static void clear(){for(State s:List.copyOf(states.values()))forget(s.owner);for(Pulse q:pulses)if(q.visual!=null)q.visual.discard();pulses.clear();radials.clear();slams.clear();for(Carry c:List.copyOf(carries.values()))endCarry(c);carries.clear();groundPieces.clear();for(Visual v:visuals.values())v.display().discard();visuals.clear();visualOwners.clear();landing.clear();moving.clear();}
+    public static void clear(){for(State s:List.copyOf(states.values()))forget(s.owner);for(Pulse q:List.copyOf(pulses))removePulse(q);radials.clear();slams.clear();for(Carry c:List.copyOf(carries.values()))endCarry(c);carries.clear();groundPieces.clear();for(Visual v:visuals.values())v.display().discard();visuals.clear();visualOwners.clear();landing.clear();moving.clear();}
     public static String status(Player p){return unlocked(p)?"Tremor tier "+tier(p)+"/3 | Z Quake Punch/Gekishin | X Shock Ball/Seaquake | C Gurash/Island Shaking\nEmpty-hand left-click: 9 quake punches, then 1.5s rest":"Tremor locked";}
 }

@@ -147,6 +147,27 @@ public final class MultiplayerClient implements ClientModInitializer {
       if(tick==36&&wildPeer==1)net.minecraft.client.Screenshot.grab(c.gameDirectory,"op-op-heart-observer.png",c.gameRenderer.mainRenderTarget(),1,message->{});
     }
    }
+   if (stage == 51) {
+    c.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+    c.player.setYRot(0);
+    c.player.setXRot(tick < 48 ? 25 : 0);
+    if (tick == 40 || tick == 85) {
+      net.minecraft.client.Screenshot.grab(c.gameDirectory, tick == 40 ? "terraced-field.png" : "air-vortex-funnel.png",
+          c.gameRenderer.mainRenderTarget(), 1, message -> {});
+    }
+    if (tick >= 55) {
+      // The render cache is populated only when a tracked anchor submits its terrain mesh.
+      var cache = TerrainFieldRenderer.class.getDeclaredField("meshes");
+      cache.setAccessible(true);
+      var kinds = new java.util.HashSet<Integer>();
+      for (var key : ((java.util.Map<?, ?>)cache.get(null)).keySet()) {
+        var kind = key.getClass().getDeclaredMethod("kind");
+        kind.setAccessible(true);
+        kinds.add((Integer)kind.invoke(key));
+      }
+      if (kinds.contains(5) && kinds.contains(10)) wildPeer = 3;
+    }
+   }
    if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=43&&stage<=50?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
    if(stage==9&&tick>20){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED "+c.player.getName().getString());c.stop();}
   }catch(Throwable error){error.printStackTrace();System.exit(1);}});

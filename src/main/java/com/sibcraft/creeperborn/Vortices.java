@@ -1,6 +1,7 @@
 package com.sibcraft.creeperborn;
 
 import java.util.*;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -53,14 +54,28 @@ public final class Vortices {
                         -outward.z*inward+outward.x*tangent);
                 }
             }
-            if(s.ticks%5==0||finish){
-                for(int i=0;i<24;i++){
-                    double angle=i*Math.PI/12+s.ticks*.2;
-                    double radius=finish?s.radius: s.radius*(.6+.25*Math.sin(s.ticks*.1));
-                    Abilities.particles(s.level,Element.AIR,s.center.add(Math.cos(angle)*radius,.5+(i%4)*.55,Math.sin(angle)*radius),1);
-                }
+            if (s.ticks % 2 == 0) drawFunnel(s);
+            if (finish) {
+                s.level.sendParticles(ParticleTypes.CLOUD, s.center.x, s.center.y + .6, s.center.z,
+                    26, s.radius * .38, .35, s.radius * .38, .13);
             }
             if(finish)it.remove();
+        }
+    }
+    private static void drawFunnel(Swirl swirl) {
+        double height = swirl.radius * .83;
+        double phase = swirl.ticks * .32;
+        for (int ribbon = 0; ribbon < 2; ribbon++) {
+            for (int point = 0; point < 14; point++) {
+                double rise = (point + (swirl.ticks % 14) / 14.0) / 14;
+                double angle = phase - rise * Math.PI * 4.6 + ribbon * Math.PI;
+                double radius = swirl.radius * (.11 + .62 * Math.pow(rise, 1.25));
+                double drift = Math.sin(swirl.ticks * .08 + rise * 2) * rise * .8;
+                Vec3 at = swirl.center.add(Math.cos(angle) * radius + drift,
+                    .4 + rise * height, Math.sin(angle) * radius);
+                Vec3 air = new Vec3(-Math.sin(angle) * .15, .09, Math.cos(angle) * .15);
+                swirl.level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 0, air.x, air.y, air.z, 1);
+            }
         }
     }
 }

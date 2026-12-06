@@ -35,8 +35,8 @@ public final class Shackles {
             double angle = i * Math.PI / 2;
             double x = target.getX() + Math.cos(angle) * radius;
             double z = target.getZ() + Math.sin(angle) * radius;
-            double ground = Rocks.ground(b.level(), target, x, z, target.getY());
-            if (Double.isNaN(ground)) ground = target.getY();
+            var surface = TerrainSurface.below(b.level(), target, new Vec3(x, target.getY() + .4, z), 4);
+            double ground = surface == null ? target.getY() : surface.getLocation().y;
             if (b.level().getGameTime() == b.starts()) Rocks.dust(b.level(), new Vec3(x, ground, z), 6);
             double y = ground - .28 + (target.getY() + .42 - ground + .28) * progress;
             b.slabs().get(i).snapTo(x, y, z);

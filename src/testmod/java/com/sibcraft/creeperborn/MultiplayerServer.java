@@ -133,9 +133,48 @@ public final class MultiplayerServer implements ModInitializer {
     }
     command(a,b,50);return;
   }
-  if(stage==50&&reports(45)){
+  if (stage == 50 && reports(45)) {
     check(samples.get(b.getUUID()).otherZoan()==1,"A second client sees the held heart model and raised presenting arm");
-    PlayerReset.apply(a);command(a,b,0);return;
+    PlayerReset.apply(a);
+    PlayerReset.apply(b);
+    var level = server.overworld();
+    for (int x=-20; x<=20; x++) for (int z=0; z<19; z++) {
+      level.setBlockAndUpdate(new BlockPos(x,120,z), Blocks.STONE.defaultBlockState());
+      if (z >= 8) level.setBlockAndUpdate(new BlockPos(x,121,z), Blocks.STONE.defaultBlockState());
+      if (z >= 11) level.setBlockAndUpdate(new BlockPos(x,122,z), Blocks.STONE.defaultBlockState());
+      if (z >= 14) level.setBlockAndUpdate(new BlockPos(x,123,z), Blocks.STONE.defaultBlockState());
+    }
+    place(a,-9.5,5.5);
+    place(b,9.5,5.5);
+    check(ClimatePowers.consume(a,Relics.iceFruit(),"ice") && ClimatePowers.consume(b,Relics.magmaFruit(),"magma"),
+        "Terrain rendering fixture equips both field fruits");
+    a.setGameMode(GameType.CREATIVE);
+    b.setGameMode(GameType.CREATIVE);
+    check(ClimatePowers.cast(a,"ice",1,20).contains("Ice Age") && ClimatePowers.cast(b,"magma",2,0).contains("Magma Field"),
+        "Native server casts Ice Age and Magma Field across real terraces");
+    for (var player : List.of(a,b)) {
+      player.teleportTo(level,player.getX(),126,1.5,Set.of(),0,15,false);
+      player.getAbilities().flying=true;
+      player.onUpdateAbilities();
+    }
+    command(a,b,51);
+    return;
+  }
+  if (stage == 51 && age == 52) {
+    a.teleportTo(server.overworld(),-9.5,123,12.5,Set.of(),0,0,false);
+    Creeperborn.ABILITIES.vortices.start(a,1);
+    a.teleportTo(server.overworld(),-9.5,126,1.5,Set.of(),0,0,false);
+  }
+  if (stage == 51 && reports(100)) {
+    check(samples.values().stream().allMatch(sample -> sample.otherZoan() == 3),
+        "Both native clients render both terraced fields");
+    PlayerReset.apply(a);
+    PlayerReset.apply(b);
+    for (int x=-20; x<=20; x++) for (int z=8; z<19; z++) for (int y=121; y<=123; y++) {
+      server.overworld().setBlockAndUpdate(new BlockPos(x,y,z), Blocks.AIR.defaultBlockState());
+    }
+    command(a,b,0);
+    return;
   }
   if(stage==42&&!gasExposureChecked&&age>=100){check(b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)&&b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),"Native concentrated Gas poisons and disorients an actual connected opponent: hp="+b.getHealth()+" at="+b.position()+" caster="+a.position()+" clouds="+GasPowers.cloudCount(a)+" poison="+b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)+" nausea="+b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA));gasExposureChecked=true;}
   if(stage==42&&!gasIgnited&&age>=110){check(GasPowers.cast(a,2,0).contains("Combustion")&&GasPowers.cloudCount(a)>0,"Native C tap telegraphs Combustion before consuming clouds");gasIgnited=true;}

@@ -24,7 +24,10 @@ public abstract class PunchDisplayRendererMixin {
         String natureName=display.getCustomName()==null?"":display.getCustomName().getString();((BoltVisualState)state).creeperborn$natureKind(NatureRenderer.kind(natureName));((BoltVisualState)state).creeperborn$naturePalette(NatureRenderer.palette(natureName));
         NatureRenderer.followOwner(display,state,partial);
         int azure=AzureRenderer.kind(display.getCustomName()==null?"":display.getCustomName().getString());var cameraClient=Minecraft.getInstance();if((azure==2||azure==7||azure==14||azure==15)&&cameraClient.player!=null&&(AzureVisuals.flags(cameraClient.player.getId())&3)==2&&display.getCustomName()!=null&&display.getCustomName().getString().endsWith("|"+cameraClient.player.getUUID())&&AzureVisuals.cameraPosition()!=null&&display.position().distanceToSqr(AzureVisuals.cameraPosition())<64)azure=17;((BoltVisualState)state).creeperborn$azureKind(azure);
-        ((BoltVisualState)state).creeperborn$climateKind(ClimateRenderer.kind(display.getCustomName()==null?"":display.getCustomName().getString()));
+        String climateName = display.getCustomName() == null ? "" : display.getCustomName().getString();
+        int climate = ClimateRenderer.kind(climateName);
+        ((BoltVisualState)state).creeperborn$climateKind(climate);
+        if (climate == 5 || climate == 10) ((BoltVisualState)state).creeperborn$fieldRadius(TerrainFieldRenderer.radius(climateName));
         ClimateRenderer.followOwner(display,state,partial);
         String waterName=display.getCustomName()==null?"":display.getCustomName().getString();((BoltVisualState)state).creeperborn$waterKind(WaterRenderer.kind(waterName));((BoltVisualState)state).creeperborn$waterLength(WaterRenderer.length(waterName));WaterRenderer.followOwner(display,state,partial);
         ((BoltVisualState)state).creeperborn$fireKind(FireRenderer.kind(waterName));((BoltVisualState)state).creeperborn$fireballLength(FireRenderer.length(waterName));
@@ -61,7 +64,17 @@ public abstract class PunchDisplayRendererMixin {
         int fireKind=((BoltVisualState)state).creeperborn$fireKind();if(fireKind>0){if(fireKind==1)FireRenderer.submit(((BoltVisualState)state).creeperborn$fireballLength(),state.ageInTicks,poses,collector);else FireRenderer.submitRing(((BoltVisualState)state).creeperborn$fireballLength(),state.ageInTicks,poses,collector);ci.cancel();return;}
         int waterKind=((BoltVisualState)state).creeperborn$waterKind();if(waterKind>0){WaterRenderer.submit(waterKind,((BoltVisualState)state).creeperborn$waterLength(),state.ageInTicks,poses,collector);ci.cancel();return;}
         int azureKind=((BoltVisualState)state).creeperborn$azureKind();if(azureKind>0){AzureRenderer.submit(azureKind,poses,collector,state.ageInTicks);ci.cancel();return;}
-        int climateKind=((BoltVisualState)state).creeperborn$climateKind();if(climateKind>0){ClimateRenderer.submit(climateKind,poses,collector,state.ageInTicks);ci.cancel();return;}
+        int climateKind = ((BoltVisualState)state).creeperborn$climateKind();
+        if (climateKind > 0) {
+            if (climateKind == 5 || climateKind == 10) {
+                TerrainFieldRenderer.submit(climateKind, ((BoltVisualState)state).creeperborn$fieldRadius(),
+                    new net.minecraft.world.phys.Vec3(state.x, state.y, state.z), poses, collector);
+            } else {
+                ClimateRenderer.submit(climateKind, poses, collector, state.ageInTicks);
+            }
+            ci.cancel();
+            return;
+        }
         int pairKind=((BoltVisualState)state).creeperborn$pairKind();if(pairKind>0){PairRenderer.submit(pairKind,poses,collector,state.ageInTicks);ci.cancel();return;}
         int tremorKind=((BoltVisualState)state).creeperborn$tremorKind();if(tremorKind>0){TremorRenderer.submit(tremorKind,poses,collector,state.ageInTicks);ci.cancel();return;}
         int pawKind=((BoltVisualState)state).creeperborn$pawKind();if(pawKind>0){PawRenderer.submit(pawKind,poses,collector,state.ageInTicks);ci.cancel();return;}

@@ -10,13 +10,12 @@ import org.joml.Quaternionf;
 /** Fixed-budget native meshes for glaciers, lava fields, crystal prisons and ground-fed flight. */
 public final class ClimateRenderer {
     private static final Identifier ICE=Identifier.withDefaultNamespace("textures/block/packed_ice.png"),BLUE=Identifier.withDefaultNamespace("textures/block/blue_ice.png"),LAVA=Identifier.withDefaultNamespace("textures/block/lava_still.png"),MAGMA=Identifier.withDefaultNamespace("textures/block/magma.png"),WHITE=Identifier.withDefaultNamespace("textures/block/white_concrete.png");
-    private static final ModelPart SPEAR=spear(),BIRD=bird(),PLATFORM=platform(),GLACIER=field(true),POOLS=field(false),FIST=fist(),HAND=hand(),MOLTEN=molten(),HOUND=hound(),SHELL=shell(),COFFIN=coffin(),AURA=aura(),COLUMN=column(),RING=ring(),SHARDS=shards();
+    private static final ModelPart SPEAR=spear(),BIRD=bird(),PLATFORM=platform(),FIST=fist(),HAND=hand(),MOLTEN=molten(),HOUND=hound(),SHELL=shell(),COFFIN=coffin(),AURA=aura(),COLUMN=column(),RING=ring(),SHARDS=shards();
     private static void box(PartDefinition r,String n,float x,float y,float z,float w,float h,float d){r.addOrReplaceChild(n,CubeListBuilder.create().texOffs(0,0).addBox(x,y,z,w,h,d),PartPose.ZERO);}
     private static ModelPart bake(MeshDefinition m){return LayerDefinition.create(m,16,16).bakeRoot();}
     private static ModelPart spear(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();box(r,"shaft",-1,-1,-8,2,2,12);box(r,"blade",-2,-2,4,4,4,4);box(r,"tip",-.8f,-.8f,8,1.6f,1.6f,3);return bake(m);}
     private static ModelPart bird(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();box(r,"body",-2,-2,-3,4,4,7);box(r,"head",-1.7f,0,3,3.4f,3.4f,3);box(r,"beak",-.7f,.8f,6,1.4f,1.4f,3);for(int i=0;i<5;i++){box(r,"wingL"+i,-4-i*1.6f,1-i*.3f,-2-i*.8f,3,1,5);box(r,"wingR"+i,1+i*1.6f,1-i*.3f,-2-i*.8f,3,1,5);}box(r,"tail",-1.5f,-1,-7,3,1,5);return bake(m);}
     private static ModelPart platform(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();for(int x=0;x<3;x++)for(int z=0;z<3;z++)box(r,"tile"+x+z,-8+x*5.3f,-.4f,-8+z*5.3f,5.3f,1,5.3f);return bake(m);}
-    private static ModelPart field(boolean ice){MeshDefinition m=new MeshDefinition();var r=m.getRoot();for(int ring=0;ring<7;ring++){int count=12+ring*6;float radius=ring+1;for(int i=0;i<count;i++){double a=i*Math.PI*2/count;float x=(float)Math.cos(a)*radius,z=(float)Math.sin(a)*radius;box(r,"surface"+ring+"_"+i,x-.7f,0,z-.7f,1.5f,ice?.18f:.12f,1.5f);if(ice&&i%4==0)box(r,"crystal"+ring+"_"+i,x-.13f,.1f,z-.13f,.26f,2+ring*.2f,.26f);}}box(r,"center",-1,0,-1,2,.15f,2);return bake(m);}
     private static ModelPart fist(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();box(r,"palm",-5,-4,-2,10,8,7);for(int i=0;i<4;i++)box(r,"knuckle"+i,-5+i*2.5f,1,3,2.3f,3,4);box(r,"thumb",4,-3,0,3,5,4);box(r,"wrist",-3,-3,-6,6,6,4);return bake(m);}
     private static ModelPart hand(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();box(r,"palm",-5,-3,-2,10,6,7);box(r,"wrist",-3,-2.5f,-7,6,5,5);for(int i=0;i<4;i++){float x=-5+i*2.65f,length=i==0||i==3?6:8;var finger=r.addOrReplaceChild("finger"+i,CubeListBuilder.create(),PartPose.offsetAndRotation(x+1,0,4,0,(i-1.5f)*.08f,0));box(finger,"digit",-1,-2,0,2,4,length);box(finger,"tip",-.8f,-1.6f,length,1.6f,3.2f,1.5f);}var thumb=r.addOrReplaceChild("thumb",CubeListBuilder.create(),PartPose.offsetAndRotation(4,-1,1,0,.65f,0));box(thumb,"digit",0,-1.5f,0,2.6f,3,6);return bake(m);}
     private static ModelPart molten(){MeshDefinition m=new MeshDefinition();var r=m.getRoot();box(r,"heart",-3.5f,-3.08f,-1,7,6.16f,5);for(int i=0;i<4;i++){float x=-4+i*2.65f;box(r,"vein"+i,x-.35f,-2.08f,4,.7f,4.16f,i==0||i==3?6:8);}return bake(m);}
@@ -38,11 +37,9 @@ public final class ClimateRenderer {
         if(kind==1||kind==2)draw(SPEAR,kind==2?BLUE:ICE,poses,nodes);
         else if(kind==3){poses.rotate(new Quaternionf().rotationZ((float)Math.sin(age*.4)*.04f));draw(BIRD,BLUE,poses,nodes);}
         else if(kind==4||kind==19)draw(PLATFORM,ICE,poses,nodes);
-        else if(kind==5)draw(GLACIER,ICE,poses,nodes);
         else if(kind==6){draw(HAND,MAGMA,poses,nodes);draw(MOLTEN,LAVA,poses,nodes);for(int i=0;i<3;i++){poses.pushPose();poses.translate(Math.sin(age*.4+i)*.03,Math.cos(age*.4+i)*.03,-.4-i*.25);float size=.6f-i*.15f;poses.scale(size,size,size);draw(SHARDS,LAVA,poses,nodes);poses.popPose();}}
         else if(kind==7||kind==9){draw(FIST,MAGMA,poses,nodes);poses.pushPose();float pulse=.9f+(float)Math.sin(age*.5)*.03f;poses.scale(pulse,pulse,pulse);draw(FIST,LAVA,poses,nodes);poses.popPose();}
         else if(kind==8)draw(HOUND,MAGMA,poses,nodes);
-        else if(kind==10){draw(POOLS,LAVA,poses,nodes);}
         else if(kind==11){draw(AURA,LAVA,poses,nodes);poses.pushPose();poses.rotate(new Quaternionf().rotationY(age*.12f));draw(SHARDS,MAGMA,poses,nodes);poses.popPose();}
         else if(kind==12||kind==17)draw(SHELL,kind==17?BLUE:ICE,poses,nodes);
         else if(kind==13){draw(COFFIN,ICE,poses,nodes);poses.pushPose();poses.scale(.8f,1.02f,.8f);draw(COFFIN,BLUE,poses,nodes);poses.popPose();}
@@ -51,5 +48,5 @@ public final class ClimateRenderer {
         else if(kind==16){poses.rotate(new Quaternionf().rotationY(age*.07f));draw(COLUMN,LAVA,poses,nodes);}
         else if(kind==18){float growth=.2f+Math.min(1,age/12);poses.scale(growth,growth,growth);draw(SHARDS,LAVA,poses,nodes);draw(RING,MAGMA,poses,nodes);}
         poses.popPose();}
-    public static void validate(){SPEAR.getChild("tip");HAND.getChild("finger3").getChild("tip");HAND.getChild("thumb");HOUND.getChild("snout");GLACIER.getChild("center");COFFIN.getChild("cap");COLUMN.getChild("stream11");for(int i=1;i<=19;i++)if(kind("cb_climate_"+i)!=i)throw new AssertionError("Ice/Magma visual mapping");}
+    public static void validate(){SPEAR.getChild("tip");HAND.getChild("finger3").getChild("tip");HAND.getChild("thumb");HOUND.getChild("snout");COFFIN.getChild("cap");COLUMN.getChild("stream11");for(int i=1;i<=19;i++)if(kind("cb_climate_"+i)!=i)throw new AssertionError("Ice/Magma visual mapping");}
 }

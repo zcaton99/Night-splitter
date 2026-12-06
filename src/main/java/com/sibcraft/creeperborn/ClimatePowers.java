@@ -21,7 +21,7 @@ import net.minecraft.world.phys.*;
 public final class ClimatePowers {
     private static final class State{Player owner;ServerLevel level;String fruit;int held=-1,keys;long press,heartbeat,inputUntil,recent=-1000,slideEnds,cloakEnds,correction=-100;boolean slide,flying;double floor;Vec3 last,lastTrail;Field age,pool;Display.BlockDisplay charge,platform,cloak,column,armor;}
     private static final class Shot{Player owner;ServerLevel level;String fruit;Vec3 at,dir;int kind;float damage,frost,size;double remaining,splash;long ends;boolean ground;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
-    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
+    private static final class Field{Player owner;ServerLevel level;String fruit;Vec3 center;double radius;long starts,ends;int kind,visualRadius;Set<UUID> hit=new HashSet<>();Display.BlockDisplay visual;}
     private static final class Frost{Player owner;LivingEntity target;ServerLevel level;float amount,integrity;long last,ends,resist,next;boolean oldNoAi,aiHeld,coffin;Display.BlockDisplay visual;}
     private static final class Meteor{Player owner;ServerLevel level;Vec3 from,peak,target;long starts;Display.BlockDisplay visual;}
     private record Visual(Player owner,Display.BlockDisplay display,long ends){}
@@ -76,7 +76,7 @@ public final class ClimatePowers {
             if(move==0&&!hold){shoot(p,f,p.getEyePosition().add(p.getLookAngle()),p.getLookAngle(),1,scale(p,f,4,6,8),scale(p,f,50,65,100),scale(p,f,20,36,56),scale(p,f,10,18,26)/10f,0,false);cooldown=18;result="Ice Spear!";}
             else if(move==0){int n=scale(p,f,3,5,7);LivingEntity focus=target(p,scale(p,f,28,48,72));Vec3 end=focus==null?aim(p,scale(p,f,28,48,72)):focus.getBoundingBox().getCenter(),side=new Vec3(flat(p).z,0,-flat(p).x);for(int i=0;i<n;i++){Vec3 at=p.getEyePosition().add(side.scale((i-(n-1)/2.0)*.8)).add(0,1.2+Math.abs(i-(n-1)/2.0)*.2,0);shoot(p,f,at,end.subtract(at),2,scale(p,f,4,6,8),scale(p,f,50,65,100),scale(p,f,32,52,80),scale(p,f,12,20,30)/10f,0,false);}cooldown=140;result="Ice Partizan!";}
             else if(move==1&&!hold){shoot(p,f,p.getEyePosition().add(p.getLookAngle()),p.getLookAngle(),3,scale(p,f,5,7,9),scale(p,f,60,80,100),scale(p,f,24,48,72),scale(p,f,2,3,4),0,false);cooldown=100;result="Ice Hawk!";}
-            else if(move==1){s.age=field(p,f,p.position(),5,scale(p,f,18,40,90),scale(p,f,240,500,1200));cooldown=scale(p,f,400,800,1800);result="Ice Age — glacier and protective armor!";}
+            else if(move==1){s.age=field(p,f,fieldOrigin(p),5,scale(p,f,18,40,90),scale(p,f,240,500,1200));cooldown=scale(p,f,400,800,1800);result="Ice Age — glacier and protective armor!";}
             else if(!hold){s.slide=true;s.slideEnds=tier(p,f)>=3?Long.MAX_VALUE:now(p)+scale(p,f,160,300,600);s.platform=display(p,p.position().add(0,-.03,0),19,40);cooldown=20;result="Ice Slide! WASD steers; release movement to stand. Shift dives.";}
             else{LivingEntity e=target(p,scale(p,f,4,6,9));if(e==null)return "Aim at a nearby enemy for Ice Coffin.";if(rooted(e)||PairPowers.rooted(e)||StringFruit.controlled(e)||Paw.airborne(e)||Tremor.airborne(e))return "Target already restrained.";Frost q=frost.get(e.getUUID());if(q!=null&&now(e)<q.resist)return "Target is recovering from frost.";freeze(p,e,200,true);cooldown=300;result="Ice Coffin! Attack to struggle out; allies can break the ice.";}
         }else{
@@ -90,7 +90,28 @@ public final class ClimatePowers {
     }
     private static Vec3 ground(ServerLevel level,Vec3 at,double depth,Entity owner){var h=level.clip(new ClipContext(at.add(0,.2,0),at.add(0,-depth,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner));return h.getType()==HitResult.Type.MISS?null:h.getLocation();}
     private static void shoot(Player p,String f,Vec3 at,Vec3 dir,int kind,float damage,float buildup,double range,float size,double splash,boolean ground){Shot q=new Shot();q.owner=p;q.level=(ServerLevel)p.level();q.fruit=f;q.at=at;q.dir=dir.normalize();q.kind=kind;q.damage=damage;q.frost=buildup;q.remaining=range;q.size=size;q.splash=splash;q.ground=ground;q.ends=now(p)+100;q.visual=display(p,at,kind,100);shots.add(q);}
-    private static Field field(Player p,String f,Vec3 center,int kind,double radius,int duration){Field q=new Field();q.owner=p;q.level=(ServerLevel)p.level();q.fruit=f;q.center=center;q.kind=kind;q.radius=radius;q.starts=now(p);q.ends=now(p)+duration;q.visual=display(p,center,kind,duration+1);fields.add(q);return q;}
+    private static Vec3 fieldOrigin(Player player) {
+        var floor = TerrainSurface.below(player.level(), player, player.position().add(0, .16, 0), TerrainSurface.HEIGHT);
+        return floor == null ? player.position() : floor.getLocation();
+    }
+    private static Field field(Player player, String fruit, Vec3 center, int kind, double radius, int duration) {
+        var field = new Field();
+        field.owner = player;
+        field.level = (ServerLevel)player.level();
+        field.fruit = fruit;
+        field.center = center;
+        field.kind = kind;
+        field.radius = radius;
+        field.starts = now(player);
+        field.ends = field.starts + duration;
+        field.visual = display(player, center, kind, duration + 1);
+        if (field.visual != null) {
+            // The anchor can sit above the terrain its mesh covers.
+            ((com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)field.visual).creeperborn$height(0);
+        }
+        fields.add(field);
+        return field;
+    }
     private static final net.minecraft.resources.Identifier AGE_SPEED=net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn","ice_age_speed");
     private static void ageSpeed(Player p,boolean active){var speed=p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);if(speed==null)return;if(active&&!speed.hasModifier(AGE_SPEED))speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(AGE_SPEED,2,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));else if(!active&&speed.hasModifier(AGE_SPEED))speed.removeModifier(AGE_SPEED);}
     private static void removeField(Field q){if(q==null)return;if(q.visual!=null)q.visual.discard();fields.remove(q);State s=states.get(q.owner.getUUID());if(s!=null){if(s.age==q){ageSpeed(q.owner,false);s.age=null;if(s.armor!=null)s.armor.discard();s.armor=null;}if(s.pool==q)s.pool=null;}}
@@ -99,7 +120,7 @@ public final class ClimatePowers {
     public static boolean sliding(Player p){State s=states.get(p.getUUID());return s!=null&&s.slide;}
     public static boolean cloaked(Player p){State s=states.get(p.getUUID());return s!=null&&s.cloakEnds>now(p)&&usable(p,"magma");}
     public static boolean armored(Player p){State s=states.get(p.getUUID());return s!=null&&s.age!=null&&now(p)<s.age.ends&&valid(p,s.level,"ice");}
-    public static boolean inIceAge(Player p){State s=states.get(p.getUUID());if(!armored(p)||s==null)return false;double active=Math.min(s.age.radius,1+(now(p)-s.age.starts)*1.5);Vec3 offset=p.position().subtract(s.age.center);return offset.x*offset.x+offset.z*offset.z<=active*active&&Math.abs(offset.y)<=6;}
+    public static boolean inIceAge(Player p){State s=states.get(p.getUUID());if(!armored(p)||s==null)return false;return onFieldSurface(s.age,p,fieldExtent(s.age,now(p)));}
     public static double fieldRadius(Player p,String fruit){State s=states.get(p.getUUID());Field q=s==null?null:fruit.equals("ice")?s.age:s.pool;return q==null?0:q.radius;}
     public static long fieldRemaining(Player p,String fruit){State s=states.get(p.getUUID());Field q=s==null?null:fruit.equals("ice")?s.age:s.pool;return q==null?0:Math.max(0,q.ends-now(p));}
     public static float buildup(LivingEntity e){Frost q=frost.get(e.getUUID());return q==null?0:q.amount;}
@@ -184,9 +205,52 @@ public final class ClimatePowers {
     public static void tickEffects(){
         for(Meteor m:List.copyOf(meteors)){if(!valid(m.owner,m.level,"magma")){if(m.visual!=null)m.visual.discard();meteors.remove(m);continue;}long age=now(m.owner)-m.starts;if(age<0)continue;if(age<12){position(m.visual,m.from.lerp(m.peak,age/12.0),new Vec3(0,1,0),3,3,3);touch(m.visual,m.owner,40);}else{if(m.visual!=null)m.visual.discard();shoot(m.owner,"magma",m.peak,m.target.subtract(m.peak),9,scale(m.owner,"magma",10,15,20),0,40,3,scale(m.owner,"magma",3,4,5),false);meteors.remove(m);}}
         for(Shot q:List.copyOf(shots)){if(!valid(q.owner,q.level,q.fruit)||now(q.owner)>=q.ends||q.remaining<=0||q.visual==null||q.visual.isRemoved()){if(q.visual!=null)q.visual.discard();shots.remove(q);continue;}Vec3 end=q.at.add(q.dir.scale(Math.min(1.3,q.remaining)));if(!q.level.hasChunkAt(BlockPos.containing(end))){q.visual.discard();shots.remove(q);continue;}if(q.ground){Vec3 floor=ground(q.level,end.add(0,1,0),4,q.owner);if(floor!=null)end=new Vec3(end.x,floor.y+.5,end.z);}var wall=q.level.clip(new ClipContext(q.at,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,q.owner));boolean stop=wall.getType()!=HitResult.Type.MISS;if(stop)end=wall.getLocation();double width=q.kind>=6?q.size*.3:.45;for(var e:q.level.getEntitiesOfClass(LivingEntity.class,new AABB(q.at,end).inflate(width))){if(!enemy(q.owner,e)||q.hit.contains(e.getUUID()))continue;AABB box=e.getBoundingBox().inflate(width);if(box.contains(q.at)||box.clip(q.at,end).isPresent()){if(hit(q.owner,e,q.damage,q.fruit.equals("magma"))&&q.frost>0)buildFrost(q.owner,e,q.frost,q.kind==3?scale(q.owner,"ice",60,100,160):scale(q.owner,"ice",40,80,120),q.kind==3?scale(q.owner,"ice",30,40,60):scale(q.owner,"ice",20,30,40));q.hit.add(e.getUUID());if(q.splash>0){burst(q,e.getBoundingBox().getCenter());stop=true;break;}}}if(stop){if(q.splash>0)burst(q,end);q.visual.discard();shots.remove(q);continue;}q.remaining-=q.at.distanceTo(end);q.at=end;position(q.visual,end,q.dir,q.size,q.size,q.size);touch(q.visual,q.owner,40);if(q.kind==3&&now(q.owner)%4==0)flash(q.owner,end.add(0,-1,0),new Vec3(0,0,1),2,4,20);}
-        for(Field q:List.copyOf(fields)){if(!valid(q.owner,q.level,q.fruit)||now(q.owner)>=q.ends||q.visual==null||q.visual.isRemoved()){removeField(q);continue;}double active=Math.min(q.radius,1+(now(q.owner)-q.starts)*1.5);position(q.visual,q.center,new Vec3(0,0,1),(float)active*2,.5f,(float)active*2);touch(q.visual,q.owner,40);for(var e:q.level.getEntitiesOfClass(LivingEntity.class,new AABB(q.center,q.center).inflate(active,6,active))){if(!enemy(q.owner,e)||e.position().subtract(q.center).multiply(1,0,1).length()>active||Math.abs(e.getY()-q.center.y)>5||!q.owner.hasLineOfSight(e))continue;if(q.kind==5){if(q.hit.add(e.getUUID())){hit(q.owner,e,scale(q.owner,"ice",2,3,4),false);buildFrost(q.owner,e,100,scale(q.owner,"ice",80,120,200),scale(q.owner,"ice",40,60,80));}else if((now(q.owner)-q.starts)%40==0)buildFrost(q.owner,e,15,scale(q.owner,"ice",80,120,200),scale(q.owner,"ice",40,60,80));}else if((now(q.owner)-q.starts)%20==0)hit(q.owner,e,scale(q.owner,"magma",4,6,8),true);}}
+        for (Field field : List.copyOf(fields)) tickField(field);
         for(Frost q:List.copyOf(frost.values())){if(!valid(q.owner,q.level,"ice")||!q.target.isAlive()||q.target.isRemoved()||q.target.level()!=q.level){thaw(q);frost.remove(q.target.getUUID());continue;}if(q.ends>0&&now(q.target)>=q.ends){if(q.coffin)hit(q.owner,q.target,scale(q.owner,"ice",4,6,8),false);thaw(q);}else if(q.ends>now(q.target)){q.target.setDeltaMovement(Vec3.ZERO);if(q.coffin&&(now(q.owner)%40==0)){frostDamage.set(true);try{hit(q.owner,q.target,scale(q.owner,"ice",1,2,3),false);}finally{frostDamage.set(false);}}if(q.coffin&&q.target instanceof Mob&&now(q.owner)%20==0)crack(q,Math.max(8,q.target.getMaxHealth()*.6f));}else if(now(q.target)-q.last>30)q.amount=Math.max(0,q.amount-1);if(q.amount>0&&q.visual!=null){position(q.visual,q.target.position(),new Vec3(0,0,1),q.target.getBbWidth()*3.2f,q.target.getBbHeight()*1.08f,q.target.getBbWidth()*3.2f);touch(q.visual,q.owner,40);}else if(q.amount==0&&now(q.target)>=q.resist){if(q.visual!=null)q.visual.discard();frost.remove(q.target.getUUID());}}
         for(Visual v:List.copyOf(visuals.values()))if(v.display().isRemoved()||now(v.display())>=v.ends()){v.display().discard();visuals.remove(v.display().getUUID());}
+    }
+    private static double fieldExtent(Field field, long tick) {
+        return Math.min(field.radius, 1 + (tick - field.starts) * 1.5);
+    }
+
+    private static boolean onFieldSurface(Field field, LivingEntity target, double extent) {
+        Vec3 offset = target.position().subtract(field.center);
+        return Math.abs(offset.y) <= TerrainSurface.HEIGHT && offset.horizontalDistanceSqr() <= extent * extent
+            && TerrainSurface.nearFloor(target, 1.65);
+    }
+
+    private static void tickField(Field field) {
+        Player owner = field.owner;
+        long tick = now(owner);
+        if (!valid(owner, field.level, field.fruit) || tick >= field.ends || field.visual == null || field.visual.isRemoved()) {
+            removeField(field);
+            return;
+        }
+
+        double extent = fieldExtent(field, tick);
+        int visualRadius = (int) Math.floor(extent);
+        if (visualRadius != field.visualRadius) {
+            field.visualRadius = visualRadius;
+            field.visual.setCustomName(Component.literal("cb_climate_" + field.kind + "|" + visualRadius));
+        }
+        if (tick % 20 == 0) touch(field.visual, owner, 40);
+
+        long age = tick - field.starts;
+        if (field.kind != 5 && age % 20 != 0) return;
+        var area = new AABB(field.center, field.center).inflate(extent, TerrainSurface.HEIGHT, extent);
+        for (LivingEntity target : field.level.getEntitiesOfClass(LivingEntity.class, area)) {
+            if (!enemy(owner, target) || !onFieldSurface(field, target, extent)) continue;
+            if (field.kind == 5) {
+                if (field.hit.add(target.getUUID())) {
+                    hit(owner, target, scale(owner, "ice", 2, 3, 4), false);
+                    buildFrost(owner, target, 100, scale(owner, "ice", 80, 120, 200), scale(owner, "ice", 40, 60, 80));
+                } else if (age % 40 == 0) {
+                    buildFrost(owner, target, 15, scale(owner, "ice", 80, 120, 200), scale(owner, "ice", 40, 60, 80));
+                }
+            } else {
+                hit(owner, target, scale(owner, "magma", 4, 6, 8), true);
+            }
+        }
     }
     private static Display.BlockDisplay display(Player p,Vec3 at,int kind,long ticks){ServerLevel level=(ServerLevel)p.level();var d=EntityTypes.BLOCK_DISPLAY.create(level,EntitySpawnReason.TRIGGERED);if(d==null)return null;d.addTag("cb_temporary_rock");d.setCustomName(Component.literal("cb_climate_"+kind+((kind==11||kind==16||kind==17||kind==19)?"|"+p.getUUID():"")));d.setCustomNameVisible(false);d.setBlockState(Blocks.STONE.defaultBlockState());var a=(com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)d;a.creeperborn$duration(kind==4||kind==11||kind==16||kind==17||kind==19?2:0);a.creeperborn$positionDuration(kind==4||kind==11||kind==16||kind==17||kind==19?2:0);a.creeperborn$width(256);a.creeperborn$height(80);a.creeperborn$view(6);d.snapTo(at.x,at.y,at.z);if(!level.addFreshEntity(d))return null;visuals.put(d.getUUID(),new Visual(p,d,now(p)+ticks));return d;}
     private static void touch(Display.BlockDisplay d,Player p,long duration){if(d!=null&&visuals.containsKey(d.getUUID()))visuals.put(d.getUUID(),new Visual(p,d,now(p)+duration));}

@@ -11,6 +11,7 @@ public interface BoltVisualState{
     float creeperborn$waterLength();void creeperborn$waterLength(float length);
     int creeperborn$azureKind();void creeperborn$azureKind(int kind);
     int creeperborn$climateKind();void creeperborn$climateKind(int kind);
+    int creeperborn$fieldRadius();void creeperborn$fieldRadius(int radius);
     int creeperborn$pairKind();void creeperborn$pairKind(int kind);
     int creeperborn$tremorKind();void creeperborn$tremorKind(int kind);
     int creeperborn$pawKind();
