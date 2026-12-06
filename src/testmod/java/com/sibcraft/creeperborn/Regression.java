@@ -154,6 +154,37 @@ public final class Regression implements ModInitializer {
     }
 
 
+    private void checkAirborneShackle(ServerLevel level) {
+        Player caster = player(level);
+        double floor = y + 8;
+        caster.snapTo(9.5, floor + 5, 22.5);
+        Zombie airborne = tremorTarget(level, 13.5, floor + 6, 22.5);
+        Zombie unsupported = tremorTarget(level, 14.5, floor + 9, 24.5);
+        BlockPos support = new BlockPos(13, (int)floor - 1, 22);
+        level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+        Mastery.grant(caster, Element.EARTH, 3);
+        Progress.select(caster, Element.EARTH);
+        var abilities = new Abilities();
+        abilities.move(caster, 2);
+        check(abilities.cast(caster).equals("Slab Shackles!") && Shackles.remaining(airborne) == 80
+            && Shackles.remaining(unsupported) == 0, "Airborne Shackles bind only where stone can anchor to real terrain");
+
+        clock(level, level.getGameTime() + Rocks.RISE_TICKS);
+        Shackles.tick();
+        var spike = level.getEntitiesOfClass(Display.BlockDisplay.class, airborne.getBoundingBox().inflate(10),
+            display -> display.entityTags().contains("cb_shackle_anchor"));
+        check(spike.size() == 3 && spike.stream().anyMatch(section -> Math.abs(section.getY() - floor) < .1)
+            && spike.stream().anyMatch(section -> section.getY() > floor + 3.5),
+            "The multisection spike grows from terrain to the suspended mob");
+        level.setBlockAndUpdate(support, Blocks.AIR.defaultBlockState());
+        Shackles.tick();
+        check(!Shackles.rooted(airborne) && spike.stream().allMatch(Display.BlockDisplay::isRemoved),
+            "Removing the spike's floor releases the target and clears the anchor visuals");
+        abilities.clear();
+        airborne.discard();
+        unsupported.discard();
+    }
+
     private void checkShackleArea(ServerLevel level) {
         Player caster = player(level);
         double feet = y + 22;
@@ -168,7 +199,12 @@ public final class Regression implements ModInitializer {
         Zombie outside = tremorTarget(level, .5, feet, 37.625);
         Zombie obstructed = tremorTarget(level, -5.5, feet, 22.5);
         BlockPos cover = new BlockPos(-2, (int)feet + 1, 22);
-        level.setBlockAndUpdate(cover, Blocks.STONE.defaultBlockState());
+        BlockPos edgeFloor = new BlockPos(15, (int)feet - 1, 22);
+        BlockPos outsideFloor = new BlockPos(0, (int)feet - 1, 37);
+        BlockPos coverFloor = new BlockPos(-6, (int)feet - 1, 22);
+        for (BlockPos fixture : List.of(cover, edgeFloor, outsideFloor, coverFloor)) {
+            level.setBlockAndUpdate(fixture, Blocks.STONE.defaultBlockState());
+        }
         Abilities abilities = new Abilities();
         Mastery.grant(caster, Element.EARTH, 3);
         Progress.select(caster, Element.EARTH);
@@ -191,7 +227,7 @@ public final class Regression implements ModInitializer {
             "Harmony excludes a hostile just beyond 15 blocks and respects terrain cover");
         abilities.clear();
         for (Zombie target : new Zombie[]{front, rear, harmonyRange, outside, obstructed}) target.discard();
-        for (BlockPos fixture : List.of(cover, highShackleFloor, lowShackleFloor)) {
+        for (BlockPos fixture : List.of(cover, highShackleFloor, lowShackleFloor, edgeFloor, outsideFloor, coverFloor)) {
             level.setBlockAndUpdate(fixture, Blocks.AIR.defaultBlockState());
         }
     }
@@ -1749,6 +1785,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkQuietMastery(level);
         checkGuardMaterials(level);
         checkShackleArea(level);
+        checkAirborneShackle(level);
         checkElementCooldowns(level);
         checkAirSteps(level);
         for (int x = -5; x <= 5; x++) for (int z = -5; z <= 12; z++) {
@@ -2192,6 +2229,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             Progress.select(caster,Element.EARTH);
             Zombie target=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.COMMAND);target.snapTo(mastered?-8.5:8.5,y+5,9.5);
             target.setNoAi(true);target.setNoGravity(true);level.addFreshEntity(target);
+            level.setBlockAndUpdate(BlockPos.containing(target.position().add(0,-5.1,0)),Blocks.STONE.defaultBlockState());
             Creeperborn.ABILITIES.move(caster,2);Creeperborn.ABILITIES.cast(caster);
             check(Shackles.remaining(target)==(mastered?234:80),"Shackles duration follows all-four mastery");
             if(mastered)slabMaster=target;else slabNormal=target;
