@@ -128,7 +128,7 @@ public final class MultiplayerServer implements ModInitializer {
     for(int slot=0;slot<a.getInventory().getContainerSize();slot++){
       if(Hearts.token(a.getInventory().getItem(slot)).isEmpty())continue;
       var heart=a.getInventory().removeItem(slot,1);
-      check(heart.is(Blocks.LIGHT_BLUE_STAINED_GLASS.asItem()),"Extracted heart uses light blue stained glass");
+      check(net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn","captured_heart").equals(heart.get(net.minecraft.core.component.DataComponents.ITEM_MODEL)),"Extracted heart equipment uses its glass cube model");
       a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,heart);break;
     }
     command(a,b,50);return;

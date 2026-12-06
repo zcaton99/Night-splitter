@@ -47,7 +47,7 @@ public final class Hearts {
     }
     public static ItemStack item(String token){
         Link link=links.get(token);
-        ItemStack item=new ItemStack(net.minecraft.world.level.block.Blocks.LIGHT_BLUE_STAINED_GLASS);CompoundTag tag=new CompoundTag();tag.putString("creeperborn","op:heart");tag.putString("cb_heart_token",token);
+        ItemStack item=new ItemStack(Items.GLASS);CompoundTag tag=new CompoundTag();tag.putString("creeperborn","op:heart");tag.putString("cb_heart_token",token);
         item.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));item.set(DataComponents.MAX_STACK_SIZE,1);
         item.set(DataComponents.ITEM_MODEL,Identifier.fromNamespaceAndPath("creeperborn","captured_heart"));
         item.set(DataComponents.CUSTOM_NAME,Component.literal("Heart of "+(link==null?"Unknown":link.victimName)+" — extracted by "+(link==null?"Unknown":link.ownerName)));
