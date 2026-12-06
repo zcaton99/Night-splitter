@@ -1,4 +1,5 @@
 package com.sibcraft.creeperborn.mixin;
+import com.sibcraft.creeperborn.WildFormData;
 
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;

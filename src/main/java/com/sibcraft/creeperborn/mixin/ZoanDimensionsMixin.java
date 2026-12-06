@@ -1,4 +1,5 @@
 package com.sibcraft.creeperborn.mixin;
+import com.sibcraft.creeperborn.WildFormData;
 import com.sibcraft.creeperborn.ZoanPowers;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;

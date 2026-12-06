@@ -1,4 +1,4 @@
-package com.sibcraft.creeperborn.mixin;
+package com.sibcraft.creeperborn;
 
 public interface WildFormData {
     boolean creeperborn$wildKey(net.minecraft.network.syncher.EntityDataAccessor<?> key);
