@@ -55,7 +55,16 @@ public final class ClimatePowers {
     private static void saved(Player p,String prefix,long value){for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(prefix))p.removeTag(t);p.addTag(prefix+value);}
     private static void credit(Player p,String f){State s=state(p,f);if(now(p)-s.recent>=20)Mastery.set(p,"cb_"+f+"_uses_",Mastery.get(p,"cb_"+f+"_uses_")+1);s.recent=now(p);}
     private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!StringFruit.isKnight(e)&&(e instanceof Enemy||e instanceof Player);}
-    private static boolean hit(Player p,LivingEntity e,float damage,boolean burn){if(!enemy(p,e)||!p.hasLineOfSight(e))return false;boolean accepted=ZoanPowers.poweredHit(p,e,ZoanPowers.activeFruit(p,"ice","magma"),p.damageSources().playerAttack(p),damage*bonus(p));if(accepted&&burn)e.setRemainingFireTicks(80);return accepted;}
+    private static boolean hit(Player player, LivingEntity target, float damage, boolean burn) {
+        return enemy(player, target) && player.hasLineOfSight(target) && applyHit(player, target, damage, burn);
+    }
+
+    private static boolean applyHit(Player player, LivingEntity target, float damage, boolean burn) {
+        boolean accepted = ZoanPowers.poweredHit(player, target, ZoanPowers.activeFruit(player, "ice", "magma"),
+            player.damageSources().playerAttack(player), damage * bonus(player));
+        if (accepted && burn) target.setRemainingFireTicks(80);
+        return accepted;
+    }
     private static Vec3 aim(Player p,double range){Vec3 a=p.getEyePosition(),b=a.add(p.getLookAngle().scale(range));var h=p.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return h.getType()==HitResult.Type.MISS?b:h.getLocation();}
     private static LivingEntity target(Player p,double range){Vec3 from=p.getEyePosition(),end=aim(p,range);LivingEntity found=null;double best=range;for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(.6))){if(!enemy(p,e))continue;var h=e.getBoundingBox().inflate(.4).clip(from,end);if(h.isPresent()&&from.distanceTo(h.get())<best){best=from.distanceTo(h.get());found=e;}}return found;}
     private static Vec3 flat(Player p){return PairPowers.dodgeDirection(p.getYRot(),1);}
@@ -242,13 +251,13 @@ public final class ClimatePowers {
             if (!enemy(owner, target) || !onFieldSurface(field, target, extent)) continue;
             if (field.kind == 5) {
                 if (field.hit.add(target.getUUID())) {
-                    hit(owner, target, scale(owner, "ice", 2, 3, 4), false);
+                    applyHit(owner, target, scale(owner, "ice", 2, 3, 4), false);
                     buildFrost(owner, target, 100, scale(owner, "ice", 80, 120, 200), scale(owner, "ice", 40, 60, 80));
                 } else if (age % 40 == 0) {
                     buildFrost(owner, target, 15, scale(owner, "ice", 80, 120, 200), scale(owner, "ice", 40, 60, 80));
                 }
             } else {
-                hit(owner, target, scale(owner, "magma", 4, 6, 8), true);
+                applyHit(owner, target, scale(owner, "magma", 4, 6, 8), true);
             }
         }
     }
