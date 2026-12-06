@@ -118,11 +118,11 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==49&&reports(20)){
     check(samples.get(b.getUUID()).otherZoan()==0&&!a.getAbilities().mayfly,"Remote form and granted flight clear after Wild-Wild ends");
     PlayerReset.apply(a);
-    place(a,-30,1);place(b,-28,4);
+    place(a,-18,1);place(b,-16,4);
     check(Op.consume(a,Relics.opFruit()),"Heart holder eats Op-Op");
-    Op.grant(a,3);check(Op.cast(a,0,20).contains("ROOM"),"Heart holder opens ROOM");
+    Op.grant(a,3);String room=Op.cast(a,0,20);check(Op.room(a),"Heart holder opens ROOM: "+room);
     var target=EntityTypes.ZOMBIE.create(server.overworld(),EntitySpawnReason.EVENT);
-    target.setNoAi(true);target.snapTo(-29,121,2);server.overworld().addFreshEntity(target);
+    target.setNoAi(true);target.snapTo(-17,121,2);server.overworld().addFreshEntity(target);
     check(Hearts.extract(a,target),"Heart presentation fixture extracts a real linked heart");
     Op.endRoom(a);
     for(int slot=0;slot<a.getInventory().getContainerSize();slot++){
