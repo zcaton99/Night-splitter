@@ -1,226 +1,204 @@
 {
+  "ambientocclusion": false,
   "textures": {
-    "glass": "minecraft:block/glass",
-    "heart": "minecraft:block/redstone_block",
-    "particle": "minecraft:block/glass"
+    "glass": "minecraft:block/light_blue_stained_glass",
+    "muscle": "minecraft:block/pink_terracotta",
+    "lobe": "minecraft:block/pink_concrete",
+    "shade": "minecraft:block/magenta_terracotta",
+    "artery": "minecraft:block/red_terracotta",
+    "vein": "minecraft:block/purple_terracotta",
+    "particle": "minecraft:block/light_blue_stained_glass"
   },
   "elements": [
     {
-      "from": [
-        2,
-        2,
-        2
-      ],
-      "to": [
-        14,
-        14,
-        14
-      ],
+      "from": [4.2, 6, 5.5],
+      "to": [11.7, 10.6, 10.5],
       "faces": {
-        "north": {
-          "texture": "#glass"
-        },
-        "south": {
-          "texture": "#glass"
-        },
-        "east": {
-          "texture": "#glass"
-        },
-        "west": {
-          "texture": "#glass"
-        },
-        "up": {
-          "texture": "#glass"
-        },
-        "down": {
-          "texture": "#glass"
-        }
+        "north": { "texture": "#muscle" },
+        "south": { "texture": "#shade" },
+        "east": { "texture": "#muscle" },
+        "west": { "texture": "#muscle" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#shade" }
       }
     },
     {
-      "from": [
-        5,
-        6,
-        6
-      ],
-      "to": [
-        11,
-        10,
-        10
-      ],
+      "from": [4.9, 4.6, 6.1],
+      "to": [10.6, 6.4, 10],
       "faces": {
-        "north": {
-          "texture": "#heart"
-        },
-        "south": {
-          "texture": "#heart"
-        },
-        "east": {
-          "texture": "#heart"
-        },
-        "west": {
-          "texture": "#heart"
-        },
-        "up": {
-          "texture": "#heart"
-        },
-        "down": {
-          "texture": "#heart"
-        }
+        "north": { "texture": "#muscle" },
+        "south": { "texture": "#shade" },
+        "east": { "texture": "#muscle" },
+        "west": { "texture": "#muscle" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#muscle" }
       }
     },
     {
-      "from": [
-        4,
-        9,
-        6
-      ],
-      "to": [
-        7.5,
-        12,
-        10
-      ],
+      "from": [5.5, 3.6, 6.6],
+      "to": [8.9, 4.9, 9.3],
       "faces": {
-        "north": {
-          "texture": "#heart"
-        },
-        "south": {
-          "texture": "#heart"
-        },
-        "east": {
-          "texture": "#heart"
-        },
-        "west": {
-          "texture": "#heart"
-        },
-        "up": {
-          "texture": "#heart"
-        },
-        "down": {
-          "texture": "#heart"
-        }
+        "north": { "texture": "#muscle" },
+        "south": { "texture": "#shade" },
+        "east": { "texture": "#shade" },
+        "west": { "texture": "#shade" },
+        "up": { "texture": "#shade" },
+        "down": { "texture": "#shade" }
       }
     },
     {
-      "from": [
-        8.5,
-        9,
-        6
-      ],
-      "to": [
-        12,
-        12,
-        10
-      ],
+      "from": [3.9, 7.4, 6.3],
+      "to": [6.5, 11.2, 10.3],
       "faces": {
-        "north": {
-          "texture": "#heart"
-        },
-        "south": {
-          "texture": "#heart"
-        },
-        "east": {
-          "texture": "#heart"
-        },
-        "west": {
-          "texture": "#heart"
-        },
-        "up": {
-          "texture": "#heart"
-        },
-        "down": {
-          "texture": "#heart"
-        }
+        "north": { "texture": "#muscle" },
+        "south": { "texture": "#shade" },
+        "east": { "texture": "#shade" },
+        "west": { "texture": "#shade" },
+        "up": { "texture": "#shade" },
+        "down": { "texture": "#shade" }
       }
     },
     {
-      "from": [
-        6,
-        4,
-        6
-      ],
-      "to": [
-        10,
-        6,
-        10
-      ],
+      "from": [6.1, 6.8, 4.6],
+      "to": [10.7, 10.1, 6.4],
       "faces": {
-        "north": {
-          "texture": "#heart"
-        },
-        "south": {
-          "texture": "#heart"
-        },
-        "east": {
-          "texture": "#heart"
-        },
-        "west": {
-          "texture": "#heart"
-        },
-        "up": {
-          "texture": "#heart"
-        },
-        "down": {
-          "texture": "#heart"
-        }
+        "north": { "texture": "#lobe" },
+        "south": { "texture": "#muscle" },
+        "east": { "texture": "#lobe" },
+        "west": { "texture": "#lobe" },
+        "up": { "texture": "#lobe" },
+        "down": { "texture": "#muscle" }
+      }
+    },
+    {
+      "from": [9.7, 7.8, 5.1],
+      "to": [12.2, 10.9, 9.3],
+      "faces": {
+        "north": { "texture": "#lobe" },
+        "south": { "texture": "#muscle" },
+        "east": { "texture": "#muscle" },
+        "west": { "texture": "#muscle" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#muscle" }
+      }
+    },
+    {
+      "from": [6.8, 9.2, 9.5],
+      "to": [11.1, 10.9, 11.2],
+      "faces": {
+        "north": { "texture": "#shade" },
+        "south": { "texture": "#shade" },
+        "east": { "texture": "#shade" },
+        "west": { "texture": "#shade" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#shade" }
+      }
+    },
+    {
+      "from": [6.9, 9.9, 6.3],
+      "to": [8.9, 12.4, 8.5],
+      "faces": {
+        "north": { "texture": "#artery" },
+        "south": { "texture": "#artery" },
+        "east": { "texture": "#artery" },
+        "west": { "texture": "#artery" },
+        "up": { "texture": "#shade" },
+        "down": { "texture": "#artery" }
+      }
+    },
+    {
+      "from": [7.8, 11.2, 6.3],
+      "to": [10.6, 13.1, 8.5],
+      "faces": {
+        "north": { "texture": "#artery" },
+        "south": { "texture": "#artery" },
+        "east": { "texture": "#artery" },
+        "west": { "texture": "#artery" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#artery" }
+      }
+    },
+    {
+      "from": [9.2, 10.6, 6.7],
+      "to": [11.3, 12.2, 8.7],
+      "faces": {
+        "north": { "texture": "#muscle" },
+        "south": { "texture": "#muscle" },
+        "east": { "texture": "#artery" },
+        "west": { "texture": "#muscle" },
+        "up": { "texture": "#muscle" },
+        "down": { "texture": "#muscle" }
+      }
+    },
+    {
+      "from": [4.6, 10.1, 8.3],
+      "to": [6.3, 12.35, 10],
+      "faces": {
+        "north": { "texture": "#vein" },
+        "south": { "texture": "#vein" },
+        "east": { "texture": "#vein" },
+        "west": { "texture": "#vein" },
+        "up": { "texture": "#shade" },
+        "down": { "texture": "#vein" }
+      }
+    },
+    {
+      "from": [5.2, 8, 4.9],
+      "to": [6.15, 9.6, 5.6],
+      "faces": {
+        "north": { "texture": "#artery" },
+        "south": { "texture": "#artery" },
+        "east": { "texture": "#artery" },
+        "west": { "texture": "#artery" },
+        "up": { "texture": "#artery" },
+        "down": { "texture": "#artery" }
+      }
+    },
+    {
+      "from": [1.75, 1.75, 1.75],
+      "to": [14.25, 14.25, 14.25],
+      "faces": {
+        "north": { "texture": "#glass" },
+        "south": { "texture": "#glass" },
+        "east": { "texture": "#glass" },
+        "west": { "texture": "#glass" },
+        "up": { "texture": "#glass" },
+        "down": { "texture": "#glass" }
       }
     }
   ],
   "display": {
     "gui": {
-      "rotation": [
-        25,
-        35,
-        0
-      ],
-      "scale": [
-        0.9,
-        0.9,
-        0.9
-      ]
+      "rotation": [22, 32, 0],
+      "scale": [1, 1, 1]
     },
     "ground": {
-      "scale": [
-        0.5,
-        0.5,
-        0.5
-      ]
+      "translation": [0, 2, 0],
+      "scale": [0.54, 0.54, 0.54]
     },
     "fixed": {
-      "scale": [
-        0.8,
-        0.8,
-        0.8
-      ]
+      "rotation": [0, 180, 0],
+      "scale": [0.85, 0.85, 0.85]
     },
     "firstperson_righthand": {
-      "rotation": [
-        0,
-        30,
-        0
-      ],
-      "scale": [
-        0.65,
-        0.65,
-        0.65
-      ]
+      "rotation": [12, 28, -6],
+      "translation": [0, 2, 0],
+      "scale": [0.78, 0.78, 0.78]
+    },
+    "firstperson_lefthand": {
+      "rotation": [12, -28, 6],
+      "translation": [0, 2, 0],
+      "scale": [0.78, 0.78, 0.78]
     },
     "thirdperson_righthand": {
-      "rotation": [
-        75,
-        45,
-        0
-      ],
-      "translation": [
-        0,
-        2,
-        0
-      ],
-      "scale": [
-        0.5,
-        0.5,
-        0.5
-      ]
+      "rotation": [16, 15, 0],
+      "translation": [0, 1, 1],
+      "scale": [0.69, 0.69, 0.69]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [16, -15, 0],
+      "translation": [0, 1, 1],
+      "scale": [0.69, 0.69, 0.69]
     }
   }
 }

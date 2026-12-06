@@ -127,7 +127,27 @@ public final class MultiplayerClient implements ClientModInitializer {
       if(sawWildMotion)wildPeer|=64;
     }
    }
-   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=43&&stage<=49?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
+   if(stage==50){
+    c.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+    if(c.player.getName().getString().equals("LanAlpha")){c.player.setYRot(-40);c.player.setXRot(0);}
+    else if(c.level.getEntity(peer) instanceof net.minecraft.client.player.AbstractClientPlayer other){
+      var aim=other.position().add(0,1.3,0).subtract(c.player.getEyePosition());
+      c.player.setYRot((float)Math.toDegrees(Math.atan2(-aim.x,aim.z)));
+      c.player.setXRot((float)-Math.toDegrees(Math.atan2(aim.y,aim.horizontalDistance())));
+      var renderer=c.getEntityRenderDispatcher().getRenderer(other);
+      var avatar=(net.minecraft.client.renderer.entity.state.AvatarRenderState)c.getEntityRenderDispatcher().extractEntity(other,.5f);
+      var held=avatar.getMainHandItemStack();
+      if(Relics.kind(held).equals("op:heart")&&!avatar.getMainHandItemState().isEmpty()
+          &&renderer instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?,?,?> living
+          &&living.getModel() instanceof net.minecraft.client.model.player.PlayerModel model){
+        model.setupAnim(avatar);
+        var arm=avatar.mainArm==net.minecraft.world.entity.HumanoidArm.LEFT?model.leftArm:model.rightArm;
+        if(arm.xRot < -1)wildPeer=1;
+      }
+      if(tick==36&&wildPeer==1)net.minecraft.client.Screenshot.grab(c.gameDirectory,"op-op-heart-observer.png",c.gameRenderer.mainRenderTarget(),1,message->{});
+    }
+   }
+   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=43&&stage<=50?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
    if(stage==9&&tick>20){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED "+c.player.getName().getString());c.stop();}
   }catch(Throwable error){error.printStackTrace();System.exit(1);}});
  }

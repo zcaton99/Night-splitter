@@ -117,6 +117,24 @@ public final class MultiplayerServer implements ModInitializer {
   }
   if(stage==49&&reports(20)){
     check(samples.get(b.getUUID()).otherZoan()==0&&!a.getAbilities().mayfly,"Remote form and granted flight clear after Wild-Wild ends");
+    PlayerReset.apply(a);
+    place(a,-30,1);place(b,-28,4);
+    check(Op.consume(a,Relics.opFruit()),"Heart holder eats Op-Op");
+    Op.grant(a,3);check(Op.cast(a,0,20).contains("ROOM"),"Heart holder opens ROOM");
+    var target=EntityTypes.ZOMBIE.create(server.overworld(),EntitySpawnReason.EVENT);
+    target.setNoAi(true);target.snapTo(-29,121,2);server.overworld().addFreshEntity(target);
+    check(Hearts.extract(a,target),"Heart presentation fixture extracts a real linked heart");
+    Op.endRoom(a);
+    for(int slot=0;slot<a.getInventory().getContainerSize();slot++){
+      if(Hearts.token(a.getInventory().getItem(slot)).isEmpty())continue;
+      var heart=a.getInventory().removeItem(slot,1);
+      check(heart.is(net.minecraft.world.item.Items.LIGHT_BLUE_STAINED_GLASS),"Extracted heart uses light blue stained glass");
+      a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,heart);break;
+    }
+    command(a,b,50);return;
+  }
+  if(stage==50&&reports(45)){
+    check(samples.get(b.getUUID()).otherZoan()==1,"A second client sees the held heart model and raised presenting arm");
     PlayerReset.apply(a);command(a,b,0);return;
   }
   if(stage==42&&!gasExposureChecked&&age>=100){check(b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)&&b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA),"Native concentrated Gas poisons and disorients an actual connected opponent: hp="+b.getHealth()+" at="+b.position()+" caster="+a.position()+" clouds="+GasPowers.cloudCount(a)+" poison="+b.hasEffect(net.minecraft.world.effect.MobEffects.POISON)+" nausea="+b.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA));gasExposureChecked=true;}

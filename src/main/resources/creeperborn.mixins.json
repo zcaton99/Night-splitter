@@ -52,6 +52,7 @@
     "ZoanCameraMixin",
     "LuffySpinMixin",
     "RasenganPoseMixin",
+    "CapturedHeartPoseMixin",
     "RasenganHandsMixin"
   ]
 }
