@@ -4,6 +4,9 @@ import java.util.*;
 import com.mojang.math.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -20,13 +23,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class Rocks {
+    static final int RISE_TICKS = 8;
+    private static final float PANEL_HEIGHT = .92f;
     private static final class Boulder {
-        Display.BlockDisplay visual; Player caster; Vec3 position, velocity; float damage; int life = 25; double remaining=30;
+        Display.BlockDisplay visual; Player caster; Vec3 position, velocity, raisedPosition; float damage; int rise; int life = 25; double remaining=30;
         Boulder(Display.BlockDisplay visual, Player caster, Vec3 position, Vec3 velocity, float damage) {
             this.visual = visual; this.caster = caster; this.position = position; this.velocity = velocity; this.damage = damage;
         }
     }
-    private record Guard(Player caster, long expires, List<Display.BlockDisplay> visuals) {}
+    private record Guard(Player caster, long starts, long expires, List<Display.BlockDisplay> visuals,
+                         net.minecraft.world.level.block.state.BlockState material) {}
     private final List<Boulder> boulders = new ArrayList<>();
     private final Map<UUID, Guard> guards = new HashMap<>();
     public int activeBoulders() { return boulders.size(); }
@@ -47,24 +53,58 @@ public final class Rocks {
         display.setBlockState(Blocks.STONE.defaultBlockState());
         display.setTransformation(new Transformation(new Vector3f(-size / 2, -size / 2, -size / 2),
             new Quaternionf(), new Vector3f(size, size, size), new Quaternionf()));
+        var interpolation = (com.sibcraft.creeperborn.mixin.PunchDisplayAccessor) display;
+        interpolation.creeperborn$positionDuration(1);
+        interpolation.creeperborn$width(4);
+        interpolation.creeperborn$height(4);
         display.snapTo(position.x, position.y, position.z);
         level.addFreshEntity(display); return display;
     }
-    public void throwBoulder(Player p, double power) {
-        ServerLevel level = (ServerLevel)p.level(); Vec3 direction = p.getLookAngle();
-        Vec3 origin = p.getEyePosition().add(direction.scale(1.2));
-        Boulder boulder=new Boulder(visual(level, origin, (float)(1 + .5 * power)), p, origin, direction.scale(1.2), (float)(8 * power));
-        if(Mastery.harmony(p)){boulder.life=42;boulder.remaining=48.8;} boulders.add(boulder);
+    static double ground(ServerLevel level, Entity caster, double x, double z, double feet) {
+        if (!level.hasChunkAt(BlockPos.containing(x, feet, z))) return Double.NaN;
+        var surface = level.clip(new ClipContext(new Vec3(x, feet + 1.01, z), new Vec3(x, feet - 16, z),
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
+        return surface.getType() == HitResult.Type.BLOCK ? surface.getLocation().y : Double.NaN;
     }
+
+    static double ease(double progress) {
+        double t = Math.max(0, Math.min(1, progress));
+        return t * t * (3 - 2 * t);
+    }
+
+    static void dust(ServerLevel level, Vec3 surface, int count) {
+        var material = level.getBlockState(BlockPos.containing(surface.subtract(0, .08, 0)));
+        if (material.isAir()) material = Blocks.STONE.defaultBlockState();
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, material),
+            surface.x, surface.y + .1, surface.z, count, .35, .12, .35, .08);
+    }
+
+    public void throwBoulder(Player p, double power) {
+        ServerLevel level = (ServerLevel) p.level();
+        Vec3 direction = p.getLookAngle();
+        Vec3 origin = p.getEyePosition().add(direction.scale(1.2));
+        double floor = ground(level, p, origin.x, origin.z, p.getY());
+        float size = (float) (1 + .5 * power);
+        double surface = Double.isNaN(floor) ? p.getY() : floor;
+        Vec3 start = new Vec3(origin.x, Math.min(surface - size * .35, origin.y - .6), origin.z);
+        Boulder boulder = new Boulder(visual(level, start, size), p, start, direction.scale(1.2), (float) (8 * power));
+        boulder.raisedPosition = origin;
+        if (Mastery.harmony(p)) { boulder.life = 42; boulder.remaining = 48.8; }
+        boulders.add(boulder);
+        if (!Double.isNaN(floor)) dust(level, new Vec3(origin.x, floor, origin.z), 14);
+    }
+
     public void guard(Player p, int duration) {
-        Guard previous = guards.remove(p.getUUID()); if (previous != null) previous.visuals().forEach(v -> v.discard());
-        ServerLevel level = (ServerLevel)p.level(); List<Display.BlockDisplay> visuals = new ArrayList<>();
-        var material=Mastery.harmony(p)?Blocks.STONE_BRICKS:Blocks.MUD_BRICKS;
-        for (int i = 0; i < 3; i++) {
-            Display.BlockDisplay wall=visual(level,p.getEyePosition(),.85f);
-            wall.setBlockState(material.defaultBlockState());visuals.add(wall);
-        }
-        guards.put(p.getUUID(), new Guard(p, level.getGameTime() + duration, visuals)); positionGuard(guards.get(p.getUUID()));
+        Guard previous = guards.remove(p.getUUID());
+        if (previous != null) previous.visuals().forEach(Entity::discard);
+        ServerLevel level = (ServerLevel) p.level();
+        var material = (Mastery.harmony(p) ? Blocks.STONE_BRICKS : Blocks.MUD_BRICKS).defaultBlockState();
+        List<Display.BlockDisplay> panels = new ArrayList<>();
+        for (int i = 0; i < 6; i++) panels.add(visual(level, p.position(), 1));
+        long now = level.getGameTime();
+        Guard guard = new Guard(p, now, now + duration, panels, material);
+        guards.put(p.getUUID(), guard);
+        positionGuard(guard, true);
     }
     public boolean blocks(LivingEntity entity, DamageSource source) {
         Guard guard = guards.get(entity.getUUID());
@@ -79,14 +119,30 @@ public final class Rocks {
         if (front) Mastery.credit(guard.caster(), Element.EARTH);
         return front;
     }
-    private void positionGuard(Guard g) {
-        Vec3 look = g.caster().getLookAngle(); Vec3 forward = new Vec3(look.x, 0, look.z).normalize();
-        if (forward.lengthSqr() < .1) forward = new Vec3(0, 0, 1);
+    private void positionGuard(Guard guard, boolean erupt) {
+        Player caster = guard.caster();
+        ServerLevel level = (ServerLevel) caster.level();
+        double yaw = Math.toRadians(caster.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 side = new Vec3(forward.z, 0, -forward.x);
-        Vec3 center = g.caster().position().add(0, 1, 0).add(forward.scale(1.3));
-        for (int i = 0; i < 3; i++) {
-            Vec3 pos = center.add(side.scale((i - 1) * .85));
-            g.visuals().get(i).snapTo(pos.x, pos.y, pos.z);
+        Vec3 center = caster.position().add(forward.scale(1.5));
+        double progress = ease((level.getGameTime() - guard.starts() + 1) / (double) RISE_TICKS);
+        double sink = (1 - progress) * PANEL_HEIGHT * 1.65;
+        Quaternionf rotation = new Quaternionf().rotationY((float) -yaw);
+        Vector3f offset = rotation.transform(new Vector3f(-.46f, 0, -.32f));
+        for (int column = 0; column < 3; column++) {
+            Vec3 foot = center.add(side.scale((column - 1) * .92));
+            double floor = ground(level, caster, foot.x, foot.z, caster.getY());
+            boolean supported = !Double.isNaN(floor);
+            if (supported && erupt) dust(level, new Vec3(foot.x, floor, foot.z), 8);
+            for (int row = 0; row < 2; row++) {
+                var panel = guard.visuals().get(column * 2 + row);
+                var material = supported ? guard.material() : Blocks.AIR.defaultBlockState();
+                if (panel.getBlockState() != material) panel.setBlockState(material);
+                panel.setTransformation(new Transformation(offset, rotation, new Vector3f(.92f, PANEL_HEIGHT, .64f), new Quaternionf()));
+                Vec3 at = new Vec3(foot.x, supported ? floor + row * PANEL_HEIGHT - sink : caster.getY(), foot.z);
+                panel.snapTo(at.x, at.y, at.z);
+            }
         }
     }
     public void tick() {
@@ -96,11 +152,21 @@ public final class Rocks {
             if (!g.caster().isAlive() || g.caster().isRemoved() || g.caster().isSpectator()
                     || g.visuals().get(0).level() != g.caster().level() || g.caster().level().getGameTime() >= g.expires()) {
                 g.visuals().forEach(v -> v.discard()); guardsIterator.remove();
-            } else positionGuard(g);
+            } else positionGuard(g, false);
         }
         Iterator<Boulder> iterator = boulders.iterator();
         while (iterator.hasNext()) {
             Boulder b = iterator.next(); ServerLevel level = (ServerLevel)b.visual.level();
+            if (b.visual.isRemoved() || !b.caster.isAlive() || b.caster.isRemoved()
+                    || b.caster.isSpectator() || b.caster.level() != level) {
+                b.visual.discard(); iterator.remove(); continue;
+            }
+            if (b.rise < RISE_TICKS) {
+                Vec3 at = b.position.lerp(b.raisedPosition, ease(++b.rise / (double) RISE_TICKS));
+                b.visual.snapTo(at.x, at.y, at.z);
+                if (b.rise == RISE_TICKS) b.position = b.raisedPosition;
+                continue;
+            }
             Vec3 step=b.velocity.scale(Math.min(1,b.remaining/b.velocity.length()));
             Vec3 next = b.position.add(step);
             int x = (int)Math.floor(next.x), z = (int)Math.floor(next.z);

@@ -110,17 +110,26 @@ public final class Regression implements ModInitializer {
 
 
     private void checkGuardMaterials(ServerLevel level){
-        Player p=player(level);p.snapTo(-10,y+14,22);
+        Player p=player(level);p.snapTo(-10.5,y+14,22.5);
+        for (int x = -13; x <= -8; x++) for (int z = 21; z <= 27; z++)
+            level.setBlockAndUpdate(new BlockPos(x, (int)y + 13, z), Blocks.STONE.defaultBlockState());
         Rocks rocks=new Rocks();rocks.guard(p,100);
         var area=p.getBoundingBox().inflate(4);
         var walls=level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class,area);
-        check(walls.size()==3&&walls.stream().allMatch(d->d.getBlockState().is(Blocks.MUD_BRICKS)),
-            "Basic guard uses three mud-brick panels");
+        check(walls.size()==6&&walls.stream().allMatch(d->d.getBlockState().is(Blocks.MUD_BRICKS)),
+            "Basic guard raises two rows of three mud-brick panels");
+        check(walls.stream().mapToDouble(d -> d.getY()).min().orElseThrow() < p.getY(),
+            "Stone Guard begins below the ground surface");
+        clock(level, level.getGameTime() + Rocks.RISE_TICKS);
+        rocks.tick();
+        check(walls.stream().filter(d -> Math.abs(d.getY() - p.getY()) < .01).count() == 3
+            && walls.stream().filter(d -> Math.abs(d.getY() - p.getY() - .92) < .01).count() == 3,
+            "Stone Guard lower row sits on terrain and the upper row touches it");
         rocks.clear();
         for(Element e:Element.values())Mastery.grant(p,e,3);
         rocks.guard(p,160);
         walls=level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class,area);
-        check(walls.size()==3&&walls.stream().allMatch(d->d.getBlockState().is(Blocks.STONE_BRICKS)),
+        check(walls.size()==6&&walls.stream().allMatch(d->d.getBlockState().is(Blocks.STONE_BRICKS)),
             "All-four mastered guard upgrades to stone bricks");
         check(rocks.guardTicks(p)==160,"Mastered guard retains requested eight-second duration");
         Zombie attacker=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.EVENT);
@@ -128,7 +137,20 @@ public final class Regression implements ModInitializer {
         check(rocks.blocks(p,attacker.damageSources().mobAttack(attacker)),"Mastered guard blocks frontal hit");
         attacker.snapTo(-10,y+14,19);
         check(!rocks.blocks(p,attacker.damageSources().mobAttack(attacker)),"Mastered guard still allows rear hits");
-        rocks.clear();attacker.discard();
+        rocks.clear();
+        attacker.snapTo(-10.5, y + 14, 25.5);
+        level.addFreshEntity(attacker);
+        Shackles.bind(p, attacker, 80);
+        var slabs = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, area,
+            d -> d.getBlockState().is(Blocks.STONE_SLAB));
+        check(slabs.size() == 4 && slabs.stream().allMatch(d -> d.getY() < attacker.getY()),
+            "Shackles start below the ground around a real target");
+        clock(level, level.getGameTime() + Rocks.RISE_TICKS);
+        Shackles.tick();
+        check(Shackles.rooted(attacker) && slabs.stream().allMatch(d -> Math.abs(d.getY() - attacker.getY() - .42) < .01),
+            "Slabs rise to ankle height while the hostile stays shackled");
+        Shackles.forget(p);
+        attacker.discard();
     }
 
 
@@ -1656,6 +1678,9 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         z.snapTo(.5, y, 6.5); z.setNoAi(true); level.addFreshEntity(z);
         Progress.select(p, Element.EARTH); Creeperborn.ABILITIES.move(p, 0); String boulderCast = Creeperborn.ABILITIES.cast(p);
         StringBuilder path = new StringBuilder();
+        for (int i = 0; i < Rocks.RISE_TICKS; i++) Creeperborn.ABILITIES.rocks.tick();
+        check(z.getHealth() == 20 && Creeperborn.ABILITIES.rocks.activeBoulders() == 1,
+            "Boulder rises before it travels or deals damage");
         for (int i = 0; i < 10; i++) {
             Creeperborn.ABILITIES.rocks.tick(); path.append(Creeperborn.ABILITIES.rocks.activeBoulders()).append(',');
         }
@@ -1707,7 +1732,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             target.snapTo(.5, y, 3.5); target.setNoAi(true); check(level.addFreshEntity(target), "Move target added");
             Creeperborn.ABILITIES.move(caster, slot);
             check(Creeperborn.ABILITIES.cast(caster).equals(e.moves[slot] + "!"), "Every move casts: " + e.moves[slot]);
-            if (e == Element.EARTH && slot == 0) for (int i = 0; i < 10; i++) Creeperborn.ABILITIES.rocks.tick();
+            if (e == Element.EARTH && slot == 0) for (int i = 0; i < 10 + Rocks.RISE_TICKS; i++) Creeperborn.ABILITIES.rocks.tick();
             if(e==Element.AIR&&slot==2)Creeperborn.ABILITIES.vortices.tick();
             if(slot==1&&e==Element.FIRE)check(FireAnimations.activeCount()>0,"Flame Ring creates an expanding circle model");
             if(slot==0&&e==Element.FIRE)check(FireAnimations.activeCount()>0,"Fire Z creates a fireball and trail model");
@@ -1891,7 +1916,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             Zombie rockTarget=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.COMMAND);
             rockTarget.snapTo(-12,y+5,-14+distance);rockTarget.setNoAi(true);rockTarget.setNoGravity(true);level.addFreshEntity(rockTarget);
             Creeperborn.ABILITIES.rocks.throwBoulder(p,1);
-            for(int tick=0;tick<44;tick++)Creeperborn.ABILITIES.rocks.tick();
+            for(int tick=0;tick<44+Rocks.RISE_TICKS;tick++)Creeperborn.ABILITIES.rocks.tick();
             check((rockTarget.getHealth()<rockTarget.getMaxHealth())==(mastered&&distance<50),"Earth projectile extends to fifty blocks and stops beyond");
             rockTarget.discard();Creeperborn.ABILITIES.clear();
         }
@@ -1925,7 +1950,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             check((target.getHealth()<target.getMaxHealth())==mastered,"Harmony extends elemental Z beyond tier-three range to forty blocks");target.discard();
             p.snapTo(-14,y+5,-14);p.setYRot(-45);
             Creeperborn.ABILITIES.clear();Creeperborn.ABILITIES.rocks.throwBoulder(p,1);
-            for(int tick=0;tick<26;tick++)Creeperborn.ABILITIES.rocks.tick();
+            for(int tick=0;tick<26+Rocks.RISE_TICKS;tick++)Creeperborn.ABILITIES.rocks.tick();
             check(Creeperborn.ABILITIES.rocks.activeBoulders()==(mastered?1:0),"Mastered Earth boulder travels beyond baseline lifetime");Creeperborn.ABILITIES.clear();
         }
         Player nourished=player(level);Mastery.grant(nourished,Element.WATER,3);Progress.select(nourished,Element.WATER);

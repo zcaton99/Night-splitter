@@ -59,6 +59,7 @@ public final class CombatNetwork {
         Creeperborn.ABILITIES.move(p,move);return Creeperborn.ABILITIES.cast(p);
     }
     public static void init() {
+        PayloadTypeRegistry.clientboundPlay().register(EarthLiftPayload.TYPE, EarthLiftPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GasVisualPayload.TYPE,GasVisualPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LuffyPayload.TYPE,LuffyPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LuffyInputPayload.TYPE,LuffyInputPayload.CODEC);

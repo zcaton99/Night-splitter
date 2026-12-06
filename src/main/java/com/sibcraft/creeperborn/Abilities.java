@@ -23,6 +23,7 @@ public final class Abilities {
     public final Rocks rocks = new Rocks();
     public final AirSteps airSteps = new AirSteps();
     public final Vortices vortices = new Vortices();
+    private final AirGustTrail gustTrail = new AirGustTrail();
     private static final class Push {
         LivingEntity target; Vec3 direction, previous; double remaining; int ticks = 35;
         Push(LivingEntity target, Vec3 direction, double distance) {
@@ -32,10 +33,10 @@ public final class Abilities {
     private final Map<UUID, Push> pushes = new HashMap<>();
     public double pushRemaining(LivingEntity target) { Push p = pushes.get(target.getUUID()); return p == null ? 0 : p.remaining; }
     public static double elementRadius(Player p,Element e,double base){return Mastery.harmony(p)?12.5:Mastery.tier(p,e)>=3?10:base;}
-    public void forget(Player p){cooldowns.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
-    public void clear() { FireAnimations.clear(); WaterAnimations.clear(); cooldowns.clear(); moves.clear(); rocks.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
+    public void forget(Player p){cooldowns.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);gustTrail.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
+    public void clear() { FireAnimations.clear(); WaterAnimations.clear(); cooldowns.clear(); moves.clear(); rocks.clear(); gustTrail.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
     public void tick() {
-        rocks.tick(); Shackles.tick(); vortices.tick(); WaterAnimations.tick(); FireAnimations.tick();
+        rocks.tick(); gustTrail.tick(); Shackles.tick(); vortices.tick(); WaterAnimations.tick(); FireAnimations.tick();
         Iterator<Push> iterator = pushes.values().iterator();
         while (iterator.hasNext()) {
             Push push = iterator.next(); LivingEntity t = push.target;
@@ -68,6 +69,7 @@ public final class Abilities {
         if(e==Element.AIR&&move==1&&!airSteps.use(p,now))
             return "Air Step recharging: "+airSteps.recoverySeconds(p,now)+"s. Master all four elements for unlimited steps.";
         timers.put(key, now + e.cooldowns[move]);
+        if (e == Element.EARTH) EarthLiftPayload.play(p, move == 0);
         if (move == 0 && e == Element.EARTH) rocks.throwBoulder(p, power);
         else if (move == 0) bolt(level, p, e, power);
         else switch (e) {
@@ -130,7 +132,7 @@ public final class Abilities {
         }
         return false;
     }
-    private static void bolt(ServerLevel level, Player p, Element e, double power) {
+    private void bolt(ServerLevel level, Player p, Element e, double power) {
         Vec3 origin = p.getEyePosition(), direction = p.getLookAngle();
         double maximum=Mastery.harmony(p)?50:Mastery.tier(p,e)>=3?32:16;
         Vec3 end = origin.add(direction.scale(maximum));
@@ -147,7 +149,7 @@ public final class Abilities {
         }
         if(e==Element.WATER)WaterAnimations.whip(p,origin.add(direction.scale(closest)));
         else if(e==Element.FIRE)FireAnimations.fireball(p,origin.add(direction.scale(closest)));
-        else for (double d = 0; d < closest; d += 0.5) particles(level, e, origin.add(direction.scale(d)), 1);
+        else gustTrail.start(p, origin, origin.add(direction.scale(closest)));
         if (best != null) strike(level, p, best, e, (float)((e == Element.AIR ? 2 : 6) * power), (e == Element.AIR ? 1.1 : .35) * power);
     }
     private void pulse(ServerLevel level, LivingEntity caster, Element e, double radius, float damage, double distance) {

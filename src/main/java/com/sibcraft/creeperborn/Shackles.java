@@ -6,9 +6,10 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public final class Shackles {
-    private record Binding(Player caster,LivingEntity target,ServerLevel level,long expires,List<Display.BlockDisplay> slabs){}
+    private record Binding(Player caster,LivingEntity target,ServerLevel level,long starts,long expires,List<Display.BlockDisplay> slabs){}
     private static final Map<UUID,Binding> bindings=new HashMap<>();
     private Shackles(){}
     private static boolean valid(Binding b){
@@ -22,15 +23,23 @@ public final class Shackles {
         Binding old=bindings.remove(target.getUUID());if(old!=null)old.slabs().forEach(Entity::discard);
         List<Display.BlockDisplay> slabs=new ArrayList<>();
         for(int i=0;i<4;i++){var slab=Rocks.visual(level,target.position(),.85f);slab.setBlockState(Blocks.STONE_SLAB.defaultBlockState());slabs.add(slab);}
-        Binding b=new Binding(caster,target,level,level.getGameTime()+ticks,slabs);bindings.put(target.getUUID(),b);
+        Binding b=new Binding(caster,target,level,level.getGameTime(),level.getGameTime()+ticks,slabs);bindings.put(target.getUUID(),b);
         target.setDeltaMovement(0,0,0);if(target instanceof Mob mob)mob.getNavigation().stop();
         position(b);Mastery.credit(caster,Element.EARTH);
     }
     private static void position(Binding b){
-        double radius=Math.max(.55,b.target().getBbWidth()/2+.2);
-        for(int i=0;i<4;i++){
-            double angle=i*Math.PI/2;
-            b.slabs().get(i).snapTo(b.target().getX()+Math.cos(angle)*radius,b.target().getY()+.5,b.target().getZ()+Math.sin(angle)*radius);
+        var target = b.target();
+        double progress = Rocks.ease((b.level().getGameTime() - b.starts() + 1) / (double) Rocks.RISE_TICKS);
+        double radius = Math.max(.48, target.getBbWidth() / 2 + .16) + (1 - progress) * .42;
+        for (int i = 0; i < 4; i++) {
+            double angle = i * Math.PI / 2;
+            double x = target.getX() + Math.cos(angle) * radius;
+            double z = target.getZ() + Math.sin(angle) * radius;
+            double ground = Rocks.ground(b.level(), target, x, z, target.getY());
+            if (Double.isNaN(ground)) ground = target.getY();
+            if (b.level().getGameTime() == b.starts()) Rocks.dust(b.level(), new Vec3(x, ground, z), 6);
+            double y = ground - .28 + (target.getY() + .42 - ground + .28) * progress;
+            b.slabs().get(i).snapTo(x, y, z);
         }
     }
     public static void tick(){
