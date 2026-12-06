@@ -108,8 +108,8 @@ public final class CombatNetwork {
             Element selected = Progress.selected(p);
             if (payload.action() == 1) {
                 selected = Progress.cycle(p, payload.value());
-                Creeperborn.say(p, selected == null ? "Consume an elemental heart first."
-                    : selected.title + " — Z/X/C: " + String.join(" / ", selected.moves));
+                if (selected == null) Creeperborn.say(p, "Consume an elemental heart first.");
+                else SelectionInfo.send(p, selected.title + " — Z/X/C: " + String.join(" / ", selected.moves));
             }
             if (payload.action() == 2 && !WildPowers.selected(p)&&!GasPowers.selected(p)&&!TimePowers.selected(p)&&ZoanPowers.current(p).isEmpty()&&CelestialPowers.current(p).isEmpty()&&NaturePowers.current(p).isEmpty()&&!Azure.selected(p)&& !Rubber.selected(p)&&!DoorFruit.selected(p)&&!Phoenix.selected(p)&&!Lightning.selected(p)&&!Dark.selected(p)&&!Op.selected(p)&&!Gravity.selected(p)&&!StringFruit.selected(p)&&!Paw.selected(p)&&!Tremor.selected(p)&&PairPowers.current(p).isEmpty()&&ClimatePowers.current(p).isEmpty()) {
                 if (selected == null) Creeperborn.say(p, "Consume an elemental heart first.");

@@ -1512,6 +1512,36 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         var creeper=EntityTypes.CREEPER.create(level,EntitySpawnReason.EVENT);creeper.snapTo(210,y+12,200);FruitCreepers.assignAzure(creeper);level.addFreshEntity(creeper);FruitCreepers.died(creeper,attacker.damageSources().playerAttack(attacker));check(creeper.entityTags().contains("cb_fruit_dropped"),"Unclaimed Azure creeper drops fruit");creeper.discard();
     }
     private void climateTicks(ServerLevel level,int ticks,Player[] owners,LivingEntity... targets){for(int i=0;i<ticks;i++){clock(level,level.getGameTime()+1);for(var e:targets)if(e.damageCooldownTime>0)e.damageCooldownTime--;for(var owner:owners)ClimatePowers.tickPlayer(owner);ClimatePowers.tickEffects();}}
+    private static String shotTrace() {
+        try {
+            var shots = ClimatePowers.class.getDeclaredField("shots");
+            shots.setAccessible(true);
+            var active = (List<?>)shots.get(null);
+            if (!active.isEmpty()) {
+                var shot = active.getFirst();
+                var position = shot.getClass().getDeclaredField("at");
+                var remaining = shot.getClass().getDeclaredField("remaining");
+                var display = shot.getClass().getDeclaredField("visual");
+                position.setAccessible(true);
+                remaining.setAccessible(true);
+                display.setAccessible(true);
+                var visual = (Display.BlockDisplay)display.get(shot);
+                return position.get(shot) + "@" + remaining.get(shot) + " removed=" + (visual == null || visual.isRemoved());
+            }
+            var visuals = ClimatePowers.class.getDeclaredField("visuals");
+            visuals.setAccessible(true);
+            var result = new ArrayList<String>();
+            for (var item : ((java.util.Map<?,?>)visuals.get(null)).values()) {
+                var field = item.getClass().getDeclaredMethod("display");
+                field.setAccessible(true);
+                var display = (Display.BlockDisplay)field.invoke(item);
+                result.add((display.getCustomName()==null?"unknown":display.getCustomName().getString()) + "@" + display.position());
+            }
+            return result.toString();
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
     private void checkIceMagma(ServerLevel level){
         ClimatePowers.clear();for(int x=190;x<=292;x++)for(int z=194;z<=218;z++)for(int dy=11;dy<=17;dy++)level.setBlockAndUpdate(new BlockPos(x,(int)y+dy,z),dy==11?Blocks.STONE.defaultBlockState():Blocks.AIR.defaultBlockState());
         Player ice=player(level),magma=player(level);ice.snapTo(200,y+12,200);magma.snapTo(220,y+12,200);ice.setYRot(0);ice.setXRot(0);magma.setYRot(0);magma.setXRot(0);Player[] both={ice,magma};
@@ -1561,12 +1591,16 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             for (int dy=11; dy<=16; dy++) level.setBlockAndUpdate(new BlockPos(243,(int)y+dy,z),Blocks.AIR.defaultBlockState());
         }
         check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts with no target in the lane");
-        climateTicks(level,24,both);
+        var eruptionTrace = new ArrayList<String>();
+        for (int tick = 0; tick < 24; tick++) {
+            eruptionTrace.add(shotTrace());
+            climateTicks(level,1,both);
+        }
         var bursts = level.getEntitiesOfClass(Display.BlockDisplay.class, magma.getBoundingBox().inflate(34),
             display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18"));
         check(ClimatePowers.shotCount()==0 && bursts.size()==1 && Math.abs(bursts.getFirst().getZ()-250.5)<.1,
             "Eruption detonates once at the end of its open-air range: shots="+ClimatePowers.shotCount()+", bursts="+
-                bursts.stream().map(display -> display.position()).toList());
+                bursts.stream().map(display -> display.position()).toList()+", trace="+eruptionTrace+", ending="+shotTrace());
         ClimatePowers.stopOwned(magma);
         magma.snapTo(220,y+12,200);
 
