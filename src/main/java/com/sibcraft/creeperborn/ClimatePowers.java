@@ -89,8 +89,8 @@ public final class ClimatePowers {
             else if(!hold){s.slide=true;s.slideEnds=tier(p,f)>=3?Long.MAX_VALUE:now(p)+scale(p,f,160,300,600);s.platform=display(p,p.position().add(0,-.03,0),19,40);cooldown=20;result="Ice Slide! WASD steers; release movement to stand. Shift dives.";}
             else{LivingEntity e=target(p,scale(p,f,4,6,9));if(e==null)return "Aim at a nearby enemy for Ice Coffin.";if(rooted(e)||PairPowers.rooted(e)||StringFruit.controlled(e)||Paw.airborne(e)||Tremor.airborne(e))return "Target already restrained.";Frost q=frost.get(e.getUUID());if(q!=null&&now(e)<q.resist)return "Target is recovering from frost.";freeze(p,e,200,true);cooldown=300;result="Ice Coffin! Attack to struggle out; allies can break the ice.";}
         }else{
-            if(move==0){shoot(p,f,p.getEyePosition().add(p.getLookAngle().scale(1.5)),p.getLookAngle(),hold?7:6,hold?scale(p,f,18,26,36):scale(p,f,10,15,21),0,hold?scale(p,f,12,20,30):scale(p,f,20,32,48),hold?4:3,hold?scale(p,f,5,6,7):scale(p,f,3,4,5),false);cooldown=hold?160:35;result=hold?"Great Eruption!":"Magma Fist!";}
-            else if(move==1&&!hold){shoot(p,f,p.position().add(flat(p).scale(1.5)).add(0,.5,0),flat(p),8,scale(p,f,8,12,16),0,scale(p,f,24,36,48),3,0,true);cooldown=120;result="Magma Hound!";}
+            if(move==0){shoot(p,f,p.getEyePosition(),p.getLookAngle(),hold?7:6,hold?scale(p,f,18,26,36):scale(p,f,10,15,21),0,hold?scale(p,f,12,20,30):scale(p,f,20,32,48),hold?4:3,hold?scale(p,f,5,6,7):scale(p,f,3,4,5),false);cooldown=hold?160:35;result=hold?"Great Eruption!":"Magma Fist!";}
+            else if(move==1&&!hold){shoot(p,f,p.position().add(0,.5,0),flat(p),8,scale(p,f,8,12,16),0,scale(p,f,24,36,48),3,0,true);cooldown=120;result="Magma Hound!";}
             else if(move==1){int n=scale(p,f,5,8,12);double radius=scale(p,f,8,14,22);for(int i=0;i<n;i++){double angle=i*Math.PI*2/n,rad=radius*(i%2==0?.55:1);Meteor m=new Meteor();m.owner=p;m.level=(ServerLevel)p.level();m.from=p.getEyePosition();m.target=p.position().add(Math.cos(angle)*rad,0,Math.sin(angle)*rad);m.peak=m.target.add(0,12+i%4*2,0);m.starts=now(p)+i*2;m.visual=display(p,m.from,9,100);meteors.add(m);}cooldown=500;result="Meteor Volcano — rain around the caster!";}
             else if(!hold){Vec3 surface=ground((ServerLevel)p.level(),p.position(),96,p);if(surface==null)return "Magma Field needs ground below you.";s.pool=field(p,f,new Vec3(p.getX(),surface.y+.03,p.getZ()),10,scale(p,f,10,25,45),scale(p,f,200,500,900));cooldown=scale(p,f,400,800,1200);result="Magma Field!";}
             else{var ground=ground((ServerLevel)p.level(),p.position(),96,p);if(ground==null)return "Magma Cloak needs ground below you.";FormCarry.replacing(p,f);s.floor=ground.y;s.cloakEnds=now(p)+scale(p,f,200,400,600);s.cloak=display(p,p.position(),11,40);cooldown=scale(p,f,400,600,900);result="Magma Cloak! Jump rises on a magma column; Shift descends. Ceiling: 20 blocks.";}
@@ -210,10 +210,141 @@ public final class ClimatePowers {
         if(inIceAge(p)){if(s.armor==null||s.armor.isRemoved())s.armor=display(p,p.position(),17,40);position(s.armor,p.position(),flat(p),2,p.getBbHeight()*1.05f,2);touch(s.armor,p,40);}else if(s.armor!=null){s.armor.discard();s.armor=null;}
         if(now%20==0){if(s.recent+200>now||s.slide||s.cloakEnds>now||s.age!=null||s.last!=null&&s.last.distanceToSqr(p.position())>.04)Mastery.set(p,"cb_"+fruit+"_time_",Mastery.get(p,"cb_"+fruit+"_time_")+1);s.last=p.position();}
     }
-    private static void burst(Shot q,Vec3 at){flash(q.owner,at,q.dir,(float)q.splash*2,18,16);for(var e:q.level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(q.splash)))if(!q.hit.contains(e.getUUID())&&e.getBoundingBox().getCenter().distanceToSqr(at)<q.splash*q.splash){hit(q.owner,e,q.damage,true);q.hit.add(e.getUUID());}}
+    private static void burst(Shot shot, Vec3 impact) {
+        flash(shot.owner, impact, shot.dir, (float)shot.splash * 2, 18, 16);
+        var area = new AABB(impact, impact).inflate(shot.splash);
+        for (LivingEntity target : shot.level.getEntitiesOfClass(LivingEntity.class, area)) {
+            Vec3 center = target.getBoundingBox().getCenter();
+            if (!enemy(shot.owner, target) || shot.hit.contains(target.getUUID())
+                    || center.distanceToSqr(impact) >= shot.splash * shot.splash
+                    || clipShot(shot, impact, center).getType() != HitResult.Type.MISS) continue;
+            shot.hit.add(target.getUUID());
+            applyHit(shot.owner, target, shot.damage, true);
+        }
+    }
+
+    private static BlockHitResult clipShot(Shot shot, Vec3 from, Vec3 to) {
+        return shot.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shot.owner));
+    }
+
+    private static void removeShot(Shot shot) {
+        if (shot.visual != null) shot.visual.discard();
+        shots.remove(shot);
+    }
+
+    private static void hitWithShot(Shot shot, LivingEntity target) {
+        if (!shot.hit.add(target.getUUID())) return;
+        if (applyHit(shot.owner, target, shot.damage, shot.fruit.equals("magma")) && shot.frost > 0) {
+            buildFrost(shot.owner, target, shot.frost,
+                shot.kind == 3 ? scale(shot.owner,"ice",60,100,160) : scale(shot.owner,"ice",40,80,120),
+                shot.kind == 3 ? scale(shot.owner,"ice",30,40,60) : scale(shot.owner,"ice",20,30,40));
+        }
+    }
+
+    private static void tickShot(Shot shot) {
+        if (!valid(shot.owner, shot.level, shot.fruit) || now(shot.owner) >= shot.ends || shot.remaining <= 0
+                || shot.visual == null || shot.visual.isRemoved()) {
+            removeShot(shot);
+            return;
+        }
+        double travel = Math.min(1.3, shot.remaining);
+        if (shot.ground) {
+            if (!advanceHound(shot, travel)) {
+                removeShot(shot);
+                return;
+            }
+        } else {
+            Vec3 end = shot.at.add(shot.dir.scale(travel));
+            if (!shot.level.hasChunkAt(BlockPos.containing(end))) {
+                if (shot.kind == 7) burst(shot, shot.at);
+                removeShot(shot);
+                return;
+            }
+            var wall = clipShot(shot, shot.at, end);
+            boolean blocked = wall.getType() != HitResult.Type.MISS;
+            if (blocked) end = wall.getLocation();
+            if (shot.splash > 0) {
+                var contact = nearestContact(shot, shot.at, end);
+                if (contact != null) {
+                    hitWithShot(shot, contact.target());
+                    burst(shot, contact.at());
+                    removeShot(shot);
+                    return;
+                }
+                if (blocked || shot.kind == 7 && travel >= shot.remaining) {
+                    burst(shot, blocked ? end.subtract(shot.dir.scale(.025)) : end);
+                    removeShot(shot);
+                    return;
+                }
+            } else {
+                hitAlong(shot, shot.at, end);
+                if (blocked) {
+                    removeShot(shot);
+                    return;
+                }
+            }
+            shot.at = end;
+        }
+        shot.remaining -= travel;
+        position(shot.visual, shot.at, shot.dir, shot.size, shot.size, shot.size);
+        touch(shot.visual, shot.owner, 40);
+        if (shot.kind == 3 && now(shot.owner) % 4 == 0) {
+            flash(shot.owner, shot.at.add(0,-1,0), new Vec3(0,0,1), 2, 4, 20);
+        }
+    }
+
+    private record Contact(LivingEntity target, Vec3 at) {}
+
+    private static Contact nearestContact(Shot shot, Vec3 from, Vec3 end) {
+        double width = shot.size * .3;
+        Contact first = null;
+        double closest = Double.POSITIVE_INFINITY;
+        for (LivingEntity target : shot.level.getEntitiesOfClass(LivingEntity.class, new AABB(from,end).inflate(width))) {
+            if (!enemy(shot.owner,target) || shot.hit.contains(target.getUUID())) continue;
+            var box = target.getBoundingBox().inflate(width);
+            Vec3 contact = box.contains(from) ? from : box.clip(from,end).orElse(null);
+            if (contact == null || from.distanceToSqr(contact) >= closest
+                    || clipShot(shot, contact, target.getBoundingBox().getCenter()).getType() != HitResult.Type.MISS) continue;
+            first = new Contact(target, contact);
+            closest = from.distanceToSqr(contact);
+        }
+        return first;
+    }
+
+    private static void hitAlong(Shot shot, Vec3 from, Vec3 end) {
+        double width = shot.kind >= 6 ? shot.size * .3 : .45;
+        for (LivingEntity target : shot.level.getEntitiesOfClass(LivingEntity.class, new AABB(from,end).inflate(width))) {
+            if (!enemy(shot.owner,target) || shot.hit.contains(target.getUUID())) continue;
+            var box = target.getBoundingBox().inflate(width);
+            if (box.contains(from) || box.clip(from,end).isPresent()) hitWithShot(shot,target);
+        }
+    }
+
+    private static boolean advanceHound(Shot shot, double travel) {
+        int steps = (int)Math.ceil(travel / .34);
+        Vec3 stride = shot.dir.scale(travel / steps);
+        for (int step = 0; step < steps; step++) {
+            Vec3 next = shot.at.add(stride);
+            var floor = TerrainSurface.below(shot.level, shot.owner, next.add(0, .85, 0), 4);
+            if (floor == null) return false;
+            next = new Vec3(next.x, floor.getLocation().y + .5, next.z);
+            Vec3 turn = next.y > shot.at.y ? new Vec3(shot.at.x, next.y, shot.at.z) : new Vec3(next.x, shot.at.y, next.z);
+            if (!houndSegment(shot, shot.at, turn) || !houndSegment(shot, turn, next)) return false;
+            shot.at = next;
+        }
+        return true;
+    }
+
+    private static boolean houndSegment(Shot shot, Vec3 from, Vec3 end) {
+        if (from.distanceToSqr(end) < 1.0e-8) return true;
+        if (clipShot(shot,from,end).getType() != HitResult.Type.MISS) return false;
+        hitAlong(shot,from,end);
+        return true;
+    }
+
     public static void tickEffects(){
         for(Meteor m:List.copyOf(meteors)){if(!valid(m.owner,m.level,"magma")){if(m.visual!=null)m.visual.discard();meteors.remove(m);continue;}long age=now(m.owner)-m.starts;if(age<0)continue;if(age<12){position(m.visual,m.from.lerp(m.peak,age/12.0),new Vec3(0,1,0),3,3,3);touch(m.visual,m.owner,40);}else{if(m.visual!=null)m.visual.discard();shoot(m.owner,"magma",m.peak,m.target.subtract(m.peak),9,scale(m.owner,"magma",10,15,20),0,40,3,scale(m.owner,"magma",3,4,5),false);meteors.remove(m);}}
-        for(Shot q:List.copyOf(shots)){if(!valid(q.owner,q.level,q.fruit)||now(q.owner)>=q.ends||q.remaining<=0||q.visual==null||q.visual.isRemoved()){if(q.visual!=null)q.visual.discard();shots.remove(q);continue;}Vec3 end=q.at.add(q.dir.scale(Math.min(1.3,q.remaining)));if(!q.level.hasChunkAt(BlockPos.containing(end))){q.visual.discard();shots.remove(q);continue;}if(q.ground){Vec3 floor=ground(q.level,end.add(0,1,0),4,q.owner);if(floor!=null)end=new Vec3(end.x,floor.y+.5,end.z);}var wall=q.level.clip(new ClipContext(q.at,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,q.owner));boolean stop=wall.getType()!=HitResult.Type.MISS;if(stop)end=wall.getLocation();double width=q.kind>=6?q.size*.3:.45;for(var e:q.level.getEntitiesOfClass(LivingEntity.class,new AABB(q.at,end).inflate(width))){if(!enemy(q.owner,e)||q.hit.contains(e.getUUID()))continue;AABB box=e.getBoundingBox().inflate(width);if(box.contains(q.at)||box.clip(q.at,end).isPresent()){if(hit(q.owner,e,q.damage,q.fruit.equals("magma"))&&q.frost>0)buildFrost(q.owner,e,q.frost,q.kind==3?scale(q.owner,"ice",60,100,160):scale(q.owner,"ice",40,80,120),q.kind==3?scale(q.owner,"ice",30,40,60):scale(q.owner,"ice",20,30,40));q.hit.add(e.getUUID());if(q.splash>0){burst(q,e.getBoundingBox().getCenter());stop=true;break;}}}if(stop){if(q.splash>0)burst(q,end);q.visual.discard();shots.remove(q);continue;}q.remaining-=q.at.distanceTo(end);q.at=end;position(q.visual,end,q.dir,q.size,q.size,q.size);touch(q.visual,q.owner,40);if(q.kind==3&&now(q.owner)%4==0)flash(q.owner,end.add(0,-1,0),new Vec3(0,0,1),2,4,20);}
+        for (Shot shot : List.copyOf(shots)) tickShot(shot);
         for (Field field : List.copyOf(fields)) tickField(field);
         for(Frost q:List.copyOf(frost.values())){if(!valid(q.owner,q.level,"ice")||!q.target.isAlive()||q.target.isRemoved()||q.target.level()!=q.level){thaw(q);frost.remove(q.target.getUUID());continue;}if(q.ends>0&&now(q.target)>=q.ends){if(q.coffin)hit(q.owner,q.target,scale(q.owner,"ice",4,6,8),false);thaw(q);}else if(q.ends>now(q.target)){q.target.setDeltaMovement(Vec3.ZERO);if(q.coffin&&(now(q.owner)%40==0)){frostDamage.set(true);try{hit(q.owner,q.target,scale(q.owner,"ice",1,2,3),false);}finally{frostDamage.set(false);}}if(q.coffin&&q.target instanceof Mob&&now(q.owner)%20==0)crack(q,Math.max(8,q.target.getMaxHealth()*.6f));}else if(now(q.target)-q.last>30)q.amount=Math.max(0,q.amount-1);if(q.amount>0&&q.visual!=null){position(q.visual,q.target.position(),new Vec3(0,0,1),q.target.getBbWidth()*3.2f,q.target.getBbHeight()*1.08f,q.target.getBbWidth()*3.2f);touch(q.visual,q.owner,40);}else if(q.amount==0&&now(q.target)>=q.resist){if(q.visual!=null)q.visual.discard();frost.remove(q.target.getUUID());}}
         for(Visual v:List.copyOf(visuals.values()))if(v.display().isRemoved()||now(v.display())>=v.ends()){v.display().discard();visuals.remove(v.display().getUUID());}

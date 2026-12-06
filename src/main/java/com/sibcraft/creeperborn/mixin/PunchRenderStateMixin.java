@@ -31,9 +31,9 @@ public abstract class PunchRenderStateMixin implements PunchVisualState,com.sibc
     @Unique private int creeperborn$climateKind;
     public int creeperborn$climateKind(){return creeperborn$climateKind;}
     public void creeperborn$climateKind(int kind){creeperborn$climateKind=kind;}
-    @Unique private int creeperborn$fieldRadius;
-    public int creeperborn$fieldRadius(){return creeperborn$fieldRadius;}
-    public void creeperborn$fieldRadius(int radius){creeperborn$fieldRadius=radius;}
+    @Unique private com.sibcraft.creeperborn.client.TerrainFieldRenderer.Field creeperborn$field;
+    public com.sibcraft.creeperborn.client.TerrainFieldRenderer.Field creeperborn$field(){return creeperborn$field;}
+    public void creeperborn$field(com.sibcraft.creeperborn.client.TerrainFieldRenderer.Field field){creeperborn$field=field;}
     @Unique private int creeperborn$pairKind;
     public int creeperborn$pairKind(){return creeperborn$pairKind;}
     public void creeperborn$pairKind(int kind){creeperborn$pairKind=kind;}

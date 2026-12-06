@@ -138,7 +138,7 @@ public final class MultiplayerServer implements ModInitializer {
     PlayerReset.apply(a);
     PlayerReset.apply(b);
     var level = server.overworld();
-    for (int x=-20; x<=20; x++) for (int z=0; z<19; z++) {
+    for (int x=-20; x<=20; x++) for (int z=0; z<40; z++) {
       level.setBlockAndUpdate(new BlockPos(x,120,z), Blocks.STONE.defaultBlockState());
       if (z >= 8) level.setBlockAndUpdate(new BlockPos(x,121,z), Blocks.STONE.defaultBlockState());
       if (z >= 11) level.setBlockAndUpdate(new BlockPos(x,122,z), Blocks.STONE.defaultBlockState());
@@ -148,6 +148,8 @@ public final class MultiplayerServer implements ModInitializer {
     place(b,9.5,5.5);
     check(ClimatePowers.consume(a,Relics.iceFruit(),"ice") && ClimatePowers.consume(b,Relics.magmaFruit(),"magma"),
         "Terrain rendering fixture equips both field fruits");
+    ClimatePowers.grant(a,"ice",3);
+    ClimatePowers.grant(b,"magma",3);
     a.setGameMode(GameType.CREATIVE);
     b.setGameMode(GameType.CREATIVE);
     check(ClimatePowers.cast(a,"ice",1,20).contains("Ice Age") && ClimatePowers.cast(b,"magma",2,0).contains("Magma Field"),
@@ -167,10 +169,10 @@ public final class MultiplayerServer implements ModInitializer {
   }
   if (stage == 51 && reports(100)) {
     check(samples.values().stream().allMatch(sample -> sample.otherZoan() == 3),
-        "Both native clients render both terraced fields");
+        "Both native clients render both terraced fields beyond 26 blocks from stationary viewers");
     PlayerReset.apply(a);
     PlayerReset.apply(b);
-    for (int x=-20; x<=20; x++) for (int z=8; z<19; z++) for (int y=121; y<=123; y++) {
+    for (int x=-20; x<=20; x++) for (int z=8; z<40; z++) for (int y=121; y<=123; y++) {
       server.overworld().setBlockAndUpdate(new BlockPos(x,y,z), Blocks.AIR.defaultBlockState());
     }
     command(a,b,0);

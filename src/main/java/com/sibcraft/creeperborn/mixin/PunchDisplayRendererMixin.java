@@ -27,7 +27,7 @@ public abstract class PunchDisplayRendererMixin {
         String climateName = display.getCustomName() == null ? "" : display.getCustomName().getString();
         int climate = ClimateRenderer.kind(climateName);
         ((BoltVisualState)state).creeperborn$climateKind(climate);
-        if (climate == 5 || climate == 10) ((BoltVisualState)state).creeperborn$fieldRadius(TerrainFieldRenderer.radius(climateName));
+        if (climate == 5 || climate == 10) ((BoltVisualState)state).creeperborn$field(TerrainFieldRenderer.field(climateName));
         ClimateRenderer.followOwner(display,state,partial);
         String waterName=display.getCustomName()==null?"":display.getCustomName().getString();((BoltVisualState)state).creeperborn$waterKind(WaterRenderer.kind(waterName));((BoltVisualState)state).creeperborn$waterLength(WaterRenderer.length(waterName));WaterRenderer.followOwner(display,state,partial);
         ((BoltVisualState)state).creeperborn$fireKind(FireRenderer.kind(waterName));((BoltVisualState)state).creeperborn$fireballLength(FireRenderer.length(waterName));
@@ -67,7 +67,7 @@ public abstract class PunchDisplayRendererMixin {
         int climateKind = ((BoltVisualState)state).creeperborn$climateKind();
         if (climateKind > 0) {
             if (climateKind == 5 || climateKind == 10) {
-                TerrainFieldRenderer.submit(climateKind, ((BoltVisualState)state).creeperborn$fieldRadius(),
+                TerrainFieldRenderer.submit(climateKind, ((BoltVisualState)state).creeperborn$field(),
                     new net.minecraft.world.phys.Vec3(state.x, state.y, state.z), poses, collector);
             } else {
                 ClimateRenderer.submit(climateKind, poses, collector, state.ageInTicks);

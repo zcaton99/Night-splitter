@@ -1517,7 +1517,49 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         clock(level,level.getGameTime()+400);ice.getFoodData().setFoodLevel(20);Player rescue=player(level);rescue.snapTo(200,y+12,207);rescue.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);rescue.setHealth(200);level.addFreshEntity(rescue);ClimatePowers.cast(ice,"ice",2,20);for(int i=0;i<3;i++)rescue.hurtServer(level,rescue.damageSources().playerAttack(attacker),10);check(!ClimatePowers.rooted(rescue)&&rescue.getHealth()==200,"An ally can break the ice shell without harming the prisoner");rescue.discard();ClimatePowers.stopOwned(ice);
         ClimatePowers.grant(magma,"magma",3);magma.getFoodData().setFoodLevel(20);Zombie fist=tremorTarget(level,220,y+12,212),splash=tremorTarget(level,222,y+12,212);check(ClimatePowers.cast(magma,"magma",0,0).contains("Magma Fist"),"Large Magma Fist casts");climateTicks(level,14,both,fist,splash);check(fist.getHealth()==179&&splash.getHealth()==179&&fist.isOnFire(),"Large fist hits, splashes nearby enemy and leaves real burning effect");fist.discard();splash.discard();ClimatePowers.stopOwned(magma);
         magma.getFoodData().setFoodLevel(20);Zombie eruption=tremorTarget(level,220,y+12,218);check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts");climateTicks(level,20,both,eruption);check(eruption.getHealth()==164,"Charged molten fist deals heavy real damage");eruption.discard();ClimatePowers.stopOwned(magma);
-        Zombie hound=tremorTarget(level,220,y+12,214);magma.getFoodData().setFoodLevel(20);check(ClimatePowers.cast(magma,"magma",1,0).contains("Hound"),"Magma Hound casts");climateTicks(level,16,both,hound);check(hound.getHealth()==184&&hound.isOnFire(),"Ground-following hound hits and burns enemy");hound.discard();ClimatePowers.stopOwned(magma);
+        clock(level,level.getGameTime()+160);
+        magma.getFoodData().setFoodLevel(20);
+        BlockPos closeWall = new BlockPos(220,(int)y+13,201);
+        level.setBlockAndUpdate(closeWall, Blocks.STONE.defaultBlockState());
+        Zombie wallSplash = tremorTarget(level,223,y+12,200);
+        check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts against a wall inside the old spawn offset");
+        climateTicks(level,2,both,wallSplash);
+        check(ClimatePowers.shotCount()==0 && wallSplash.getHealth()<200,"Eruption strikes nearby terrain and bursts in front of it");
+        level.setBlockAndUpdate(closeWall, Blocks.AIR.defaultBlockState());
+        wallSplash.discard();
+        ClimatePowers.stopOwned(magma);
+
+        clock(level,level.getGameTime()+160);
+        magma.getFoodData().setFoodLevel(20);
+        check(ClimatePowers.cast(magma,"magma",0,20).contains("Great Eruption"),"Great Eruption casts with no target in the lane");
+        climateTicks(level,24,both);
+        boolean terminalBurst = level.getEntitiesOfClass(Display.BlockDisplay.class,
+            new net.minecraft.world.phys.AABB(218,y+11,228,222,y+17,232),
+            display -> display.getCustomName()!=null && display.getCustomName().getString().equals("cb_climate_18")).size()==1;
+        check(ClimatePowers.shotCount()==0 && terminalBurst,"Eruption detonates once at the end of its open-air range");
+        ClimatePowers.stopOwned(magma);
+
+        for (int z=207; z<=249; z++) {
+            level.setBlockAndUpdate(new BlockPos(220,(int)y+11,z),Blocks.STONE.defaultBlockState());
+            if (z>=208 && z<=212) level.setBlockAndUpdate(new BlockPos(220,(int)y+12,z),Blocks.STONE.defaultBlockState());
+            if (z>=209 && z<=211) level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.STONE.defaultBlockState());
+        }
+        Zombie houndUpper=tremorTarget(level,220.3,y+14,210.5);
+        Zombie houndFar=tremorTarget(level,220.3,y+12,247);
+        magma.snapTo(220.3,y+12,200);
+        magma.getFoodData().setFoodLevel(20);
+        check(ClimatePowers.cast(magma,"magma",1,0).contains("Hound"),"Magma Hound starts along the stepped lane");
+        climateTicks(level,40,both,houndUpper,houndFar);
+        check(houndUpper.getHealth()==184 && houndFar.getHealth()==184 && houndFar.isOnFire(),
+            "Hound climbs a two-step terrace and still reaches a target 47 blocks away: "+houndUpper.getHealth()+", "+houndFar.getHealth());
+        for (int z=208; z<=212; z++) {
+            level.setBlockAndUpdate(new BlockPos(220,(int)y+12,z),Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.AIR.defaultBlockState());
+        }
+        houndUpper.discard();
+        houndFar.discard();
+        magma.snapTo(220,y+12,200);
+        ClimatePowers.stopOwned(magma);
         magma.getFoodData().setFoodLevel(20);Zombie rain=tremorTarget(level,232.1,y+12,200);check(ClimatePowers.cast(magma,"magma",1,39).contains("two seconds"),"Meteor Volcano charge gate");check(ClimatePowers.cast(magma,"magma",1,40).contains("Meteor"),"Meteor Volcano launches around player");climateTicks(level,70,both,rain);check(rain.getHealth()<200&&rain.isOnFire(),"Ascending then descending magma rain damages an enemy around the caster");rain.discard();ClimatePowers.stopOwned(magma);
         magma.getFoodData().setFoodLevel(20);Zombie farMagma=tremorTarget(level,264,y+12,200);
         Zombie magmaUpper = tremorTarget(level, 222.5, y + 20, 202.5);

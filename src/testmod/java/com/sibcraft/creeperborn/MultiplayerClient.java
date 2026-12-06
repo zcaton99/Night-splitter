@@ -163,7 +163,12 @@ public final class MultiplayerClient implements ClientModInitializer {
       for (var key : ((java.util.Map<?, ?>)cache.get(null)).keySet()) {
         var kind = key.getClass().getDeclaredMethod("kind");
         kind.setAccessible(true);
-        kinds.add((Integer)kind.invoke(key));
+        var anchor = key.getClass().getDeclaredMethod("anchor");
+        anchor.setAccessible(true);
+        var location = (net.minecraft.world.phys.Vec3)anchor.invoke(key);
+        if (location.z >= 48 && location.subtract(c.player.position()).horizontalDistanceSqr() > 26 * 26) {
+          kinds.add((Integer)kind.invoke(key));
+        }
       }
       if (kinds.contains(5) && kinds.contains(10)) wildPeer = 3;
     }
