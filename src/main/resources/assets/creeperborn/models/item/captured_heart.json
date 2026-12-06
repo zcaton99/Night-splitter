@@ -204,12 +204,12 @@
       "from": [1.75, 1.75, 1.75],
       "to": [14.25, 14.25, 14.25],
       "faces": {
-        "north": { "texture": "#glass" },
-        "south": { "texture": "#glass" },
-        "east": { "texture": "#glass" },
-        "west": { "texture": "#glass" },
-        "up": { "texture": "#glass" },
-        "down": { "texture": "#glass" }
+        "north": { "texture": "#glass", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#glass", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#glass", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#glass", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#glass", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#glass", "uv": [0, 0, 16, 16] }
       }
     }
   ],
