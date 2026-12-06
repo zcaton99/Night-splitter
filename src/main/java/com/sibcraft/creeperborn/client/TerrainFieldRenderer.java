@@ -34,7 +34,7 @@ public final class TerrainFieldRenderer {
     private static final AABB FULL_BLOCK = new AABB(0, 0, 0, 1, 1, 1);
 
     public record Field(int radius, double x, double z) {}
-    private record Key(Vec3 anchor, int kind) {}
+    private record Key(Vec3 anchor, Vec3 center, int kind) {}
     private record Mesh(ModelPart model, int radius, int chunks, long built) {}
     private static final Map<Key, Mesh> meshes = new HashMap<>();
     private static ClientLevel lastLevel;
@@ -86,18 +86,19 @@ public final class TerrainFieldRenderer {
             builds = 0;
             if (now % 20 == 0) meshes.values().removeIf(candidate -> now - candidate.built() >= 140);
         }
-        var key = new Key(anchor, kind);
+        var key = new Key(anchor, center, kind);
         var mesh = meshes.get(key);
         int radius = field.radius();
         double farX = Math.max(Math.abs(minX - center.x), Math.abs(minX + ClimatePowers.FIELD_PATCH - center.x));
         double farZ = Math.max(Math.abs(minZ - center.z), Math.abs(minZ + ClimatePowers.FIELD_PATCH - center.z));
-        boolean expanding = mesh != null && mesh.radius() != radius && farX * farX + farZ * farZ > mesh.radius() * mesh.radius();
-        if ((mesh == null || mesh.chunks() != chunks || expanding || now - mesh.built() >= 100) && builds < 4) {
+        boolean changedExtent = mesh != null && (radius < mesh.radius()
+            || radius > mesh.radius() && farX * farX + farZ * farZ > mesh.radius() * mesh.radius());
+        if ((mesh == null || mesh.chunks() != chunks || changedExtent || now - mesh.built() >= 100) && builds < 4) {
             builds++;
             mesh = new Mesh(bake(level, center, anchor, minX, minZ, radius, chunks), radius, chunks, now);
             meshes.put(key, mesh);
         }
-        if (mesh == null || (mesh.chunks() & ~chunks) != 0) return;
+        if (mesh == null || mesh.radius() > radius || (mesh.chunks() & ~chunks) != 0) return;
         boolean ice = kind == 5;
         nodes.submitModelPart(mesh.model(), poses, RenderTypes.entityTranslucent(ice ? ICE : MAGMA),
             0xF000F0, OverlayTexture.NO_OVERLAY, null, ice ? 0xB0BDEAFF : 0xD0FFCF94);

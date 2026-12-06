@@ -234,7 +234,11 @@ public final class ClimatePowers {
 
     private static void hitWithShot(Shot shot, LivingEntity target) {
         if (!shot.hit.add(target.getUUID())) return;
-        if (applyHit(shot.owner, target, shot.damage, shot.fruit.equals("magma")) && shot.frost > 0) {
+        boolean magma = shot.fruit.equals("magma");
+        boolean accepted = magma
+            ? applyHit(shot.owner, target, shot.damage, true)
+            : hit(shot.owner, target, shot.damage, false);
+        if (accepted && shot.frost > 0) {
             buildFrost(shot.owner, target, shot.frost,
                 shot.kind == 3 ? scale(shot.owner,"ice",60,100,160) : scale(shot.owner,"ice",40,80,120),
                 shot.kind == 3 ? scale(shot.owner,"ice",30,40,60) : scale(shot.owner,"ice",20,30,40));
@@ -267,7 +271,7 @@ public final class ClimatePowers {
                 var contact = nearestContact(shot, shot.at, end);
                 if (contact != null) {
                     hitWithShot(shot, contact.target());
-                    burst(shot, contact.at());
+                    burst(shot, contact.target().getBoundingBox().getCenter());
                     removeShot(shot);
                     return;
                 }
