@@ -26,10 +26,12 @@ import net.minecraft.resources.Identifier;
 
 /** Persistent ownership and progression; bounded original Zoan moves and single-use power imprints. */
 public final class ZoanPowers {
+    private static final int FLASHES = 9;
+    private static final int FLASH_REST = 80;
     public static final List<String> FRUITS=List.of("fox","axolotl");
     private static final Identifier SPEED=Identifier.fromNamespaceAndPath("creeperborn","zoan_speed"),STABILITY=Identifier.fromNamespaceAndPath("creeperborn","zoan_stability"),MIGHT=Identifier.fromNamespaceAndPath("creeperborn","zoan_might"),REACH=Identifier.fromNamespaceAndPath("creeperborn","zoan_reach");
     private static final class State {
-        Player p;ServerLevel level;String fruit;DamageSource absorbedSource;int mode,held=-1,keys,dashes=9,dashTicks;long press,heartbeat,guardUntil,regenUntil,lastDash=-10000,recent=-10000,inputUntil,rasenganUntil;Vec3 dashDirection;boolean flight;int synced=-1;
+        Player p;ServerLevel level;String fruit;DamageSource absorbedSource;int mode,held=-1,keys,dashes=FLASHES,dashTicks;long press,heartbeat,guardUntil,regenUntil,lastDash=-10000,recent=-10000,inputUntil,rasenganUntil;Vec3 dashDirection;boolean flight;int synced=-1;
     }
     private static final class Shot {UUID clone;Player p;ServerLevel level;String fruit,power;Vec3 at,dir;double distance,range,speed,radius;float damage;int kind;Display.BlockDisplay visual;}
     private record Visual(Player p,Display.BlockDisplay entity,long until,int kind){}
@@ -71,9 +73,9 @@ public final class ZoanPowers {
     private static boolean fits(Player p,int m,String f){if(m==0)return true;EntityDimensions d=m==3?(f.equals("fox")?EntityDimensions.scalable(6.8f,5):EntityDimensions.scalable(7.6f,2.8f)):f.equals("axolotl")?EntityDimensions.scalable(.65f,.45f):EntityDimensions.scalable(.6f,1.8f);return p.level().noCollision(p,d.makeBoundingBox(p.position()));}
     private static boolean change(State s,int m){if(!fits(s.p,m,s.fruit))return false;if(m>0)FormCarry.replacing(s.p,s.fruit);flight(s,s.fruit.equals("fox")&&m==2);s.mode=m;s.guardUntil=0;s.dashTicks=0;attributes(s.p,m,s.fruit);s.p.refreshDimensions();sync(s);return true;}
     public static int tailCount(int mode){return mode==3?9:mode==2?6:mode==1?3:0;}
-    public static int dashRemaining(Player p){State s=states.get(p.getUUID());if(s==null)return 0;refill(s);return s.dashes;}
-    public static int dashRest(Player p){State s=states.get(p.getUUID());return s==null?0:(int)Math.max(0,s.lastDash+80-now(p));}
-    private static void refill(State s){if(now(s.p)-s.lastDash>=80)s.dashes=9;}
+    public static int dashRemaining(Player p){State s=states.get(p.getUUID());if(s==null)return unlocked(p,"fox") ? FLASHES : 0;refill(s);return s.dashes;}
+    public static int dashRest(Player p){State s=states.get(p.getUUID());return s==null||s.dashes>0?0:(int)Math.max(0,s.lastDash+FLASH_REST-now(p));}
+    private static void refill(State s){if(now(s.p)-s.lastDash>=FLASH_REST)s.dashes=FLASHES;}
     public static boolean guarding(Player p){State s=states.get(p.getUUID());return s!=null&&s.fruit.equals("axolotl")&&valid(s)&&(s.guardUntil>now(p)||s.held==1&&now(p)-s.press>=12&&now(p)<=s.heartbeat&&now(p)<s.press+100)&&now(p)>=value(p,"cb_axolotl_catch_ready_");}
     public static void press(Player p,int move){String f=current(p);if(f.isEmpty()||move<0||move>2||restrained(p))return;State s=state(p,f);if(!valid(s)||s.held>=0)return;s.held=move;s.press=now(p);s.heartbeat=now(p)+15;}
     public static void heartbeat(Player p){State s=states.get(p.getUUID());if(s!=null)s.heartbeat=now(p)+15;}
@@ -85,7 +87,8 @@ public final class ZoanPowers {
         State s=state(p,f);if(!valid(s)||restrained(p))return "Powers unavailable while restrained or suppressed.";
         if(p.getFoodData().getFoodLevel()<=6)return "Eat before using fruit powers.";
         boolean hold=held>=20;int t=tier(p,f);long time=now(p);String key="cb_"+f+"_ready_"+move+"_"+(hold?"hold_":"tap_");
-        if(time<value(p,key))return "Move recovering: "+((value(p,key)-time+19)/20)+"s.";
+        boolean foxDash = f.equals("fox") && move == 1 && !hold;
+        if(!foxDash&&time<value(p,key))return "Move recovering: "+((value(p,key)-time+19)/20)+"s.";
         int cooldown;String result;
         if((f.equals("fox")&&move==1&&hold)||(f.equals("axolotl")&&move==2&&hold)){
             int next=s.mode==0?(f.equals("fox")&&t>=2?2:1):t>=3?(s.mode==3?(f.equals("fox")?2:1):3):t==2?(s.mode==2?0:2):0;
@@ -96,7 +99,19 @@ public final class ZoanPowers {
             else if(move==0&&s.mode!=3){result=Rasengan.release(p,t,held);s.rasenganUntil=time+12;cooldown=t==3?180:t==2?120:80;}
             else if(move==0&&!hold){int hits=cone(s,s.mode==3?12:7,s.mode==3?4:1.4,scaled(p,f,9,16,23)*(s.mode==3?1.8f:1),"fox",s.mode==3?1.4:.6);cooldown=s.mode==3?22:10;result="Chakra Claw"+(hits>0?" — hit!":"!");effect(p,clawPoint(p,1),30,14,1.6f,p.getYRot());}
             else if(move==0){for(int i=-1;i<=1;i++)launch(s,"flame",p.getLookAngle().yRot(i*.15f),scaled(p,f,6,10,15)*(s.mode==3?1.6f:1),.8,30,1.3,29);cooldown=70;result="Fox Fire!";}
-            else if(move==1){refill(s);if(s.dashTicks>0)return "Finish the current dash first.";if(s.mode==2){if(s.dashes<=0)return "Fox Flash recovering — rest four seconds.";s.dashes--;cooldown=6;}else cooldown=s.mode==3?80:35;s.lastDash=time;s.dashDirection=dashDirection(p,s.keys,s.mode==3);s.dashTicks=s.mode==3?25:6;result=s.mode==3?"Nine-Tails jump dash — up to 25 blocks!":"Fox Flash — "+s.dashes+"/9";}
+            else if (move == 1) {
+                refill(s);
+                if (s.dashes == 0) return "Fox Flash recovering — rest four seconds.";
+                if (s.dashTicks > 0) return "Finish the current dash first.";
+                s.dashes--;
+                s.lastDash = time;
+                boolean fullFox = s.mode == 3;
+                s.dashDirection = dashDirection(p, s.keys, fullFox);
+                s.dashTicks = fullFox ? 25 : 6;
+                cooldown = 0;
+                result = (fullFox ? "Nine-Tails jump dash — up to 25 blocks" : "Fox Flash")
+                    + " | " + s.dashes + "/" + FLASHES;
+            }
             else{float charge=hold?Math.min(1,held/(s.mode==3?70f:45f)):0;float damage=scaled(p,f,12,22,32)*(1+charge)*(s.mode==3?1.6f:1);double radius=(s.mode==3?5:2)+charge*(s.mode==3?5:3);launch(s,"fox",p.getLookAngle(),damage,radius,60,1.65,28);cooldown=hold?200:65;result=hold?"Tailed Beast Bomb!":"Mini Beast Bomb!";}
         }else{
             if(move==0&&!hold){launch(s,"water",p.getLookAngle(),scaled(p,f,6,10,16)*(s.mode==3?1.6f:1),.65,32,1.5,31);cooldown=25;result="Gill Jet!";}

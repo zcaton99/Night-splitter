@@ -87,7 +87,7 @@ public final class ClimatePowers {
             else if(move==0){int n=scale(p,f,3,5,7);LivingEntity focus=target(p,scale(p,f,28,48,72));Vec3 end=focus==null?aim(p,scale(p,f,28,48,72)):focus.getBoundingBox().getCenter(),side=new Vec3(flat(p).z,0,-flat(p).x);for(int i=0;i<n;i++){Vec3 at=p.getEyePosition().add(side.scale((i-(n-1)/2.0)*.8)).add(0,1.2+Math.abs(i-(n-1)/2.0)*.2,0);shoot(p,f,at,end.subtract(at),2,scale(p,f,4,6,8),scale(p,f,50,65,100),scale(p,f,32,52,80),scale(p,f,12,20,30)/10f,0,false);}cooldown=140;result="Ice Partizan!";}
             else if(move==1&&!hold){shoot(p,f,p.getEyePosition().add(p.getLookAngle()),p.getLookAngle(),3,scale(p,f,5,7,9),scale(p,f,60,80,100),scale(p,f,24,48,72),scale(p,f,2,3,4),0,false);cooldown=100;result="Ice Hawk!";}
             else if(move==1){s.age=field(p,f,fieldOrigin(p),5,scale(p,f,18,40,90),scale(p,f,240,500,1200));cooldown=scale(p,f,400,800,1800);result="Ice Age — glacier and protective armor!";}
-            else if(!hold){s.slide=true;s.slideEnds=tier(p,f)>=3?Long.MAX_VALUE:now(p)+scale(p,f,160,300,600);s.platform=display(p,p.position().add(0,-.03,0),19,40);cooldown=20;result="Ice Slide! WASD steers; release movement to stand. Shift dives.";}
+            else if(!hold){if(slideSurface(p,p.position())==null)return "Ice Slide needs ground or a water surface.";s.slide=true;s.slideEnds=tier(p,f)>=3?Long.MAX_VALUE:now(p)+scale(p,f,160,300,600);s.platform=display(p,p.position().add(0,-.03,0),19,40);cooldown=20;result="Ice Slide! WASD steers; release movement to stand. Shift dives.";}
             else{LivingEntity e=target(p,scale(p,f,4,6,9));if(e==null)return "Aim at a nearby enemy for Ice Coffin.";if(rooted(e)||PairPowers.rooted(e)||StringFruit.controlled(e)||Paw.airborne(e)||Tremor.airborne(e))return "Target already restrained.";Frost q=frost.get(e.getUUID());if(q!=null&&now(e)<q.resist)return "Target is recovering from frost.";freeze(p,e,200,true);cooldown=300;result="Ice Coffin! Attack to struggle out; allies can break the ice.";}
         }else{
             if(move==0){shoot(p,f,p.getEyePosition(),p.getLookAngle(),hold?7:6,hold?scale(p,f,18,26,36):scale(p,f,10,15,21),0,hold?scale(p,f,12,20,30):scale(p,f,20,32,48),hold?4:3,hold?scale(p,f,5,6,7):scale(p,f,3,4,5),false);cooldown=hold?160:35;result=hold?"Great Eruption!":"Magma Fist!";}
@@ -146,13 +146,28 @@ public final class ClimatePowers {
     public static void clientFloor(int floor){clientFloor=floor/1000.0;}
     public static void clientInput(int keys,long tick){clientKeys=keys&127;clientTick=tick;}
     public static double slideSpeed(int tier,boolean age){return (tier>=3?1.25:tier==2?.65:.4)*(age?1.6:1);}
-    private static Vec3 slideDestination(Player p,int keys,double speed){
+    private record SlideStep(Vec3 end, boolean supported) {}
+
+    private static SlideStep slideDestination(Player player, int keys, double speed) {
         int forward=((keys&1)!=0?1:0)-((keys&2)!=0?1:0),right=((keys&8)!=0?1:0)-((keys&4)!=0?1:0);
-        Vec3 direction=StringFruit.controlDirection(p.getYRot(),forward,right);if(direction.lengthSqr()<.001)return p.position();
-        Vec3 end=p.position().add(direction.normalize().scale(speed));
-        Vec3 floor=groundAny(p,end.add(0,.9,0),2.5);if(floor!=null&&Math.abs(floor.y-p.getY())<=1.1)end=new Vec3(end.x,floor.y+.04,end.z);
-        for(int dy=0;dy<3;dy++){BlockPos at=BlockPos.containing(end.add(0,-.1-dy*.5,0));var water=p.level().getFluidState(at);if(water.is(FluidTags.WATER)){double surface=at.getY()+water.getHeight(p.level(),at);if(Math.abs(surface-p.getY())<=1.1){end=new Vec3(end.x,surface+.04,end.z);break;}}}
-        return end;
+        Vec3 direction=StringFruit.controlDirection(player.getYRot(),forward,right);
+        Vec3 end = player.position().add(direction.normalize().scale(speed));
+        Double surface = slideSurface(player, end);
+        return surface == null ? new SlideStep(end, false)
+            : new SlideStep(new Vec3(end.x, surface + .04, end.z), true);
+    }
+
+    private static Double slideSurface(Player player, Vec3 at) {
+        var floor = groundAny(player, at.add(0,.9,0), 2.5);
+        double highest = floor != null && Math.abs(floor.y - player.getY()) <= 1.1 ? floor.y : Double.NaN;
+        for (int step = 0; step < 3; step++) {
+            BlockPos pos = BlockPos.containing(at.add(0,-.1-step*.5,0));
+            var water = player.level().getFluidState(pos);
+            if (!water.is(FluidTags.WATER)) continue;
+            double surface = pos.getY() + water.getHeight(player.level(),pos);
+            if (Math.abs(surface - player.getY()) <= 1.1 && (Double.isNaN(highest) || surface > highest)) highest = surface;
+        }
+        return Double.isNaN(highest) ? null : highest;
     }
     private static Vec3 magmaDestination(Player p,int keys,int tier,double floor){
         Vec3 direction=StringFruit.controlDirection(p.getYRot(),((keys&1)!=0?1:0)-((keys&2)!=0?1:0),((keys&8)!=0?1:0)-((keys&4)!=0?1:0));
@@ -163,8 +178,15 @@ public final class ClimatePowers {
     private static Vec3 groundAny(Player p,Vec3 at,double depth){var hit=p.level().clip(new ClipContext(at.add(0,.2,0),at.add(0,-depth,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return hit.getType()==HitResult.Type.MISS?null:hit.getLocation();}
     public static boolean clientTravel(Player p){
         if(p.level() instanceof ServerLevel||!p.getUUID().equals(clientPlayer)||(clientFlags&3)==0||(clientFlags&4)!=0)return false;
-        Vec3 end=(clientFlags&2)!=0?magmaDestination(p,clientKeys,(clientFlags>>3)&3,clientFloor):slideDestination(p,clientKeys,slideSpeed((clientFlags>>3)&3,(clientFlags&32)!=0));
-        moving.add(p.getUUID());try{p.move(MoverType.SELF,end.subtract(p.position()));p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();}finally{moving.remove(p.getUUID());}return true;
+        boolean magmaFlight = (clientFlags & 2) != 0;
+        SlideStep step = magmaFlight ? null : slideDestination(p,clientKeys,slideSpeed((clientFlags>>3)&3,(clientFlags&32)!=0));
+        Vec3 end = magmaFlight ? magmaDestination(p,clientKeys,(clientFlags>>3)&3,clientFloor) : step.end();
+        moving.add(p.getUUID());try{p.move(MoverType.SELF,end.subtract(p.position()));p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();}finally{moving.remove(p.getUUID());}
+        if (step != null && !step.supported() && slideSurface(p,p.position()) == null) {
+            clientFlags &= ~1;
+            clientCatchReady = clientTick + 20;
+        }
+        return true;
     }
     public static boolean connectionMove(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
         State s=states.get(p.getUUID());if(s!=null&&(s.slide||s.flying)){float yaw=packet.getYRot(p.getYRot()),pitch=packet.getXRot(p.getXRot());if(Float.isFinite(yaw)&&Float.isFinite(pitch)){p.setYRot(net.minecraft.util.Mth.wrapDegrees(yaw));p.setXRot(net.minecraft.util.Mth.clamp(pitch,-90,90));}
@@ -191,6 +213,24 @@ public final class ClimatePowers {
     }
     private static boolean moveTo(Player p,Vec3 end){return moveTo(p,end,true);}
     private static boolean moveTo(Player p,Vec3 end,boolean sync){ServerLevel level=(ServerLevel)p.level();Vec3 delta=end.subtract(p.position());if(!level.hasChunkAt(BlockPos.containing(end))||!level.getWorldBorder().isWithinBounds(BlockPos.containing(end))||end.y<level.getMinY()||end.y+p.getBbHeight()>=level.getMaxY()||StringFruit.blocked(p,end)||sync&&!level.noCollision(p,p.getBoundingBox().expandTowards(delta)))return false;moving.add(p.getUUID());try{p.move(MoverType.SELF,delta);p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();if(p instanceof ServerPlayer sp&&sp.connection!=null){level.getChunkSource().move(sp);sp.connection.resetPosition();if(sync)sp.teleportTo(level,p.getX(),p.getY(),p.getZ(),Set.of(),p.getYRot(),p.getXRot(),false);}return true;}finally{moving.remove(p.getUUID());}}
+    private static void slidePlayer(State s, int keys) {
+        Player p = s.owner;
+        SlideStep step = slideDestination(p,keys,slideSpeed(tier(p,"ice"),inIceAge(p)));
+        moveTo(p,step.end(),false);
+        if (!step.supported() && slideSurface(p,p.position()) == null) {
+            endSlide(s);
+            return;
+        }
+        if (s.platform == null || s.platform.isRemoved()) s.platform=display(p,p.position(),19,40);
+        position(s.platform,p.position().add(0,-.015,0),new Vec3(0,0,1),2.4f,.2f,2.4f);
+        touch(s.platform,p,40);
+        if ((keys&15)!=0 && (s.lastTrail==null || s.lastTrail.distanceToSqr(p.position())>3.24)) {
+            s.lastTrail=p.position();
+            var trail=display(p,p.position().add(0,-.025,0),4,12);
+            position(trail,p.position().add(0,-.025,0),new Vec3(0,0,1),1.8f,.12f,1.8f);
+        }
+    }
+
     private static void endSlide(State s){s.slide=false;if(s.platform!=null)s.platform.discard();s.platform=null;landing.put(s.owner.getUUID(),now(s.owner)+100);saved(s.owner,"cb_ice_catch_ready_",now(s.owner)+20);}
     private static void endCloak(State s){s.cloakEnds=0;s.flying=false;if(s.cloak!=null)s.cloak.discard();if(s.column!=null)s.column.discard();s.cloak=null;s.column=null;landing.put(s.owner.getUUID(),now(s.owner)+200);}
     public static void tickPlayer(Player p){String fruit=current(p);State old=states.get(p.getUUID());if(old!=null&&FormCarry.carries(p,old.fruit))fruit=old.fruit;if(fruit.isEmpty()&&old!=null)fruit=old.fruit;if(fruit.isEmpty()||!usable(p,fruit)){if(old!=null)stopOwned(p);return;}State s=state(p,fruit);long now=now(p);if(s.held>=0&&(now>s.heartbeat||!selected(p,fruit)))cancelInput(p);int keys=s.inputUntil>=now?s.keys:0;
@@ -198,9 +238,7 @@ public final class ClimatePowers {
         if(s.slide){if(now>=s.slideEnds||tier(p,"ice")<3&&p.getFoodData().getFoodLevel()<=6){endSlide(s);}else{
             if(tier(p,"ice")<3&&now%40==0)p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-1);
             if(p instanceof ServerPlayer sp)((com.sibcraft.creeperborn.mixin.AirStepConnectionAccessor)sp.connection).creeperborn$resetAirStepCounter(0);
-            moveTo(p,slideDestination(p,keys,slideSpeed(tier(p,"ice"),inIceAge(p))),false);
-            if(s.platform==null||s.platform.isRemoved())s.platform=display(p,p.position(),19,40);position(s.platform,p.position().add(0,-.015,0),new Vec3(0,0,1),2.4f,.2f,2.4f);touch(s.platform,p,40);
-            if((keys&15)!=0&&(s.lastTrail==null||s.lastTrail.distanceToSqr(p.position())>3.24)){s.lastTrail=p.position();var trail=display(p,p.position().add(0,-.025,0),4,12);position(trail,p.position().add(0,-.025,0),new Vec3(0,0,1),1.8f,.12f,1.8f);}
+            slidePlayer(s, keys);
         }}
         if(s.cloakEnds>0){if(now>=s.cloakEnds||p.getFoodData().getFoodLevel()<=6)endCloak(s);else{if(now%40==0)p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-1);if((keys&16)!=0)s.flying=true;if(s.flying){if(p instanceof ServerPlayer sp)((com.sibcraft.creeperborn.mixin.AirStepConnectionAccessor)sp.connection).creeperborn$resetAirStepCounter(0);moveTo(p,magmaDestination(p,keys,tier(p,"magma"),s.floor),false);if(p.getY()<=s.floor+.1&&(keys&32)!=0)s.flying=false;if(s.column==null)s.column=display(p,new Vec3(p.getX(),s.floor,p.getZ()),16,40);position(s.column,new Vec3(p.getX(),s.floor,p.getZ()),new Vec3(0,0,1),2,(float)Math.max(.1,p.getY()-s.floor),2);touch(s.column,p,40);}else if(s.column!=null){s.column.discard();s.column=null;}if(s.cloak==null)s.cloak=display(p,p.position(),11,40);position(s.cloak,p.position(),new Vec3(0,0,1),1.5f,2.2f,1.5f);touch(s.cloak,p,40);}}
         ageSpeed(p,inIceAge(p));
