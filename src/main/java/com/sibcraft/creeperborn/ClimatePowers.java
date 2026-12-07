@@ -178,16 +178,47 @@ public final class ClimatePowers {
     private static Vec3 groundAny(Player p,Vec3 at,double depth){var hit=p.level().clip(new ClipContext(at.add(0,.2,0),at.add(0,-depth,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return hit.getType()==HitResult.Type.MISS?null:hit.getLocation();}
     public static boolean clientTravel(Player p){
         if(p.level() instanceof ServerLevel||!p.getUUID().equals(clientPlayer)||(clientFlags&3)==0||(clientFlags&4)!=0)return false;
-        boolean magmaFlight = (clientFlags & 2) != 0;
-        SlideStep step = magmaFlight ? null : slideDestination(p,clientKeys,slideSpeed((clientFlags>>3)&3,(clientFlags&32)!=0));
-        Vec3 end = magmaFlight ? magmaDestination(p,clientKeys,(clientFlags>>3)&3,clientFloor) : step.end();
-        moving.add(p.getUUID());try{p.move(MoverType.SELF,end.subtract(p.position()));p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();}finally{moving.remove(p.getUUID());}
-        if (step != null && !step.supported() && slideSurface(p,p.position()) == null) {
-            clientFlags &= ~1;
-            clientCatchReady = clientTick + 20;
+        if ((clientFlags & 2) != 0) {
+            movePredicted(p,magmaDestination(p,clientKeys,(clientFlags>>3)&3,clientFloor));
+        } else {
+            SlideStep step = slideDestination(p,clientKeys,slideSpeed((clientFlags>>3)&3,(clientFlags&32)!=0));
+            moveSlide(p, step);
+            if (!step.supported() && slideSurface(p,p.position()) == null) {
+                clientFlags &= ~1;
+                clientCatchReady = clientTick + 20;
+            }
         }
         return true;
     }
+
+    private static void movePredicted(Player player, Vec3 end) {
+        moving.add(player.getUUID());
+        try {
+            player.move(MoverType.SELF,end.subtract(player.position()));
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+        } finally {
+            moving.remove(player.getUUID());
+        }
+    }
+
+    private static void moveSlideTo(Player player, Vec3 end) {
+        if (player.level() instanceof ServerLevel) moveTo(player,end,false);
+        else movePredicted(player,end);
+    }
+
+    private static void moveSlide(Player player, SlideStep step) {
+        Vec3 end = step.end();
+        if (end.y < player.getY() - .05) {
+            // Moving vertically first collides with the block the rider is leaving.
+            moveSlideTo(player,new Vec3(end.x,player.getY(),end.z));
+            Double surface = slideSurface(player,player.position());
+            if (surface != null) moveSlideTo(player,new Vec3(player.getX(),surface+.04,player.getZ()));
+        } else {
+            moveSlideTo(player,end);
+        }
+    }
+
     public static boolean connectionMove(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
         State s=states.get(p.getUUID());if(s!=null&&(s.slide||s.flying)){float yaw=packet.getYRot(p.getYRot()),pitch=packet.getXRot(p.getXRot());if(Float.isFinite(yaw)&&Float.isFinite(pitch)){p.setYRot(net.minecraft.util.Mth.wrapDegrees(yaw));p.setXRot(net.minecraft.util.Mth.clamp(pitch,-90,90));}
             Vec3 at=new Vec3(packet.getX(p.getX()),packet.getY(p.getY()),packet.getZ(p.getZ()));if(Double.isFinite(at.x)&&Double.isFinite(at.y)&&Double.isFinite(at.z)&&at.distanceToSqr(p.position())>Math.max(16,Math.pow((s.slide?slideSpeed(tier(p,"ice"),inIceAge(p)):.6)*4,2))&&now(p)-s.correction>=10){s.correction=now(p);p.teleportTo((ServerLevel)p.level(),p.getX(),p.getY(),p.getZ(),Set.of(),p.getYRot(),p.getXRot(),false);}return true;}
@@ -216,7 +247,7 @@ public final class ClimatePowers {
     private static void slidePlayer(State s, int keys) {
         Player p = s.owner;
         SlideStep step = slideDestination(p,keys,slideSpeed(tier(p,"ice"),inIceAge(p)));
-        moveTo(p,step.end(),false);
+        moveSlide(p,step);
         if (!step.supported() && slideSurface(p,p.position()) == null) {
             endSlide(s);
             return;
