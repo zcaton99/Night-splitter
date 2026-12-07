@@ -1987,8 +1987,11 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         check(!Creeperborn.ABILITIES.rocks.blocks(p, p.damageSources().mobAttack(rear)), "Stone Guard leaves rear exposed");
         Progress.select(p, Element.FIRE); Creeperborn.ABILITIES.move(p, 2); Creeperborn.ABILITIES.cast(p);
         check(p.hasEffect(MobEffects.FIRE_RESISTANCE), "Heat Shield grants fire protection");
+        p.setOnGround(false);
+        p.setXRot(-45);
         Progress.select(p, Element.AIR); Creeperborn.ABILITIES.move(p, 1); Creeperborn.ABILITIES.cast(p);
-        check(p.getDeltaMovement().y > .6, "Air Step launches player");
+        check(p.getDeltaMovement().y > .6, "Air Step launches a player aiming up");
+        p.setXRot(0);
         p.setDeltaMovement(0, 0, 0);
 
         Zombie z = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
@@ -2621,7 +2624,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             Progress.select(caster,Element.AIR); Creeperborn.ABILITIES.move(caster,1); Creeperborn.ABILITIES.cast(caster);
             check(Creeperborn.ABILITIES.cast(caster).equals("Air Step!"), "Harmony keeps Air Step unlimited");
         }
-        check(Math.abs(master.getDeltaMovement().y/basic.getDeltaMovement().y-1.15)<.001, "Harmony also boosts Air Step movement");
+        check(Math.abs(master.getDeltaMovement().length()/basic.getDeltaMovement().length()-1.15)<.001, "Harmony also boosts Air Step movement");
         for (boolean boosted : new boolean[]{false,true}) {
             Player fireShield = player(level);
             for (Element e : Element.values()) Mastery.grant(fireShield,e,3);
