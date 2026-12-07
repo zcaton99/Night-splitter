@@ -243,8 +243,7 @@ public final class ClimatePowers {
     }
 
     private static void tickShot(Shot shot) {
-        if (!valid(shot.owner, shot.level, shot.fruit) || now(shot.owner) >= shot.ends || shot.remaining <= 0
-                || shot.visual == null || shot.visual.isRemoved()) {
+        if (!valid(shot.owner, shot.level, shot.fruit) || now(shot.owner) >= shot.ends || shot.remaining <= 0) {
             removeShot(shot);
             return;
         }
@@ -287,8 +286,13 @@ public final class ClimatePowers {
             shot.at = end;
         }
         shot.remaining -= travel;
-        position(shot.visual, shot.at, shot.dir, shot.size, shot.size, shot.size);
-        touch(shot.visual, shot.owner, 40);
+        if (shot.visual == null || shot.visual.isRemoved()) {
+            shot.visual = display(shot.owner, shot.at, shot.kind, shot.ends - now(shot.owner) + 1);
+        }
+        if (shot.visual != null) {
+            position(shot.visual, shot.at, shot.dir, shot.size, shot.size, shot.size);
+            touch(shot.visual, shot.owner, 40);
+        }
         if (shot.kind == 3 && now(shot.owner) % 4 == 0) {
             flash(shot.owner, shot.at.add(0,-1,0), new Vec3(0,0,1), 2, 4, 20);
         }

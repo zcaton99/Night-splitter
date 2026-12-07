@@ -1585,8 +1585,13 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         ClimatePowers.stopOwned(magma);
         magma.snapTo(220,y+12,200);
 
-        for (int z=207; z<=249; z++) {
+        for (int chunk = 200 >> 4; chunk <= 249 >> 4; chunk++) {
+            level.setChunkForced(220 >> 4, chunk, true);
+            level.getChunk(220 >> 4, chunk);
+        }
+        for (int z=200; z<=249; z++) {
             level.setBlockAndUpdate(new BlockPos(220,(int)y+11,z),Blocks.STONE.defaultBlockState());
+            for (int dy=12; dy<=16; dy++) level.setBlockAndUpdate(new BlockPos(220,(int)y+dy,z),Blocks.AIR.defaultBlockState());
             if (z>=208 && z<=212) level.setBlockAndUpdate(new BlockPos(220,(int)y+12,z),Blocks.STONE.defaultBlockState());
             if (z>=209 && z<=211) level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.STONE.defaultBlockState());
         }
@@ -1595,9 +1600,16 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         magma.snapTo(220.3,y+12,200);
         magma.getFoodData().setFoodLevel(20);
         check(ClimatePowers.cast(magma,"magma",1,0).contains("Hound"),"Magma Hound starts along the stepped lane");
-        climateTicks(level,40,both,houndUpper,houndFar);
+        Vec3 lastHound = magma.position();
+        boolean tracked = level.getEntitiesOfClass(Zombie.class, houndFar.getBoundingBox().inflate(2)).contains(houndFar);
+        for (int tick=0; tick<40; tick++) {
+            climateTicks(level,1,both,houndUpper,houndFar);
+            for (var visual : climateVisuals()) if (!visual.isRemoved() && visual.getCustomName()!=null
+                    && visual.getCustomName().getString().equals("cb_climate_8")) lastHound = visual.position();
+        }
         check(houndUpper.getHealth()==184 && houndFar.getHealth()==184 && houndFar.isOnFire(),
-            "Hound climbs a two-step terrace and still reaches a target 47 blocks away: "+houndUpper.getHealth()+", "+houndFar.getHealth());
+            "Hound reaches a target 47 blocks across a two-step terrace: "+houndUpper.getHealth()+", "+houndFar.getHealth()
+                +", last="+lastHound+", far target tracked="+tracked);
         for (int z=208; z<=212; z++) {
             level.setBlockAndUpdate(new BlockPos(220,(int)y+12,z),Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.AIR.defaultBlockState());
