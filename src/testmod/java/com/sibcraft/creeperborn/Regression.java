@@ -86,6 +86,64 @@ public final class Regression implements ModInitializer {
     }
 
 
+    private void checkElementAreasOnTerraces(ServerLevel level) {
+        double feet = y + 28;
+        double x = -7.5, z = -7.5;
+        List<BlockPos> fixture = List.of(
+            BlockPos.containing(x, feet - 1, z),
+            BlockPos.containing(x + 3, feet + 2, z),
+            BlockPos.containing(x, feet - 4, z + 3),
+            BlockPos.containing(x - 2, feet + 1, z),
+            BlockPos.containing(x - 2, feet, z),
+            BlockPos.containing(x - 2, feet - 1, z)
+        );
+        var previous = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        for (BlockPos position : fixture) {
+            previous.put(position, level.getBlockState(position));
+            level.setBlockAndUpdate(position, Blocks.STONE.defaultBlockState());
+        }
+        try {
+            for (Element element : List.of(Element.WATER, Element.FIRE, Element.AIR)) {
+                Player caster = player(level);
+                caster.snapTo(x, feet, z);
+                Mastery.grant(caster, element, 3);
+                Progress.select(caster, element);
+                if (element == Element.WATER) caster.addItem(new ItemStack(Items.WATER_BUCKET));
+                Zombie high = tremorTarget(level, x + 3, feet + 3, z);
+                Zombie low = tremorTarget(level, x, feet - 3, z + 3);
+                Zombie covered = tremorTarget(level, x - 4, feet, z);
+                var abilities = new Abilities();
+                try {
+                    int slot = element == Element.AIR ? 2 : 1;
+                    abilities.move(caster, slot);
+                    String move = element.moves[slot];
+                    check(caster.hasLineOfSight(high) && caster.hasLineOfSight(low)
+                        && !caster.hasLineOfSight(covered), move + " terrace fixture uses a clear route and a separate wall");
+                    check(abilities.cast(caster).equals(move + "!"), move + " casts between the terraces");
+                    int ticks = element == Element.WATER ? WaterAnimations.GUARD_WINDUP : 1;
+                    for (int i = 0; i < ticks; i++) {
+                        clock(level, level.getGameTime() + 1);
+                        abilities.tick();
+                    }
+                    boolean pulls = element == Element.AIR;
+                    check(high.getHealth() < 200 && low.getHealth() < 200,
+                        move + " hits an upper and a lower hostile in a single cast");
+                    check((pulls ? -1 : 1) * high.getDeltaMovement().x > 0
+                        && (pulls ? -1 : 1) * low.getDeltaMovement().z > 0,
+                        move + " applies its horizontal force at both elevations");
+                    check(covered.getHealth() == 200 && covered.getDeltaMovement().lengthSqr() == 0,
+                        move + " respects full-block cover on level ground");
+                } finally {
+                    abilities.clear();
+                    for (Zombie target : List.of(high, low, covered)) target.discard();
+                }
+            }
+        } finally {
+            previous.forEach(level::setBlockAndUpdate);
+        }
+        System.out.println("CREEPERBORN_ELEMENT_TERRACES_PASSED");
+    }
+
     private void checkAirSteps(ServerLevel level){
         Player p=player(level);AirSteps steps=new AirSteps();
         for(int i=0;i<5;i++)check(steps.use(p,100+i*4),"Five Air Steps available in a burst");
@@ -1910,6 +1968,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkStringFruit(level);checkPaw(level);checkTremor(level);checkLoveSand(level);checkIceMagma(level);checkAzure(level);checkNature(level);checkCelestial(level);checkSolar(level);checkZoans(level);checkLuffy(level);checkTime(level);checkWild(level);
         checkElementCollection(level);checkFruitArtwork(level);
         checkVortex(level);
+        checkElementAreasOnTerraces(level);
         checkQuietMastery(level);
         checkGuardMaterials(level);
         checkShackleArea(level);
