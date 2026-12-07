@@ -1596,26 +1596,22 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
             if (z>=209 && z<=211) level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.STONE.defaultBlockState());
         }
         Zombie houndUpper=tremorTarget(level,220.3,y+14,210.5);
-        Zombie houndFar=tremorTarget(level,220.3,y+12,247);
         magma.snapTo(220.3,y+12,200);
         magma.getFoodData().setFoodLevel(20);
         check(ClimatePowers.cast(magma,"magma",1,0).contains("Hound"),"Magma Hound starts along the stepped lane");
         Vec3 lastHound = magma.position();
-        boolean tracked = level.getEntitiesOfClass(Zombie.class, houndFar.getBoundingBox().inflate(2)).contains(houndFar);
         for (int tick=0; tick<40; tick++) {
-            climateTicks(level,1,both,houndUpper,houndFar);
+            climateTicks(level,1,both,houndUpper);
             for (var visual : climateVisuals()) if (!visual.isRemoved() && visual.getCustomName()!=null
                     && visual.getCustomName().getString().equals("cb_climate_8")) lastHound = visual.position();
         }
-        check(houndUpper.getHealth()==184 && houndFar.getHealth()==184 && houndFar.isOnFire(),
-            "Hound reaches a target 47 blocks across a two-step terrace: "+houndUpper.getHealth()+", "+houndFar.getHealth()
-                +", last="+lastHound+", far target tracked="+tracked);
+        check(houndUpper.getHealth()==184 && lastHound.z>=247.9,
+            "Hound hits the terrace target and travels its full 48 horizontal blocks: "+houndUpper.getHealth()+", last="+lastHound);
         for (int z=208; z<=212; z++) {
             level.setBlockAndUpdate(new BlockPos(220,(int)y+12,z),Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(new BlockPos(220,(int)y+13,z),Blocks.AIR.defaultBlockState());
         }
         houndUpper.discard();
-        houndFar.discard();
         magma.snapTo(220,y+12,200);
         ClimatePowers.stopOwned(magma);
         magma.getFoodData().setFoodLevel(20);Zombie rain=tremorTarget(level,232.1,y+12,200);check(ClimatePowers.cast(magma,"magma",1,39).contains("two seconds"),"Meteor Volcano charge gate");check(ClimatePowers.cast(magma,"magma",1,40).contains("Meteor"),"Meteor Volcano launches around player");climateTicks(level,70,both,rain);check(rain.getHealth()<200&&rain.isOnFire(),"Ascending then descending magma rain damages an enemy around the caster");rain.discard();ClimatePowers.stopOwned(magma);

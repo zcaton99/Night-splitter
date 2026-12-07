@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 public final class MultiplayerServer implements ModInitializer {
  private MinecraftServer server;private int ticks,stage,age;private long started;private UUID betaId;private ServerPlayer oldBeta;private boolean foxClawFired,sawCloneBomb;private final List<net.minecraft.world.entity.monster.zombie.Zombie> cloneEnemies=new ArrayList<>();private int foxClawAt;private boolean prepared,sawLuffySpin,sawRemoteLuffySpin,luffyFired,timeFired,sawTimeMirage,sawRemoteTimeMirage;
  private final List<net.minecraft.world.entity.monster.Creeper> badgeCreepers=new ArrayList<>();
+ private net.minecraft.world.entity.monster.zombie.Zombie distantHoundTarget;
  private net.minecraft.world.entity.Entity luffyBoat;private float dragonOpeningHealth;private int resetXp;
  private boolean wildAuditStarted,luffyChestOpened,luffyFurnaceOpened,chunkAuditStarted,gasAuditStarted,gasExposureChecked,gasIgnited,gasBlastChecked;
  private final Set<UUID> completed=new HashSet<>();
@@ -138,7 +139,7 @@ public final class MultiplayerServer implements ModInitializer {
     PlayerReset.apply(a);
     PlayerReset.apply(b);
     var level = server.overworld();
-    for (int x=-20; x<=20; x++) for (int z=0; z<40; z++) {
+    for (int x=-20; x<=20; x++) for (int z=0; z<54; z++) {
       level.setBlockAndUpdate(new BlockPos(x,120,z), Blocks.STONE.defaultBlockState());
       if (z >= 8) level.setBlockAndUpdate(new BlockPos(x,121,z), Blocks.STONE.defaultBlockState());
       if (z >= 11) level.setBlockAndUpdate(new BlockPos(x,122,z), Blocks.STONE.defaultBlockState());
@@ -166,13 +167,30 @@ public final class MultiplayerServer implements ModInitializer {
     a.teleportTo(server.overworld(),-9.5,123,12.5,Set.of(),0,0,false);
     Creeperborn.ABILITIES.vortices.start(a,1);
     a.teleportTo(server.overworld(),-9.5,126,1.5,Set.of(),0,0,false);
+
+    var level = server.overworld();
+    distantHoundTarget = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+    distantHoundTarget.setNoAi(true);
+    distantHoundTarget.setNoGravity(true);
+    distantHoundTarget.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+    distantHoundTarget.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+    distantHoundTarget.setHealth(200);
+    distantHoundTarget.setItemSlot(EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+    distantHoundTarget.snapTo(9.5,124,52.5);
+    check(level.addFreshEntity(distantHoundTarget),"Dedicated server spawns a tracked target at Magma Hound's far edge");
+    b.teleportTo(level,9.5,121,5.5,Set.of(),0,0,false);
+    check(ClimatePowers.cast(b,"magma",1,0).contains("Magma Hound"),"Native Magma Hound casts across the terraces");
+    b.teleportTo(level,9.5,126,1.5,Set.of(),0,0,false);
   }
   if (stage == 51 && reports(100)) {
     check(samples.values().stream().allMatch(sample -> sample.otherZoan() == 3),
         "Both native clients render both terraced fields beyond 26 blocks from stationary viewers");
+    check(distantHoundTarget.getHealth()<187 && distantHoundTarget.isOnFire(),
+        "Magma Hound burns a tracked enemy 47 blocks away after climbing the terrain");
+    distantHoundTarget.discard();
     PlayerReset.apply(a);
     PlayerReset.apply(b);
-    for (int x=-20; x<=20; x++) for (int z=8; z<40; z++) for (int y=121; y<=123; y++) {
+    for (int x=-20; x<=20; x++) for (int z=8; z<54; z++) for (int y=121; y<=123; y++) {
       server.overworld().setBlockAndUpdate(new BlockPos(x,y,z), Blocks.AIR.defaultBlockState());
     }
     command(a,b,0);
