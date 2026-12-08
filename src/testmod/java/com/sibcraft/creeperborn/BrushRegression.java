@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -159,12 +160,14 @@ final class BrushRegression {
             "Deleting uses the current revision, clears that drawing's bindings and remaps the rest");
         save(owner, new BrushDrawing("Trampoline", ladder().pixels()));
         clock(level, 35);
-        owner.snapTo(x + .5, y, z + .5, 0, 0);
-        check(BrushPowers.summon(owner, 0).contains("trampoline"), "Painted trampoline summons on the ground");
-        owner.snapTo(x + .5, y, z + 2.1, 0, 0);
+        owner.snapTo(x + 2.5, y + 7, z + .5, 0, 60);
+        check(BrushPowers.summon(owner, 0).contains("trampoline"), "Can place a trampoline by aiming down from a ledge");
+        owner.snapTo(x + 2.5, y, z + 5.5, 0, 0);
         owner.setOnGround(true);
+        check(BrushPowers.damage(owner, owner.damageSources().fall(), 8) == 0,
+            "A drop onto the trampoline catches the fall before taking damage");
         BrushPowers.tickPlayer(owner);
-        check(owner.getDeltaMovement().y > 1, "Standing on a painted trampoline launches the rider");
+        check(owner.getDeltaMovement().y > 1, "Landing on the trampoline launches the rider");
 
         int paintRevision = BrushBook.get(owner).revision();
         check(BrushBook.save(owner, paintRevision, 7, new BrushDrawing("Fire laser gun", ladder().pixels())).isEmpty(),
@@ -181,6 +184,28 @@ final class BrushRegression {
         BrushPowers.useWeapon(owner);
         check(target.getHealth() < target.getMaxHealth() && target.isOnFire(), "Aimed fire laser hits and ignites the target");
         target.discard();
+        String[] effects = {"Venom laser gun", "Frost sword", "Shockwave blaster"};
+        for (int i = 0; i < effects.length; i++) {
+            BrushPowers.summon(owner, 2);
+            int revisionForWeapon = BrushBook.get(owner).revision();
+            check(BrushBook.save(owner, revisionForWeapon, 7, new BrushDrawing(effects[i], ladder().pixels())).isEmpty(),
+                "Save the new effect on an equipped weapon");
+            clock(level, 35);
+            check(BrushPowers.summon(owner, 2).contains("Held"), "Summon " + effects[i]);
+            var victim = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+            victim.setNoAi(true);
+            victim.snapTo(x + .5, y, z + 2.8, 0, 0);
+            level.addFreshEntity(victim);
+            BrushPowers.useWeapon(owner);
+            check(victim.getHealth() < victim.getMaxHealth(), effects[i] + " damages the target");
+            boolean effectApplied = switch (i) {
+                case 0 -> victim.hasEffect(MobEffects.POISON);
+                case 1 -> victim.hasEffect(MobEffects.SLOWNESS);
+                default -> victim.getDeltaMovement().z > .8;
+            };
+            check(effectApplied, effects[i] + " applies its named effect on impact");
+            victim.discard();
+        }
         int arenaX = x + 14;
         for (int dx = -4; dx <= 4; dx++) for (int dz = 0; dz <= 21; dz++) {
             level.setBlockAndUpdate(new BlockPos(arenaX + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());

@@ -16,6 +16,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -168,10 +170,20 @@ public final class BrushPowers {
         } else if (kind == Kind.FLIGHT || kind == Kind.DISGUISE || kind == Kind.SHIELD || kind.held()) {
             at = attachedPosition(kind, player, 1);
         } else {
-            var ground = level.clip(new ClipContext(at.add(0, .75, 0), at.add(0, -2, 0),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            if (ground.getType() == HitResult.Type.MISS) return "Aim over nearby ground for this drawing.";
+            BlockHitResult ground = kind == Kind.TRAMPOLINE
+                ? ray(player, 8 + 8 * tier, ClipContext.Fluid.NONE) : null;
+            if (ground == null || ground.getType() == HitResult.Type.MISS || ground.getDirection() != Direction.UP) {
+                ground = level.clip(new ClipContext(at.add(0, .75, 0), at.add(0, -2, 0),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            }
+            if (ground.getType() == HitResult.Type.MISS) return kind == Kind.TRAMPOLINE
+                ? "Aim at the ground where you want the trampoline." : "Aim over nearby ground for this drawing.";
             at = ground.getLocation();
+            if (kind == Kind.TRAMPOLINE) {
+                if (!level.getFluidState(BlockPos.containing(at.add(0, .15, 0))).isEmpty())
+                    return "Aim at dry ground for the trampoline.";
+                yaw = 0;
+            }
         }
         if (!safe(level, at)) return "Choose a clear space nearby.";
 
@@ -529,10 +541,10 @@ public final class BrushPowers {
         if (laser) {
             Vec3 muzzle = attachedPosition(c.kind, player, 1).add(0, .3, 0);
             int steps = Math.clamp((int)(muzzle.distanceTo(impact) * 2), 3, 60);
-            int color = c.effect == BrushDrawing.Effect.FIRE ? 0xFF741D : c.effect == BrushDrawing.Effect.LIGHTNING ? 0xA6DFFF : 0xF26EF4;
+            var beam = new DustParticleOptions(c.effect.beamColor, .7f);
             for (int i = 0; i <= steps; i++) {
                 Vec3 point = muzzle.lerp(impact, (double)i / steps);
-                c.level.sendParticles(new DustParticleOptions(color, .7f), point.x, point.y, point.z, 1, 0, 0, 0, 0);
+                c.level.sendParticles(beam, point.x, point.y, point.z, 1, 0, 0, 0, 0);
             }
         } else {
             c.level.sendParticles(ParticleTypes.SWEEP_ATTACK, from.x + player.getLookAngle().x, from.y - .35,
@@ -549,13 +561,34 @@ public final class BrushPowers {
             : player.damageSources().playerAttack(player);
         float bonus = electric ? 2 : 0;
         if (!ZoanPowers.poweredHit(player, target, "brush", source, damage + bonus)) return false;
-        if (c.effect == BrushDrawing.Effect.FIRE) {
-            target.igniteForSeconds(3);
-            c.level.sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + .6, target.getZ(), 10, .35, .4, .35, .03);
-        } else if (c.effect == BrushDrawing.Effect.LIGHTNING) {
-            c.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + .6, target.getZ(), 14, .4, .5, .4, .12);
+        switch (c.effect) {
+            case FIRE -> {
+                target.igniteForSeconds(3);
+                impactParticles(c, target, ParticleTypes.FLAME, 10, .03);
+            }
+            case LIGHTNING -> impactParticles(c, target, ParticleTypes.ELECTRIC_SPARK, 14, .12);
+            case POISON -> {
+                target.addEffect(new MobEffectInstance(MobEffects.POISON, 100), player);
+                impactParticles(c, target, new DustParticleOptions(c.effect.beamColor, .85f), 12, .06);
+            }
+            case FROST -> {
+                target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1), player);
+                impactParticles(c, target, ParticleTypes.SNOWFLAKE, 13, .08);
+            }
+            case KNOCKBACK -> {
+                Vec3 origin = c.kind.held() ? player.position() : c.body.position();
+                Vec3 towardOrigin = origin.subtract(target.position());
+                target.knockback(.65 + .14 * tier(player), towardOrigin.x, towardOrigin.z, source, damage, true);
+                impactParticles(c, target, ParticleTypes.CLOUD, 10, .1);
+            }
+            case NONE -> {}
         }
         return true;
+    }
+
+    private static void impactParticles(Creation c, LivingEntity target,
+                                        net.minecraft.core.particles.ParticleOptions particle, int count, double speed) {
+        c.level.sendParticles(particle, target.getX(), target.getY() + .6, target.getZ(), count, .35, .4, .35, speed);
     }
 
     private static void fight(Creation c, long time) {

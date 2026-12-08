@@ -71,9 +71,16 @@ public record BrushDrawing(String name, byte[] pixels) {
     }
 
     public enum Effect {
-        NONE(""), FIRE("Fire"), LIGHTNING("Lightning");
+        NONE("", 0xF26EF4), FIRE("Fire", 0xFF741D), LIGHTNING("Lightning", 0xA6DFFF),
+        POISON("Poison", 0x9BCC46), FROST("Frost", 0xA9F6FF), KNOCKBACK("Knockback", 0xE4DDD0);
+
         public final String label;
-        Effect(String label) { this.label = label; }
+        public final int beamColor;
+
+        Effect(String label, int beamColor) {
+            this.label = label;
+            this.beamColor = beamColor;
+        }
     }
 
     private Set<String> words() {
@@ -84,6 +91,9 @@ public record BrushDrawing(String name, byte[] pixels) {
         var words = words();
         if (any(words, "lightning", "electric", "shock", "thunder")) return Effect.LIGHTNING;
         if (any(words, "fire", "flame", "flaming", "burning", "fiery")) return Effect.FIRE;
+        if (any(words, "poison", "poisoned", "poisonous", "venom", "venomous", "toxic")) return Effect.POISON;
+        if (any(words, "frost", "ice", "icy", "freezing", "frozen")) return Effect.FROST;
+        if (any(words, "knockback", "shockwave", "push", "repel")) return Effect.KNOCKBACK;
         return Effect.NONE;
     }
 
