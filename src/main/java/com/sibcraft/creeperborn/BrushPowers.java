@@ -26,6 +26,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -48,6 +51,7 @@ public final class BrushPowers {
     private static final String LANDING = "cb_brush_landing_";
     private static final Map<UUID, Press> presses = new HashMap<>();
     private static final Map<UUID, Creation> creations = new HashMap<>();
+    private static final ThreadLocal<Boolean> reflecting = new ThreadLocal<>();
     private static final List<Pellet> pellets = new java.util.ArrayList<>();
     private record Pellet(Creation creation, Vec3 at, Vec3 direction, double left) {}
     private record Impact(Vec3 point, LivingEntity target, boolean stopped) {}
@@ -63,7 +67,7 @@ public final class BrushPowers {
         void discard() { art.discard(); body.discard(); }
     }
 
-    private record Creation(Player player, ServerLevel level, BrushDrawing drawing, Kind kind, BrushDrawing.Effect effect, boolean automatic, int slot,
+    private record Creation(Player player, ServerLevel level, BrushDrawing drawing, Kind kind, BrushDrawing.Effect effect, boolean automatic, boolean guarding, int slot,
                             List<Part> parts, AbstractBoat board, long expires) {
         Part firstPart() { return parts.getFirst(); }
         Display.BlockDisplay art() { return parts.getFirst().art; }
@@ -154,6 +158,9 @@ public final class BrushPowers {
         if (!drawing.valid(tier)) return "That drawing needs more Brush mastery.";
         ServerLevel level = (ServerLevel) player.level();
         Kind kind = drawing.kind();
+        ServerPlayer skinTarget = kind == Kind.DISGUISE ? skinTarget(level, drawing) : null;
+        if (kind == Kind.DISGUISE && drawing.requestsPlayerSkin() && skinTarget == null)
+            return "Use Hide as player <username> with a player who is online.";
         boolean water = kind.waterRide();
         boolean climb = kind == Kind.LADDER;
         if (player.isPassenger() && (existing == null || player.getVehicle() != existing.board))
@@ -262,7 +269,10 @@ public final class BrushPowers {
             return "The surfboard could not be mounted.";
         }
         if (kind.flight()) startFlight(player, drawing.detail());
-        if (kind == Kind.DISGUISE) {
+        if (skinTarget != null) {
+            ((BrushDisguiseData)player).creeperborn$brushSkin(skinTarget.getUUID().toString());
+            art.setCustomName(Component.literal(art.getCustomName().getString() + "|skin"));
+        } else if (kind == Kind.DISGUISE) {
             player.addTag(DISGUISE + player.isInvisible());
             player.setInvisible(true);
         }
@@ -273,7 +283,16 @@ public final class BrushPowers {
             }
         }
         return drawing.name() + " — " + kind.label + (climb ? " (" + height + " blocks)" : "")
-            + " • " + health + " HP" + (kind == Kind.SCUBA ? ". Water breathing while the ink lasts." : kind.flight() ? ". Space rises, Shift descends." : kind.held() ? kind.ranged() && drawing.automatic() ? ". Hold left-click to fire." : ". Left-click to attack." : kind == Kind.TRAMPOLINE ? ". Step or land on it to bounce." : "!");
+            + " • " + health + " HP" + (skinTarget == null ? "" : " • Skin of " + skinTarget.getGameProfile().name()) + (kind == Kind.SCUBA ? ". Water breathing while the ink lasts." : kind.flight() ? ". Space rises, Shift descends." : kind.held() ? kind.ranged() && drawing.automatic() ? ". Hold left-click to fire." : ". Left-click to attack." : kind == Kind.TRAMPOLINE ? ". Step or land on it to bounce." : "!");
+    }
+
+    private static ServerPlayer skinTarget(ServerLevel level, BrushDrawing drawing) {
+        String name = drawing.playerSkinName();
+        if (name.isEmpty()) return null;
+        for (ServerPlayer other : level.getServer().getPlayerList().getPlayers()) {
+            if (other.getGameProfile().name().equalsIgnoreCase(name)) return other;
+        }
+        return null;
     }
 
     private static void activate(Player player, BrushDrawing drawing, int slot, List<Part> parts, AbstractBoat board, int tier) {
@@ -284,7 +303,7 @@ public final class BrushPowers {
             default -> 10 + 5 * tier + drawing.detail();
         };
         creations.put(player.getUUID(), new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
-            kind.ranged() && drawing.automatic(), slot, new java.util.ArrayList<>(parts), board, now(player) + 20 * seconds));
+            kind.ranged() && drawing.automatic(), kind == Kind.FIGHTER && drawing.guarding(), slot, new java.util.ArrayList<>(parts), board, now(player) + 20 * seconds));
         player.causeFoodExhaustion(1);
         storeTime(player, "cb_brush_ready_", now(player) + 30);
         Mastery.set(player, "cb_brush_uses_", Mastery.get(player, "cb_brush_uses_") + 1);
@@ -388,7 +407,7 @@ public final class BrushPowers {
 
     static int health(BrushDrawing drawing, int tier) {
         int base = switch (drawing.kind()) {
-            case TANK, SHIELD -> 20;
+            case TANK, SHIELD, MIRROR -> 20;
             case WALL, FENCE -> 28;
             case BOARD, BOOST_BOARD, FLIGHT, JETPACK, LADDER, STAIRS, BRIDGE -> 16;
             default -> 12;
@@ -402,8 +421,8 @@ public final class BrushPowers {
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case WALL, FENCE -> 3.6f;
-            case BLASTER, GUN, SWORD, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
-            case LADDER, STAIRS, SHIELD -> .95f;
+            case BLASTER, GUN, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
+            case LADDER, STAIRS, SHIELD, MIRROR -> .95f;
             default -> 1.15f;
         };
     }
@@ -411,11 +430,11 @@ public final class BrushPowers {
     private static float bodyHeight(Kind kind, int height) {
         return switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT, TRAMPOLINE -> .38f;
-            case BLASTER, GUN, SWORD -> .75f;
+            case BLASTER, GUN, SWORD, KNIFE, SPEAR -> .75f;
             case HAT, FLYING_HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
-            case SHIELD -> 1.4f;
+            case SHIELD, MIRROR -> 1.4f;
             case WALL -> 2.4f;
             case FENCE -> 1.5f;
             default -> 1.6f;
@@ -440,7 +459,7 @@ public final class BrushPowers {
         art.setBlockState(Blocks.STONE.defaultBlockState());
         art.setCustomName(Component.literal(ART_PREFIX + kind.name() + "|" + height + "|" +
             Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels()) + "|" + owner.getUUID()
-            + (kind == Kind.BLASTER && painting.automatic() ? "|auto" : "")));
+            + (kind.ranged() && painting.automatic() ? "|auto" : "")));
         art.setCustomNameVisible(false);
         art.addTag("cb_temporary_rock");
         var access = (PunchDisplayAccessor) art;
@@ -471,10 +490,12 @@ public final class BrushPowers {
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .9f; y = .9f; z = .14f; }
+            case KNIFE -> { x = .60f; y = .60f; z = .10f; }
             case SWORD -> { x = .95f; y = .95f; z = .10f; }
+            case SPEAR -> { x = 1.5f; y = 1.5f; z = .11f; }
             case FIGHTER, SCULPTURE, DISGUISE -> { x = 1.6f; y = 1.6f; z = .21f; }
             case TANK -> { x = 1.7f; y = 1.1f; z = .75f; }
-            case SHIELD -> { x = 1.15f; y = 1.4f; z = .12f; }
+            case SHIELD, MIRROR -> { x = 1.15f; y = 1.4f; z = .12f; }
             default -> { x = 1.25f; y = 1.7f; z = .25f; }
         }
         var rotation = new Quaternionf().rotationYXZ((float)Math.toRadians(-yaw), (float)Math.toRadians(pitch), 0);
@@ -552,6 +573,7 @@ public final class BrushPowers {
     }
 
     static void recover(Player player) {
+        ((BrushDisguiseData)player).creeperborn$brushSkin("");
         String flight = recoveryTag(player, FLIGHT);
         if (flight != null) {
             String[] data = flight.split("\\|");
@@ -583,15 +605,58 @@ public final class BrushPowers {
                         && now(player) < pad.expires && onBouncePad(pad, player)) return 0;
             }
         }
-        Creation creation = creations.get(player.getUUID());
-        if (creation == null || creation.kind != Kind.SHIELD || !canEdit(player) || Phoenix.bypass(damage)) return amount;
+        Creation creation = activeShield(player);
+        if (creation == null || Phoenix.bypass(damage)) return amount;
         Vec3 source = damage.getSourcePosition();
-        if (damage.getEntity() == null || source == null) return amount;
-        Vec3 direction = source.subtract(player.position()).multiply(1, 0, 1).normalize();
-        if (direction.dot(Vec3.directionFromRotation(0, player.getYRot())) <= .35) return amount;
-        float through = amount * (0.68f - creation.drawing.detail() * .045f);
-        creation.body().hurtServer(creation.level, damage, amount - through);
-        return through;
+        if (damage.getEntity() == null || source == null || !inFront(player, source.subtract(player.position()))) return amount;
+        float blocked = amount * (.32f + creation.drawing.detail() * .045f);
+        if (creation.kind == Kind.MIRROR && damage.getDirectEntity() == damage.getEntity()
+                && damage.getEntity() instanceof LivingEntity attacker && canReflect(player, attacker)
+                && attacker.distanceToSqr(player) <= 16 && reflecting.get() == null) {
+            reflecting.set(true);
+            try {
+                ZoanPowers.poweredHit(player, attacker, "brush", player.damageSources().playerAttack(player), Math.min(6, blocked));
+                mirrorSparks(creation);
+            } finally {
+                reflecting.remove();
+            }
+        }
+        creation.body().hurtServer(creation.level, damage, blocked);
+        return amount - blocked;
+    }
+
+    private static Creation activeShield(Player player) {
+        Creation c = creations.get(player.getUUID());
+        return c != null && c.kind.shield() && c.player == player && c.level == player.level()
+            && c.body().isAlive() && now(player) < c.expires && canEdit(player) ? c : null;
+    }
+
+    private static boolean inFront(Player player, Vec3 direction) {
+        return direction.multiply(1, 0, 1).normalize().dot(Vec3.directionFromRotation(0, player.getYRot())) > .35;
+    }
+
+    private static boolean canReflect(Player player, LivingEntity attacker) {
+        return attacker != player && attacker.isAlive() && !player.isAlliedTo(attacker)
+            && (!(attacker instanceof Player other) || player.canHarmPlayer(other));
+    }
+
+    public static Player reflectArrow(Projectile projectile, net.minecraft.world.entity.Entity hit) {
+        if (projectile.level().isClientSide()
+                || !(projectile instanceof Arrow || projectile instanceof SpectralArrow)) return null;
+        Player wearer = hit instanceof Player player ? player : hit instanceof PaintedCreation body ? body.painter() : null;
+        if (wearer == null) return null;
+        Creation c = activeShield(wearer);
+        if (c == null || c.kind != Kind.MIRROR || hit != wearer && hit != c.body()
+                || !inFront(wearer, projectile.getDeltaMovement().reverse())) return null;
+        if (!(projectile.getOwner() instanceof LivingEntity attacker) || !canReflect(wearer, attacker)) return null;
+        c.body().hurtServer(c.level, attacker.damageSources().arrow((net.minecraft.world.entity.projectile.arrow.AbstractArrow)projectile, attacker), 4);
+        mirrorSparks(c);
+        return wearer;
+    }
+
+    private static void mirrorSparks(Creation c) {
+        Vec3 at = c.body().getBoundingBox().getCenter();
+        c.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, .24, .35, .24, .07);
     }
 
     static void tick(MinecraftServer server) {
@@ -620,7 +685,7 @@ public final class BrushPowers {
         } else if (followsOwner(c.kind)) {
             float yaw = c.board == null ? player.getYRot() : c.board.getYRot();
             c.art().setPos(attachedPosition(c.kind, player, 1));
-            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind == Kind.SHIELD ? player.getXRot() : 0, 0));
+            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind.shield() ? player.getXRot() : 0, 0));
         } else if (c.kind == Kind.TRAMPOLINE) {
             bounce(c);
         } else if (c.kind == Kind.FIGHTER || c.kind == Kind.TANK) {
@@ -640,7 +705,7 @@ public final class BrushPowers {
     }
 
     public static boolean followsOwner(Kind kind) {
-        return kind.flight() || kind.waterRide() || kind.headwear() || kind.footwear() || kind == Kind.SHIELD || kind == Kind.DISGUISE || kind.held();
+        return kind.flight() || kind.waterRide() || kind.headwear() || kind.footwear() || kind.shield() || kind == Kind.DISGUISE || kind.held();
     }
 
     public static Vec3 attachedPosition(Kind kind, Player owner, float partial) {
@@ -651,7 +716,7 @@ public final class BrushPowers {
         if (kind.hat()) return owner.getEyePosition(partial).add(0, .19, 0);
         if (kind == Kind.MASK || kind == Kind.SCUBA)
             return owner.getEyePosition(partial).add(owner.getViewVector(partial).scale(.28)).add(0, -.22, 0);
-        if (kind == Kind.SHIELD) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
+        if (kind.shield()) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
         if (kind.held()) {
             double side = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
             double angle = Math.toRadians(yaw);
@@ -695,10 +760,16 @@ public final class BrushPowers {
         String ready = "cb_brush_weapon_ready_";
         if (now(player) < savedTime(player, ready) || player.getFoodData().getFoodLevel() <= 6) return;
         boolean ranged = c.kind.ranged();
-        storeTime(player, ready, now(player) + (c.automatic ? 6 : ranged ? 12 : 9));
+        int recovery = switch (c.kind) {
+            case KNIFE -> 6;
+            case SPEAR -> 13;
+            case SWORD -> 9;
+            default -> c.automatic ? 6 : 12;
+        };
+        storeTime(player, ready, now(player) + recovery);
         Vec3 from = player.getEyePosition();
         Vec3 aim = player.getLookAngle();
-        double range = ranged ? 24 + 4 * tier(player) : 4;
+        double range = ranged ? 24 + 4 * tier(player) : c.drawing.meleeReach();
         if (c.kind == Kind.GUN) {
             pellets.add(new Pellet(c, from, aim, range));
             Vec3 muzzle = attachedPosition(c.kind, player, 1).add(0, .3, 0);
@@ -715,8 +786,9 @@ public final class BrushPowers {
                 }
             } else {
                 player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
-                c.level.sendParticles(ParticleTypes.SWEEP_ATTACK, from.x + aim.x, from.y - .35, from.z + aim.z,
-                    1, 0, 0, 0, 0);
+                if (c.kind == Kind.SWORD)
+                    c.level.sendParticles(ParticleTypes.SWEEP_ATTACK, from.x + aim.x, from.y - .35, from.z + aim.z,
+                        1, 0, 0, 0, 0);
             }
             if (impact.target != null) strike(c, c.firstPart(), impact.target, weaponDamage(c));
         }
@@ -724,7 +796,7 @@ public final class BrushPowers {
     }
 
     private static float weaponDamage(Creation c) {
-        return (c.kind.ranged() ? 3 : 5) + tier(c.player) + .6f * c.drawing.detail();
+        return (c.kind.ranged() || c.kind == Kind.KNIFE ? 3 : 5) + tier(c.player) + .6f * c.drawing.detail();
     }
 
     private static Impact trace(Creation c, Vec3 from, Vec3 aim, double range) {
@@ -810,15 +882,15 @@ public final class BrushPowers {
         Vec3 from = body.position();
         int tier = tier(c.player);
         double search = 20 + 4 * tier;
-        double leash = search + 12;
+        double leash = c.guarding ? 6 + 2 * tier : search + 12;
         LivingEntity target = body.getTarget();
-        if (!canPursue(c, target, leash)) {
+        if (!canPursue(c, target, leash) || c.guarding && c.player.distanceToSqr(body) > leash * leash) {
             target = null;
             body.setTarget(null);
         }
         // Stagger searches across owners and keep the current enemy between searches.
         boolean refresh = Math.floorMod(time + body.getId(), 10) == 0;
-        if (refresh && target == null && c.player.distanceToSqr(body) <= leash * leash) {
+        if (refresh && (target == null || c.guarding) && c.player.distanceToSqr(body) <= leash * leash) {
             target = nearestEnemy(c, body, search, leash);
             body.setTarget(target);
         }
@@ -857,7 +929,8 @@ public final class BrushPowers {
     }
 
     private static LivingEntity nearestEnemy(Creation c, PaintedCreation body, double radius, double leash) {
-        var order = java.util.Comparator.<LivingEntity, Boolean>comparing(e -> c.parts.stream()
+        var order = java.util.Comparator.<LivingEntity, Boolean>comparing(e ->
+            c.guarding && (!(e instanceof Mob mob) || mob.getTarget() != c.player)).thenComparing(e -> c.parts.stream()
             .anyMatch(part -> part.body != body && part.body.getTarget() == e)).thenComparingDouble(body::distanceToSqr);
         return c.level.getEntitiesOfClass(LivingEntity.class, body.getBoundingBox().inflate(radius, 8, radius))
             .stream().filter(e -> canPursue(c, e, leash) && body.distanceToSqr(e) <= radius * radius)

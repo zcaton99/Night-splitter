@@ -71,6 +71,28 @@ final class BrushRegression {
         check(new BrushDrawing("laser gun", ladder().pixels()).kind() == BrushDrawing.Kind.BLASTER
                 && new BrushDrawing("fighting lightning sword", ladder().pixels()).kind() == BrushDrawing.Kind.SWORD,
             "Weapons take precedence over fighter words and use held controls");
+        var knife = new BrushDrawing("Poison dagger", ladder().pixels());
+        var sword = new BrushDrawing("Frost sword", ladder().pixels());
+        var spear = new BrushDrawing("Knockback spear", ladder().pixels());
+        check(knife.kind() == BrushDrawing.Kind.KNIFE && sword.kind() == BrushDrawing.Kind.SWORD
+            && spear.kind() == BrushDrawing.Kind.SPEAR && knife.kind().held() && spear.kind().held()
+            && knife.meleeReach() < sword.meleeReach() && sword.meleeReach() < spear.meleeReach(),
+            "Daggers, swords and spears use the held attack with distinct ranges");
+        byte[] shortBlade = new byte[BrushDrawing.PIXELS];
+        shortBlade[0] = 4;
+        shortBlade[1] = 4;
+        check(new BrushDrawing("Spear", shortBlade).meleeReach() < spear.meleeReach(),
+            "Longer weapon drawings increase reach within their weapon class");
+        var bush = new BrushDrawing("Hide as oak bush", ladder().pixels());
+        var person = new BrushDrawing("Hide as player BrushTest", ladder().pixels());
+        check(bush.kind() == BrushDrawing.Kind.DISGUISE && !bush.requestsPlayerSkin()
+            && person.requestsPlayerSkin() && person.playerSkinName().equals("BrushTest"),
+            "Hide recognizes both nature disguises and an explicit player skin");
+        var wolves = new BrushDrawing("Guarding frost wolves", ladder().pixels());
+        check(wolves.kind() == BrushDrawing.Kind.FIGHTER && wolves.guarding()
+            && wolves.effect() == BrushDrawing.Effect.FROST
+            && !new BrushDrawing("Attack wolves", ladder().pixels()).guarding(),
+            "Guarding animals can carry effects and differ from hunting animals");
         var fireSnake = new BrushDrawing("attacking fire snake", ladder().pixels());
         check(fireSnake.kind() == BrushDrawing.Kind.FIGHTER && fireSnake.effect() == BrushDrawing.Effect.FIRE,
             "Attack behavior and fire effect can be combined");
@@ -426,6 +448,34 @@ final class BrushRegression {
         clock(level, 1800);
         BrushPowers.tickPlayer(owner);
         check(!WaterRules.scuba(owner) && WaterRules.suppressed(owner), "Water protection ends when the painted ink expires");
+        owner.snapTo(buildX + .5, y, z + .5, 0, 0);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, bush).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Painted disguise") && owner.isInvisible(),
+            "Nature disguise hides the player behind their painted silhouette");
+        BrushPowers.summon(owner, 2);
+        check(!owner.isInvisible(), "Putting away the nature disguise restores the wearer");
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, person).isEmpty(),
+            "Save a named player disguise");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("online") && !owner.isInvisible(),
+            "An unavailable player skin leaves the wearer's appearance intact");
+
+        var mirror = new BrushDrawing("Mirror shield", ladder().pixels());
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, mirror).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Reflecting mirror"), "Mirror can be worn like a shield");
+        var mirrorZombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        mirrorZombie.snapTo(owner.getX(), y, owner.getZ() + 2, 0, 0);
+        float hp = mirrorZombie.getHealth();
+        float through = BrushPowers.damage(owner, mirrorZombie.damageSources().mobAttack(mirrorZombie), 8);
+        check(through < 8 && mirrorZombie.getHealth() < hp, "Mirror returns part of a frontal melee hit");
+        var arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.TRIGGERED);
+        arrow.setOwner(mirrorZombie);
+        arrow.setDeltaMovement(0, 0, -1);
+        check(BrushPowers.reflectArrow(arrow, owner) == owner, "Mirror intercepts a frontal arrow");
+        arrow.setDeltaMovement(0, 0, 1);
+        check(BrushPowers.reflectArrow(arrow, owner) == null, "An arrow from behind passes the mirror");
+        mirrorZombie.discard();
+        arrow.discard();
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();

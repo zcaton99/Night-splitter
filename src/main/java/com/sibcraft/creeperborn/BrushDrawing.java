@@ -27,18 +27,20 @@ public record BrushDrawing(String name, byte[] pixels) {
     public enum Kind {
         LADDER("Climbable ladder"), STAIRS("Walkable stairs"), BRIDGE("Walkable bridge"), BOARD("Water ride"),
         BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), JETPACK("Worn jetpack"), FIGHTER("Paint fighter"),
-        TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
+        TANK("Rolling ink tank"), SHIELD("Protective shield"), MIRROR("Reflecting mirror"), DISGUISE("Painted disguise"),
         WALL("Solid wall"), FENCE("Solid fence"),
         HAT("Worn hat"), FLYING_HAT("Flying hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
         SHOES("Worn shoes"), FLYING_SHOES("Flying shoes"),
-        BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
+        BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), SPEAR("Held spear"), KNIFE("Held knife"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
         public boolean hat() { return this == HAT || this == FLYING_HAT; }
         public boolean headwear() { return hat() || this == MASK || this == SCUBA; }
         public boolean footwear() { return this == SHOES || this == FLYING_SHOES; }
         public boolean barrier() { return this == WALL || this == FENCE; }
-        public boolean held() { return ranged() || this == SWORD; }
+        public boolean held() { return ranged() || melee(); }
+        public boolean melee() { return this == SWORD || this == KNIFE || this == SPEAR; }
+        public boolean shield() { return this == SHIELD || this == MIRROR; }
         public boolean ranged() { return this == BLASTER || this == GUN; }
         public boolean structure() { return this == BRIDGE || this == STAIRS; }
         public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
@@ -119,11 +121,42 @@ public record BrushDrawing(String name, byte[] pixels) {
     }
 
     public boolean snakeProfile() {
-        return any(words(), "snake", "serpent", "viper", "cobra");
+        return any(words(), "snake", "snakes", "serpent", "serpents", "viper", "vipers", "cobra", "cobras");
+    }
+
+    private static boolean guardWords(Set<String> words) {
+        return any(words, "guard", "guards", "guarding", "guardian", "guardians", "protect", "protecting",
+            "protective", "defend", "defender", "defending");
+    }
+
+    public boolean guarding() {
+        return guardWords(words());
+    }
+
+    public boolean requestsPlayerSkin() {
+        return name.strip().matches("(?i)(?:hide|disguise|costume)\\s+as\\s+player(?:\\s+.*)?");
+    }
+
+    public String playerSkinName() {
+        var match = java.util.regex.Pattern.compile(
+            "(?i)^(?:hide|disguise|costume)\\s+as\\s+(?:player\\s+)?([a-z0-9_]{1,16})$").matcher(name.strip());
+        return match.matches() ? match.group(1) : "";
+    }
+
+    public double meleeReach() {
+        Bounds ink = bounds();
+        double drawnLength = Math.max(ink.width(), ink.height()) / (double)SIZE;
+        return switch (kind()) {
+            case KNIFE -> 2.35 + .55 * drawnLength;
+            case SWORD -> 3.35 + .85 * drawnLength;
+            case SPEAR -> 4.65 + 1.35 * drawnLength;
+            default -> 0;
+        };
     }
 
     public Kind kind() {
         Set<String> words = words();
+        if (any(words, "hide", "disguise", "costume")) return Kind.DISGUISE;
         boolean mask = any(words, "mask", "facemask", "goggles", "visor");
         if (any(words, "scuba", "snorkel") || mask && (any(words, "diving", "dive", "underwater")
                 || words.contains("water") && words.contains("breathing"))) return Kind.SCUBA;
@@ -132,11 +165,11 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "hat", "cap", "helmet", "crown", "beanie")) return fly ? Kind.FLYING_HAT : Kind.HAT;
         if (any(words, "shoe", "shoes", "boot", "boots", "sneaker", "sneakers"))
             return fly ? Kind.FLYING_SHOES : Kind.SHOES;
-        if (any(words, "disguise", "costume")) return Kind.DISGUISE;
         if (words.contains("ladder")) return Kind.LADDER;
         if (any(words, "bridge", "footbridge", "walkway")) return Kind.BRIDGE;
         if (any(words, "stairs", "staircase", "steps")) return Kind.STAIRS;
         if (any(words, "trampoline", "bounce", "springboard")) return Kind.TRAMPOLINE;
+        if (words.contains("mirror") || words.contains("shield") && any(words, "reflecting", "reflective", "reflect")) return Kind.MIRROR;
         if (words.contains("shield")) return Kind.SHIELD;
         if (words.contains("fence")) return Kind.FENCE;
         if (any(words, "wall", "barrier", "barricade")) return Kind.WALL;
@@ -148,11 +181,13 @@ public record BrushDrawing(String name, byte[] pixels) {
             if (any(words, "fast", "fan", "rocket", "rockets", "boost", "boosted")) return Kind.BOOST_BOARD;
             return Kind.BOARD;
         }
-        if (any(words, "sword", "blade", "katana")) return Kind.SWORD;
+        if (any(words, "spear", "lance", "pike", "trident", "javelin")) return Kind.SPEAR;
+        if (any(words, "knife", "dagger", "shiv")) return Kind.KNIFE;
+        if (any(words, "sword", "blade", "katana", "sabre", "saber")) return Kind.SWORD;
         if (words.contains("laser")) return Kind.BLASTER;
         if (any(words, "gun", "blaster", "pistol", "rifle")) return Kind.GUN;
-        if (any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
-                "combat", "companion", "guard", "guardian")) return Kind.FIGHTER;
+        if (guardWords(words) || any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
+                "combat", "companion")) return Kind.FIGHTER;
         if (fly || words.contains("magic") && any(words, "rug", "carpet", "mat")) return Kind.FLIGHT;
         return Kind.SCULPTURE;
     }

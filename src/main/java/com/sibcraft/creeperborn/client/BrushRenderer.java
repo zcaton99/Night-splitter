@@ -37,6 +37,7 @@ public final class BrushRenderer {
 
     public static boolean submit(String descriptor, PoseStack poses, SubmitNodeCollector nodes) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return false;
+        if (descriptor.endsWith("|skin")) return true;
         var data = attachment(descriptor);
         var client = Minecraft.getInstance();
         if (data != null && data.kind.headwear() && client.player != null
@@ -77,7 +78,7 @@ public final class BrushRenderer {
             if (!(entity instanceof Display.BlockDisplay) || entity.getCustomName() == null) continue;
             var data = attachment(entity.getCustomName().getString());
             if (data == null || !data.kind.held() || !data.owner.equals(client.player.getUUID())) continue;
-            return data.kind == BrushDrawing.Kind.SWORD ? Weapon.SWORD : data.automatic ? Weapon.AUTO : Weapon.SEMI_AUTO;
+            return data.kind.melee() ? Weapon.SWORD : data.automatic ? Weapon.AUTO : Weapon.SEMI_AUTO;
         }
         return null;
     }
@@ -95,13 +96,21 @@ public final class BrushRenderer {
         state.y = at.y;
         state.z = at.z;
         float yaw = data.kind.waterRide() ? player.getVehicle().getViewYRot(partial) : player.getViewYRot(partial);
-        float pitch = data.kind.held() || data.kind.headwear() || data.kind == BrushDrawing.Kind.SHIELD ? player.getViewXRot(partial) : 0;
-        if (data.kind == BrushDrawing.Kind.SWORD) {
+        float pitch = data.kind.held() || data.kind.headwear() || data.kind.shield() ? player.getViewXRot(partial) : 0;
+        if (data.kind.melee()) {
             float progress = player.getSwingAnimation(partial);
             float swing = (float)Math.sin(Math.sqrt(Math.clamp(progress, 0, 1)) * Math.PI);
             int side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
-            yaw -= side * 68 * swing;
-            pitch += 56 * swing;
+            if (data.kind == BrushDrawing.Kind.SPEAR) {
+                var thrust = player.getViewVector(partial).scale(.7 * swing);
+                state.x += thrust.x;
+                state.y += thrust.y;
+                state.z += thrust.z;
+                pitch += 65 * swing;
+            } else {
+                yaw -= side * 68 * swing;
+                pitch += 56 * swing;
+            }
         }
         var transform = BrushPowers.artTransform(data.kind, yaw, pitch, 0);
         var original = state.renderState;
@@ -114,7 +123,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA, SHOES, FLYING_SHOES -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, KNIFE, SPEAR, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA, SHOES, FLYING_SHOES -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }
