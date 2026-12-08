@@ -80,6 +80,8 @@ public record BrushDrawing(String name, byte[] pixels) {
     public record Bounds(int minX, int minY, int maxX, int maxY) {
         public int width() { return maxX - minX + 1; }
         public int height() { return maxY - minY + 1; }
+        public double centerX() { return (minX + maxX) / 2.0; }
+        public double centerY() { return (minY + maxY) / 2.0; }
     }
 
     public enum Effect {
@@ -208,8 +210,19 @@ public record BrushDrawing(String name, byte[] pixels) {
         return Kind.SCULPTURE;
     }
 
+    public static final int MAX_FIGHTERS = 12;
+
     public java.util.List<BrushDrawing> fighterPieces() {
-        if (kind() != Kind.FIGHTER) return java.util.List.of(this);
+        return kind() == Kind.FIGHTER ? separatedPieces(MAX_FIGHTERS, false) : java.util.List.of(this);
+    }
+
+    public java.util.List<BrushDrawing> shoePieces() {
+        var pieces = separatedPieces(2, true);
+        if (pieces.size() == 1) return java.util.List.of(this, this);
+        return pieces.stream().sorted(java.util.Comparator.comparingDouble(p -> p.bounds().centerX())).toList();
+    }
+
+    private java.util.List<BrushDrawing> separatedPieces(int limit, boolean keepExtraInk) {
         var components = new java.util.ArrayList<java.util.List<Integer>>();
         boolean[] seen = new boolean[PIXELS];
         for (int start = 0; start < PIXELS; start++) {
@@ -233,7 +246,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         }
         var figures = components.stream().filter(group -> group.size() >= 4)
             .sorted(java.util.Comparator.<java.util.List<Integer>>comparingInt(java.util.List::size).reversed())
-            .limit(4).toList();
+            .limit(limit).toList();
         if (figures.size() < 2) return java.util.List.of(this);
         var separated = new java.util.ArrayList<BrushDrawing>();
         for (var figure : figures) {
@@ -243,7 +256,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         }
         // Detached marks, like eyes, stay with the nearest full figure.
         for (var group : components) {
-            if (figures.contains(group)) continue;
+            if (figures.contains(group) || !keepExtraInk && group.size() >= 4) continue;
             int nearest = 0, distance = Integer.MAX_VALUE;
             for (int k = 0; k < figures.size(); k++) {
                 for (int a : group) for (int b : figures.get(k)) {
@@ -255,6 +268,18 @@ public record BrushDrawing(String name, byte[] pixels) {
             for (int at : group) separated.get(nearest).pixels[at] = pixels[at];
         }
         return java.util.List.copyOf(separated);
+    }
+
+    public boolean muzzleLeft() {
+        Bounds ink = bounds();
+        double center = ink.centerX();
+        int offset = 0;
+        for (int y = (ink.minY + ink.maxY) / 2 + 1; y <= ink.maxY; y++) {
+            for (int x = ink.minX; x <= ink.maxX; x++) {
+                if (pixels[y * SIZE + x] != 0) offset += (int)(2 * (x - center));
+            }
+        }
+        return offset > 0;
     }
 
     /** Board diagrams face the top of the canvas. A separate color at the tail represents propulsion. */

@@ -52,34 +52,44 @@ final class BrushStructures {
         Vec3 eye = player.getEyePosition();
         var hit = level.clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(range)),
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() == HitResult.Type.MISS) return List.of();
         BlockPos aimed = hit.getBlockPos();
-        int distance = (aimed.getX() - start.getX()) * direction.getStepX()
-            + (aimed.getZ() - start.getZ()) * direction.getStepZ();
-        if (distance < 2 || distance > range) return List.of();
-        BlockPos column = start.relative(direction, distance);
-        if (!level.hasChunkAt(column) || Math.abs(aimed.getX() - column.getX()) + Math.abs(aimed.getZ() - column.getZ()) > 1)
-            return List.of();
-        int height = 0;
-        for (int rise = tier * 2 + 1; rise > 0; rise--) {
-            BlockPos landing = column.above(rise);
-            if (support(level, landing) && level.getBlockState(landing).isAir() && level.getBlockState(landing.above()).isAir()) {
-                height = rise;
+        int target = hit.getType() == HitResult.Type.MISS ? 2
+            : (aimed.getX() - start.getX()) * direction.getStepX() + (aimed.getZ() - start.getZ()) * direction.getStepZ();
+        target = Math.clamp(target, 2, range);
+        List<Platform> best = List.of();
+        int bestScore = Integer.MAX_VALUE;
+        for (int distance = 2; distance <= range; distance++) {
+            BlockPos column = start.relative(direction, distance);
+            if (!level.hasChunkAt(column)) break;
+            int score = Math.abs(target - distance);
+            if (score >= bestScore) continue;
+            for (int rise = tier * 2 + 1; rise > 0; rise--) {
+                BlockPos landing = column.above(rise);
+                if (!support(level, landing) || !level.getBlockState(landing).isAir()
+                        || !level.getBlockState(landing.above()).isAir()) continue;
+                var route = stairs(level, player, center, forward, direction, distance, rise);
+                if (route.isEmpty()) continue;
+                best = route;
+                bestScore = score;
                 break;
             }
         }
-        if (height == 0) return List.of();
-        int steps = height * 2;
+        return best;
+    }
+
+    private static List<Platform> stairs(ServerLevel level, Player player, Vec3 center, Vec3 forward,
+                                         Direction direction, int distance, int rise) {
+        int steps = rise * 2;
         double depth = (distance - 1.0) / steps;
         if (depth < .34) return List.of();
-        var result = new ArrayList<Platform>();
+        var stepsToLanding = new ArrayList<Platform>(steps);
         for (int i = 0; i < steps; i++) {
             Vec3 at = center.add(forward.scale(.5 + (i + .5) * depth)).add(0, (i + 1) * .5, 0);
             Platform tread = new Platform(at, 1.0f, (float)depth, direction);
             if (!clear(level, player, tread)) return List.of();
-            result.add(tread);
+            stepsToLanding.add(tread);
         }
-        return result;
+        return stepsToLanding;
     }
 
     private static boolean support(ServerLevel level, BlockPos feet) {

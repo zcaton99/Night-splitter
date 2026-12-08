@@ -313,17 +313,19 @@ public final class BrushPowers {
     private static String summonGroup(Player player, BrushDrawing drawing, List<BrushDrawing> figures,
                                       int slot, int tier, Creation existing, Vec3 center, float yaw) {
         ServerLevel level = (ServerLevel)player.level();
-        Vec3 side = Vec3.directionFromRotation(0, yaw + 90);
+        Vec3 right = Vec3.directionFromRotation(0, yaw + 90);
+        Vec3 forward = Vec3.directionFromRotation(0, yaw);
+        var canvas = drawing.bounds();
+        double lastRow = figures.stream().mapToDouble(figure -> figure.bounds().centerY()).max().orElseThrow();
         var parts = new java.util.ArrayList<Part>();
-        for (int i = 0; i < figures.size(); i++) {
-            Vec3 at = center.add(side.scale((i - (figures.size() - 1) / 2.0) * 1.45));
-            var ground = level.clip(new ClipContext(at.add(0, 1, 0), at.add(0, -2, 0),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            Part part = ground.getType() == HitResult.Type.MISS ? null
-                : createPart(level, player, figures.get(i), ground.getLocation(), yaw, tier, null);
+        for (var figure : figures) {
+            var shape = figure.bounds();
+            Vec3 desired = center.add(right.scale((shape.centerX() - canvas.centerX()) * .30))
+                .add(forward.scale((lastRow - shape.centerY()) * .37));
+            Part part = placeFighter(level, player, figure, tier, yaw, desired, right, forward, parts);
             if (part == null) {
                 parts.forEach(Part::discard);
-                return "Give all the painted fighters clear ground.";
+                return "Face an open area with room for " + figures.size() + " fighters.";
             }
             parts.add(part);
         }
@@ -332,24 +334,45 @@ public final class BrushPowers {
         return drawing.name() + " — " + parts.size() + " paint fighters!";
     }
 
+    private static Part placeFighter(ServerLevel level, Player player, BrushDrawing figure, int tier, float yaw,
+                                     Vec3 desired, Vec3 right, Vec3 forward, List<Part> pack) {
+        var spots = List.of(desired, desired.add(right.scale(1.25)), desired.subtract(right.scale(1.25)),
+            desired.add(forward.scale(1.25)), desired.subtract(forward.scale(1.25)),
+            desired.add(forward.scale(2.5)), desired.add(right.scale(2.5)), desired.subtract(right.scale(2.5)));
+        for (Vec3 spot : spots) {
+            if (!level.hasChunkAt(BlockPos.containing(spot))) continue;
+            var ground = level.clip(new ClipContext(spot.add(0, 1.5, 0), spot.add(0, -3, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            if (ground.getType() == HitResult.Type.MISS || ground.getDirection() != Direction.UP) continue;
+            Vec3 at = ground.getLocation();
+            if (at.distanceToSqr(player.position()) < 1.1 || pack.stream().anyMatch(p ->
+                    p.body.position().subtract(at).horizontalDistanceSqr() < 1.25 * 1.25)) continue;
+            Part part = createPart(level, player, figure, at, yaw, tier, null);
+            if (part != null) return part;
+        }
+        return null;
+    }
+
     private static String summonShoes(Player player, BrushDrawing drawing, int slot, int tier, Creation existing) {
         ServerLevel level = (ServerLevel)player.level();
         Kind kind = drawing.kind();
         var parts = new java.util.ArrayList<Part>();
+        var shoes = drawing.shoePieces();
         for (int side : new int[]{-1, 1}) {
+            BrushDrawing shoe = shoes.get(side < 0 ? 0 : 1);
             Vec3 at = footPosition(player, 1, side);
             PaintedCreation body = PaintedCreation.TYPE.create(level, EntitySpawnReason.TRIGGERED);
             if (body == null) { parts.forEach(Part::discard); return "The shoes could not take shape."; }
             body.configure(player, .36f, .22f, health(drawing, tier));
             placeBody(body, kind, at);
-            Display.BlockDisplay art = createArt(level, player, drawing, kind, at, player.getYRot(), 0);
+            Display.BlockDisplay art = createArt(level, player, shoe, kind, at, player.getPreciseBodyRotation(1), 0);
             if (art == null || !level.addFreshEntity(body)) {
                 if (art != null) art.discard();
                 parts.forEach(Part::discard);
                 return "The shoes could not take shape.";
             }
             art.setCustomName(Component.literal(art.getCustomName().getString() + (side < 0 ? "|left" : "|right")));
-            parts.add(new Part(drawing, art, body));
+            parts.add(new Part(shoe, art, body));
         }
         if (existing != null) finish(existing);
         if (kind.flight()) startFlight(player, drawing.detail());
@@ -361,7 +384,7 @@ public final class BrushPowers {
         ServerLevel level = (ServerLevel)player.level();
         var plan = BrushStructures.plan(level, player, drawing.kind(), tier);
         String hint = drawing.kind() == Kind.BRIDGE ? "Face a gap with a clear landing at the same height."
-            : "Aim at a higher ledge. Step back to give the stairs room.";
+            : "Face a higher landing from clear ground with room for half-block steps.";
         if (plan.isEmpty()) return hint;
         var parts = new java.util.ArrayList<Part>();
         for (var platform : plan) {
@@ -398,6 +421,7 @@ public final class BrushPowers {
         Display.BlockDisplay art = createArt(level, player, drawing, kind, body.position(), yaw, 0);
         if (art == null) return null;
         if (platform != null) {
+            ((PunchDisplayAccessor)art).creeperborn$width(2 + Math.max(platform.width(), platform.depth()));
             art.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotationY((float)Math.toRadians(-yaw)),
                 new Vector3f(platform.width(), BrushStructures.THICKNESS, platform.depth()), new Quaternionf()));
         }
@@ -459,7 +483,7 @@ public final class BrushPowers {
         art.setBlockState(Blocks.STONE.defaultBlockState());
         art.setCustomName(Component.literal(ART_PREFIX + kind.name() + "|" + height + "|" +
             Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels()) + "|" + owner.getUUID()
-            + (kind.ranged() && painting.automatic() ? "|auto" : "")));
+            + (kind.ranged() ? "|" + (painting.automatic() ? "auto" : "semi") + (painting.muzzleLeft() ? "-left" : "") : "")));
         art.setCustomNameVisible(false);
         art.addTag("cb_temporary_rock");
         var access = (PunchDisplayAccessor) art;
@@ -478,6 +502,10 @@ public final class BrushPowers {
     }
 
     public static Transformation artTransform(Kind kind, float yaw, float pitch, int height) {
+        return artTransform(kind, yaw, pitch, height, false, 1);
+    }
+
+    public static Transformation artTransform(Kind kind, float yaw, float pitch, int height, boolean muzzleLeft, float scale) {
         float x, y, z;
         switch (kind) {
             case LADDER, STAIRS -> { x = 1.0f; y = height; z = .055f; }
@@ -486,10 +514,10 @@ public final class BrushPowers {
             case JETPACK -> { x = .8f; y = .8f; z = .18f; }
             case HAT, FLYING_HAT -> { x = .68f; y = .55f; z = .46f; }
             case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
-            case SHOES, FLYING_SHOES -> { x = .31f; y = .16f; z = .48f; }
+            case SHOES, FLYING_SHOES -> { x = .27f; y = .12f; z = .41f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
-            case BLASTER, GUN -> { x = .9f; y = .9f; z = .14f; }
+            case BLASTER, GUN -> { x = .55f; y = .49f; z = .08f; }
             case KNIFE -> { x = .60f; y = .60f; z = .10f; }
             case SWORD -> { x = .95f; y = .95f; z = .10f; }
             case SPEAR -> { x = 1.5f; y = 1.5f; z = .11f; }
@@ -499,8 +527,8 @@ public final class BrushPowers {
             default -> { x = 1.25f; y = 1.7f; z = .25f; }
         }
         var rotation = new Quaternionf().rotationYXZ((float)Math.toRadians(-yaw), (float)Math.toRadians(pitch), 0);
-        if (kind.ranged()) rotation.rotateY((float)(-Math.PI / 2));
-        return new Transformation(new Vector3f(), rotation, new Vector3f(x, y, z), new Quaternionf());
+        if (kind.ranged()) rotation.rotateY((float)((muzzleLeft ? 1 : -1) * Math.PI / 2));
+        return new Transformation(new Vector3f(), rotation, new Vector3f(x * scale, y * scale, z * scale), new Quaternionf());
     }
 
     public static boolean climbing(Player player) {
@@ -679,13 +707,16 @@ public final class BrushPowers {
             for (int i = 0; i < c.parts.size(); i++) {
                 Part shoe = c.parts.get(i);
                 Vec3 at = footPosition(player, 1, i == 0 ? -1 : 1);
-                pose(shoe.art, at, player.getYRot(), c.kind, 0);
+                shoe.art.setPos(at);
+                shoe.art.setTransformation(artTransform(c.kind, player.getPreciseBodyRotation(1),
+                    footPitch(player, 1, i == 0 ? -1 : 1), 0));
                 placeBody(shoe.body, c.kind, at);
             }
         } else if (followsOwner(c.kind)) {
             float yaw = c.board == null ? player.getYRot() : c.board.getYRot();
             c.art().setPos(attachedPosition(c.kind, player, 1));
-            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind.shield() ? player.getXRot() : 0, 0));
+            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind.shield() ? player.getXRot() : 0,
+                0, c.kind.ranged() && c.drawing.muzzleLeft(), 1));
         } else if (c.kind == Kind.TRAMPOLINE) {
             bounce(c);
         } else if (c.kind == Kind.FIGHTER || c.kind == Kind.TANK) {
@@ -717,6 +748,7 @@ public final class BrushPowers {
         if (kind == Kind.MASK || kind == Kind.SCUBA)
             return owner.getEyePosition(partial).add(owner.getViewVector(partial).scale(.28)).add(0, -.22, 0);
         if (kind.shield()) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
+        if (kind.ranged()) return gunPosition(owner, partial);
         if (kind.held()) {
             double side = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
             double angle = Math.toRadians(yaw);
@@ -726,10 +758,30 @@ public final class BrushPowers {
         return feet;
     }
 
-    public static Vec3 footPosition(Player owner, float partial, int side) {
+    public static Vec3 gunPosition(Player owner, float partial) {
         float yaw = owner.getViewYRot(partial);
-        return owner.getPosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.17 * side))
-            .add(Vec3.directionFromRotation(0, yaw).scale(.09)).add(0, -.04, 0);
+        int hand = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
+        return owner.getEyePosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.32 * hand))
+            .add(owner.getViewVector(partial).scale(.68)).add(0, -.60, 0);
+    }
+
+    public static float footPitch(Player owner, float partial, int side) {
+        if (owner.getAbilities().flying || owner.isPassenger()) return 0;
+        float phase = owner.walkAnimation.position(partial) * .6662f;
+        float strength = Math.clamp(owner.walkAnimation.speed(partial), 0, 1);
+        return (float)Math.toDegrees(Math.cos(phase) * strength * side * 1.4);
+    }
+
+    public static Vec3 footPosition(Player owner, float partial, int side) {
+        float yaw = owner.getPreciseBodyRotation(partial);
+        double stride = Math.toRadians(footPitch(owner, partial, side));
+        return owner.getPosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.16 * side))
+            .add(Vec3.directionFromRotation(0, yaw).scale(.07 - .72 * Math.sin(stride)))
+            .add(0, .72 * (1 - Math.cos(stride)) - .015, 0);
+    }
+
+    private static Vec3 muzzle(Player player, Kind kind) {
+        return attachedPosition(kind, player, 1).add(player.getLookAngle().scale(.25)).add(0, .31, 0);
     }
 
     private static boolean onBouncePad(Creation c, Player p) {
@@ -772,12 +824,12 @@ public final class BrushPowers {
         double range = ranged ? 24 + 4 * tier(player) : c.drawing.meleeReach();
         if (c.kind == Kind.GUN) {
             pellets.add(new Pellet(c, from, aim, range));
-            Vec3 muzzle = attachedPosition(c.kind, player, 1).add(0, .3, 0);
+            Vec3 muzzle = muzzle(player, c.kind);
             c.level.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, .06, .06, .06, .03);
         } else {
             Impact impact = trace(c, from, aim, range);
             if (c.kind == Kind.BLASTER) {
-                Vec3 muzzle = attachedPosition(c.kind, player, 1).add(0, .3, 0);
+                Vec3 muzzle = muzzle(player, c.kind);
                 int steps = Math.clamp((int)(muzzle.distanceTo(impact.point) * 2), 3, 60);
                 var beam = new DustParticleOptions(c.effect.beamColor, .7f);
                 for (int i = 0; i <= steps; i++) {

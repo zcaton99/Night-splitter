@@ -169,16 +169,17 @@ public abstract class BrushScreen extends Screen {
             int px = mouseX - right, py = mouseY - paletteY;
             if (notice.isEmpty() && kind.horizontal()) hint = "Top view • draw the nose at the top";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && draft.snakeProfile())
-                hint = "Side view • draw the head on the left";
+                hint = "Side view • head left, leave gaps between snakes";
+            if (notice.isEmpty() && kind.ranged()) hint = "Side view • draw the grip below the barrel";
             if (notice.isEmpty() && kind.melee()) hint = "Side view • draw the grip at the bottom";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.DISGUISE)
                 hint = draft.playerSkinName().isEmpty() && !draft.requestsPlayerSkin()
                     ? "Paint what you want to look like" : "Match a skin with Hide as player <username>";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.BRIDGE) hint = "Face a gap with a level landing";
-            if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Step back and aim at a higher ledge";
+            if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Face the ledge from open ground";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.JETPACK) hint = "Back view • draw the top at the top";
             if (notice.isEmpty() && kind.headwear()) hint = "Front view • draw it as seen from ahead";
-            if (notice.isEmpty() && kind.footwear()) hint = "Top view • draw one shoe for the pair";
+            if (notice.isEmpty() && kind.footwear()) hint = "Top view • draw one shoe or two apart";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && !draft.snakeProfile())
                 hint = "Leave blank space between separate fighters";
             if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {

@@ -375,16 +375,43 @@ final class BrushRegression {
         otherPrey.discard();
         BrushPowers.summon(owner, 2);
 
+        byte[] snakes = new byte[BrushDrawing.PIXELS];
+        for (int i = 0; i < 11; i++) {
+            int col = i < 6 ? 3 : 14;
+            int row = (i < 6 ? i : i - 6) * 4;
+            byte pigment = (byte)(i < 6 ? 1 : 4);
+            for (int j = 0; j < 6; j++) snakes[(row + 2) * BrushDrawing.SIZE + col + j] = pigment;
+            snakes[(row + 1) * BrushDrawing.SIZE + col] = pigment;
+            snakes[(row + 1) * BrushDrawing.SIZE + col + 5] = pigment;
+            snakes[row * BrushDrawing.SIZE + col] = pigment;
+        }
+        var snakePack = new BrushDrawing("Attack snakes", snakes);
+        check(snakePack.fighterPieces().size() == 11, "Two columns of stacked snakes split into eleven pieces");
+        owner.snapTo(arenaX + .5, y, z + 9.5, 0, 0);
+        clock(level, 35);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, snakePack).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("11 paint fighters"), "Eleven snakes spawn from the saved painting");
+        var swarm = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(12));
+        check(swarm.size() == 11 && swarm.stream().map(PaintedCreation::getX).distinct().count() == 2
+                && swarm.stream().map(PaintedCreation::getZ).distinct().count() == 6,
+            "Eleven fighters keep the canvas columns and rows with distinct positions");
+        BrushPowers.summon(owner, 2);
+
         int buildX = arenaX + 13;
         for (int dx = -1; dx <= 1; dx++) for (int dz = 0; dz <= 12; dz++) {
             for (int dy = -1; dy <= 5; dy++) level.setBlockAndUpdate(new BlockPos(buildX + dx, y + dy, z + dz),
-                dy == -1 && (dz < 2 || dz > 5) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                dy == -1 && (dz < 2 || dz > 8) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
         }
         owner.snapTo(buildX + .5, y, z + 1.5, 0, 0);
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Bridge", ladder().pixels())).isEmpty(),
             "Save a bridge");
         clock(level, 35);
         check(BrushPowers.summon(owner, 2).contains("Walkable bridge"), "Bridge spans a gap between solid ground");
+        var bridgeArt = level.getEntitiesOfClass(Display.BlockDisplay.class, owner.getBoundingBox().inflate(12),
+            art -> art.getCustomName() != null && art.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX + "BRIDGE|"))
+            .getFirst();
+        check(bridgeArt.getInterpolatedBoundingBox(1).contains(buildX + .5, y - .05, z + 8.8),
+            "The bridge draw bounds cover the far end of a seven-block deck");
         var traveler = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
         traveler.snapTo(buildX + .5, y + .2, z + 3.5, 0, 0);
         level.addFreshEntity(traveler);
@@ -393,14 +420,16 @@ final class BrushRegression {
             "Bridge supports a mob over open air without filling the gap with blocks");
         traveler.discard();
         BrushPowers.summon(owner, 2);
-        for (int dz = 2; dz <= 5; dz++)
+        for (int dz = 2; dz <= 8; dz++)
             level.setBlockAndUpdate(new BlockPos(buildX, y - 1, z + dz), Blocks.STONE.defaultBlockState());
         for (int dz = 7; dz <= 10; dz++) for (int dy = 0; dy <= 1; dy++)
             level.setBlockAndUpdate(new BlockPos(buildX, y + dy, z + dz), Blocks.STONE.defaultBlockState());
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Stairs", ladder().pixels())).isEmpty(),
             "Save stairs");
         clock(level, 35);
-        check(BrushPowers.summon(owner, 2).contains("Walkable stairs"), "Stairs rise from the ground to the wall ledge");
+        owner.snapTo(buildX + .5, y, z + 1.5, 0, 35);
+        check(BrushPowers.summon(owner, 2).contains("Walkable stairs"),
+            "Facing the ledge builds stairs even when the crosshair hits the ground");
         var stairs = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(10))
             .stream().map(PaintedCreation::getBoundingBox).sorted(java.util.Comparator.comparingDouble(box -> box.maxY)).toList();
         check(stairs.size() == 4 && Math.abs(stairs.getFirst().maxY - y - .5) < .02
@@ -419,6 +448,7 @@ final class BrushRegression {
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Jet pack", ladder().pixels())).isEmpty(),
             "Save a wearable jetpack");
         clock(level, 35);
+        owner.snapTo(buildX + .5, y, z + 1.5, 0, 0);
         check(BrushPowers.summon(owner, 2).contains("Worn jetpack") && owner.getAbilities().flying
                 && BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
             "Jetpack grants flight and anchors behind the owner");
@@ -430,14 +460,34 @@ final class BrushRegression {
                 && BrushPowers.attachedPosition(BrushDrawing.Kind.FLYING_HAT, owner, 1).y > owner.getEyeY(),
             "Flying hat grants flight while worn above the eyes");
         BrushPowers.summon(owner, 2);
-        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
-                new BrushDrawing("Flying shoes", ladder().pixels())).isEmpty(), "Save flying shoes");
+        byte[] boots = new byte[BrushDrawing.PIXELS];
+        for (int row = 8; row < 14; row++) for (int col = 3; col < 8; col++) {
+            boots[row * BrushDrawing.SIZE + col] = 1;
+            boots[row * BrushDrawing.SIZE + col + 12] = 4;
+        }
+        var shoes = new BrushDrawing("Flying shoes", boots);
+        check(shoes.shoePieces().getFirst().bounds().maxX() == 7
+                && shoes.shoePieces().getLast().bounds().minX() == 15,
+            "A two-shoe drawing assigns the distinct left and right silhouettes only once");
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, shoes).isEmpty(), "Save flying shoes");
         clock(level, 35);
         check(BrushPowers.summon(owner, 2).contains("Flying shoes") && owner.getAbilities().flying
                 && level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(2)).size() == 2
                 && BrushPowers.footPosition(owner, 1, -1).distanceTo(BrushPowers.footPosition(owner, 1, 1)) > .3,
             "Flying shoes grant flight and appear on two distinct feet");
+        owner.snapTo(buildX + 1.5, y + 3, z + 3.5, 0, 0);
+        BrushPowers.tickPlayer(owner);
+        var movingShoes = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(.5));
+        check(movingShoes.size() == 2 && movingShoes.stream().allMatch(shoe ->
+                shoe.distanceToSqr(owner) < .12),
+            "Both shoes follow the player when flying away from the summon point");
         BrushPowers.summon(owner, 2);
+        owner.walkAnimation.update(.6f, 1, 1);
+        check(BrushPowers.footPitch(owner, 1, -1) == -BrushPowers.footPitch(owner, 1, 1)
+                && BrushPowers.footPosition(owner, 1, -1).z != BrushPowers.footPosition(owner, 1, 1).z,
+            "Shoe anchors follow opposite legs through the walking motion");
+        owner.walkAnimation.stop();
+        owner.snapTo(buildX + .5, y, z + 1.5, 0, 0);
         check(new BrushDrawing("Top hat", ladder().pixels()).kind() == BrushDrawing.Kind.HAT
                 && new BrushDrawing("Fox mask", ladder().pixels()).kind() == BrushDrawing.Kind.MASK,
             "Hats and ordinary masks are headwear");

@@ -55,7 +55,7 @@ public final class BrushRenderer {
 
     enum Weapon { SWORD, SEMI_AUTO, AUTO }
 
-    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic, int foot) {}
+    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic, int foot, boolean muzzleLeft) {}
 
     private static Attachment attachment(String descriptor) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return null;
@@ -65,8 +65,8 @@ public final class BrushRenderer {
             var kind = BrushDrawing.Kind.valueOf(parts[1]);
             if (!BrushPowers.followsOwner(kind)) return null;
             String option = parts.length == 6 ? parts[5] : "";
-            return new Attachment(kind, UUID.fromString(parts[4]), option.equals("auto"),
-                option.equals("left") ? -1 : option.equals("right") ? 1 : 0);
+            return new Attachment(kind, UUID.fromString(parts[4]), option.startsWith("auto"),
+                option.equals("left") ? -1 : option.equals("right") ? 1 : 0, option.endsWith("-left"));
         } catch (IllegalArgumentException ignored) {
             return null;
         }
@@ -97,6 +97,15 @@ public final class BrushRenderer {
         state.z = at.z;
         float yaw = data.kind.waterRide() ? player.getVehicle().getViewYRot(partial) : player.getViewYRot(partial);
         float pitch = data.kind.held() || data.kind.headwear() || data.kind.shield() ? player.getViewXRot(partial) : 0;
+        if (data.kind.footwear()) {
+            yaw = player.getPreciseBodyRotation(partial);
+            pitch = BrushPowers.footPitch(player, partial, data.foot);
+        }
+        float scale = 1;
+        if (data.kind.ranged() && player == client.player && client.options.getCameraType().isFirstPerson()) {
+            scale = .80f;
+            state.y -= .07;
+        }
         if (data.kind.melee()) {
             float progress = player.getSwingAnimation(partial);
             float swing = (float)Math.sin(Math.sqrt(Math.clamp(progress, 0, 1)) * Math.PI);
@@ -112,7 +121,7 @@ public final class BrushRenderer {
                 pitch += 56 * swing;
             }
         }
-        var transform = BrushPowers.artTransform(data.kind, yaw, pitch, 0);
+        var transform = BrushPowers.artTransform(data.kind, yaw, pitch, 0, data.muzzleLeft, scale);
         var original = state.renderState;
         state.renderState = new Display.RenderState(Display.GenericInterpolator.constant(transform),
             original.billboardConstraints(), original.brightnessOverride(), original.shadowRadius(),
