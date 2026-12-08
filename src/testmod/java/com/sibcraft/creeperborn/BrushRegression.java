@@ -6,6 +6,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -79,7 +81,7 @@ final class BrushRegression {
         check(BrushPowers.summon(owner, 0).contains("Climbable ladder"), "Resummon the ladder to test damage");
         PaintedCreation body = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(10))
             .stream().findFirst().orElseThrow();
-        var zombie = EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        var zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
         zombie.setNoAi(true);
         zombie.snapTo(x + 1.5, y, z + 1.5, 0, 0);
         level.addFreshEntity(zombie);
