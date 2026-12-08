@@ -391,6 +391,26 @@ final class BrushRegression {
         check(BrushPowers.summon(owner, 2).contains("Worn jetpack") && owner.getAbilities().flying
                 && BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
             "Jetpack grants flight and anchors behind the owner");
+        BrushPowers.summon(owner, 2);
+        check(new BrushDrawing("Top hat", ladder().pixels()).kind() == BrushDrawing.Kind.HAT
+                && new BrushDrawing("Fox mask", ladder().pixels()).kind() == BrushDrawing.Kind.MASK,
+            "Hats and ordinary masks are headwear");
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Scuba mask", ladder().pixels())).isEmpty(), "Save a painted scuba mask");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Scuba mask") && WaterRules.scuba(owner),
+            "A summoned scuba mask grants temporary water protection");
+        for (int dy = 0; dy < 3; dy++)
+            level.setBlockAndUpdate(new BlockPos(buildX + 2, y + dy, z + 2), Blocks.WATER.defaultBlockState());
+        owner.snapTo(buildX + 2.5, y, z + 2.5, 0, 0);
+        owner.setAirSupply(10);
+        WaterRules.apply(owner);
+        BrushPowers.tickPlayer(owner);
+        check(WaterRules.submerged(owner) && WaterRules.scuba(owner) && owner.canBreatheUnderwater()
+                && owner.getAirSupply() == owner.getMaxAirSupply(), "Scuba remains equipped and supplies air underwater");
+        clock(level, 1800);
+        BrushPowers.tickPlayer(owner);
+        check(!WaterRules.scuba(owner) && WaterRules.suppressed(owner), "Water protection ends when the painted ink expires");
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();

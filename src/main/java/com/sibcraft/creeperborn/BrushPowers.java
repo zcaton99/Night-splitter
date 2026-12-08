@@ -79,6 +79,13 @@ public final class BrushPowers {
         return unlocked(player) && player.entityTags().contains("cb_mode_fruit") && Dark.matches(player, "brush");
     }
 
+    static boolean scuba(Player player) {
+        Creation c = creations.get(player.getUUID());
+        return c != null && c.kind == Kind.SCUBA && c.player == player && c.level == player.level()
+            && selected(player) && player.isAlive() && !player.isSpectator() && !Dark.suppressed(player)
+            && now(player) < c.expires && c.body().isAlive();
+    }
+
     static boolean canEdit(Player player) {
         return player.level() instanceof ServerLevel && selected(player) && player.isAlive() && !player.isSpectator()
             && !Dark.suppressed(player) && !WaterRules.suppressed(player) && !StringFruit.controlled(player)
@@ -181,7 +188,7 @@ public final class BrushPowers {
             if (height == 0) return "Find a clear wall for climbing.";
             at = Vec3.atBottomCenterOf(base.relative(outward)).subtract(new Vec3(outward.getStepX(), 0, outward.getStepZ()).scale(.42));
             yaw = outward.toYRot();
-        } else if (kind.flight() || kind == Kind.DISGUISE || kind == Kind.SHIELD || kind.held()) {
+        } else if (followsOwner(kind)) {
             at = attachedPosition(kind, player, 1);
         } else {
             BlockHitResult ground = kind == Kind.TRAMPOLINE
@@ -265,14 +272,14 @@ public final class BrushPowers {
             }
         }
         return drawing.name() + " — " + kind.label + (climb ? " (" + height + " blocks)" : "")
-            + " • " + health + " HP" + (kind.flight() ? ". Space rises, Shift descends." : kind.held() ? kind.ranged() && drawing.automatic() ? ". Hold left-click to fire." : ". Left-click to attack." : kind == Kind.TRAMPOLINE ? ". Step or land on it to bounce." : "!");
+            + " • " + health + " HP" + (kind == Kind.SCUBA ? ". Water breathing while the ink lasts." : kind.flight() ? ". Space rises, Shift descends." : kind.held() ? kind.ranged() && drawing.automatic() ? ". Hold left-click to fire." : ". Left-click to attack." : kind == Kind.TRAMPOLINE ? ". Step or land on it to bounce." : "!");
     }
 
     private static void activate(Player player, BrushDrawing drawing, int slot, List<Part> parts, AbstractBoat board, int tier) {
         Kind kind = drawing.kind();
         long seconds = switch (kind) {
-            case BOARD, BOOST_BOARD, FLIGHT, JETPACK -> 20 + 15 * tier + drawing.detail() * 4;
-            case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE -> 25 + 10 * tier;
+            case BOARD, BOOST_BOARD, FLIGHT, JETPACK, SCUBA -> 20 + 15 * tier + drawing.detail() * 4;
+            case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE, HAT, MASK -> 25 + 10 * tier;
             default -> 10 + 5 * tier + drawing.detail();
         };
         creations.put(player.getUUID(), new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
@@ -369,7 +376,7 @@ public final class BrushPowers {
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case WALL, FENCE -> 3.6f;
-            case BLASTER, GUN, SWORD -> .58f;
+            case BLASTER, GUN, SWORD, HAT, MASK, SCUBA -> .58f;
             case LADDER, STAIRS, SHIELD -> .95f;
             default -> 1.15f;
         };
@@ -379,6 +386,7 @@ public final class BrushPowers {
         return switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT, TRAMPOLINE -> .38f;
             case BLASTER, GUN, SWORD -> .75f;
+            case HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
             case SHIELD -> 1.4f;
@@ -431,6 +439,8 @@ public final class BrushPowers {
             case BOARD, BOOST_BOARD -> { x = 1.8f; y = .10f; z = 2.7f; }
             case FLIGHT -> { x = 2.35f; y = .10f; z = 2.35f; }
             case JETPACK -> { x = .8f; y = .8f; z = .18f; }
+            case HAT -> { x = .68f; y = .55f; z = .46f; }
+            case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .9f; y = .9f; z = .14f; }
@@ -576,7 +586,7 @@ public final class BrushPowers {
         if (followsOwner(c.kind)) {
             float yaw = c.board == null ? player.getYRot() : c.board.getYRot();
             c.art().setPos(attachedPosition(c.kind, player, 1));
-            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind == Kind.SHIELD ? player.getXRot() : 0, 0));
+            c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind == Kind.SHIELD ? player.getXRot() : 0, 0));
         } else if (c.kind == Kind.TRAMPOLINE) {
             bounce(c);
         } else if (c.kind == Kind.FIGHTER || c.kind == Kind.TANK) {
@@ -596,7 +606,7 @@ public final class BrushPowers {
     }
 
     public static boolean followsOwner(Kind kind) {
-        return kind.flight() || kind.waterRide() || kind == Kind.SHIELD || kind == Kind.DISGUISE || kind.held();
+        return kind.flight() || kind.waterRide() || kind.headwear() || kind == Kind.SHIELD || kind == Kind.DISGUISE || kind.held();
     }
 
     public static Vec3 attachedPosition(Kind kind, Player owner, float partial) {
@@ -604,6 +614,9 @@ public final class BrushPowers {
         float yaw = owner.getViewYRot(partial);
         if (kind == Kind.FLIGHT || kind.waterRide()) return feet.add(0, -.10, 0);
         if (kind == Kind.JETPACK) return feet.add(0, .77, 0).subtract(Vec3.directionFromRotation(0, yaw).scale(.32));
+        if (kind == Kind.HAT) return owner.getEyePosition(partial).add(0, .19, 0);
+        if (kind == Kind.MASK || kind == Kind.SCUBA)
+            return owner.getEyePosition(partial).add(owner.getViewVector(partial).scale(.28)).add(0, -.22, 0);
         if (kind == Kind.SHIELD) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
         if (kind.held()) {
             double side = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;

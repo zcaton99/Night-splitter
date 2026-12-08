@@ -17,16 +17,17 @@ public final class WaterRules {
     private static int clientFlags;
     private static final Map<UUID,Integer> sent=new HashMap<>();
     private WaterRules(){}
-    public static void clientState(UUID id,int flags){clientPlayer=id;clientFlags=flags&15;}
+    public static void clientState(UUID id,int flags){clientPlayer=id;clientFlags=flags&31;}
     public static void clearClient(){clientPlayer=null;clientFlags=0;}
     public static int flags(Player p){
         if(!(p.level() instanceof ServerLevel))return p.getUUID().equals(clientPlayer)?clientFlags:0;
-        return ((BrushPowers.unlocked(p)||WildPowers.unlocked(p)||GasPowers.unlocked(p)||TimePowers.unlocked(p)||ZoanPowers.owns(p)||CelestialPowers.unlocked(p,"flame")||CelestialPowers.unlocked(p,"buddha")||CelestialPowers.unlocked(p,"glint")||CelestialPowers.unlocked(p,"straw")||NaturePowers.unlocked(p,"tree")||NaturePowers.unlocked(p,"petal")||Azure.unlocked(p)||Rubber.unlocked(p)||DoorFruit.unlocked(p)||Phoenix.unlocked(p)||Lightning.unlocked(p)||Dark.unlocked(p)||Op.unlocked(p)||Gravity.unlocked(p)||StringFruit.unlocked(p)||Paw.unlocked(p)||Tremor.unlocked(p)||PairPowers.unlocked(p,"love")||PairPowers.unlocked(p,"sand")||ClimatePowers.unlocked(p,"ice")||ClimatePowers.unlocked(p,"magma"))?1:0)|(Mastery.harmony(p)?2:0)|(DoorSpace.active(p)?4:0)|(ZoanPowers.aquatic(p)||WildPowers.aquatic(p)?8:0);
+        return ((BrushPowers.unlocked(p)||WildPowers.unlocked(p)||GasPowers.unlocked(p)||TimePowers.unlocked(p)||ZoanPowers.owns(p)||CelestialPowers.unlocked(p,"flame")||CelestialPowers.unlocked(p,"buddha")||CelestialPowers.unlocked(p,"glint")||CelestialPowers.unlocked(p,"straw")||NaturePowers.unlocked(p,"tree")||NaturePowers.unlocked(p,"petal")||Azure.unlocked(p)||Rubber.unlocked(p)||DoorFruit.unlocked(p)||Phoenix.unlocked(p)||Lightning.unlocked(p)||Dark.unlocked(p)||Op.unlocked(p)||Gravity.unlocked(p)||StringFruit.unlocked(p)||Paw.unlocked(p)||Tremor.unlocked(p)||PairPowers.unlocked(p,"love")||PairPowers.unlocked(p,"sand")||ClimatePowers.unlocked(p,"ice")||ClimatePowers.unlocked(p,"magma"))?1:0)|(Mastery.harmony(p)?2:0)|(DoorSpace.active(p)?4:0)|(ZoanPowers.aquatic(p)||WildPowers.aquatic(p)?8:0)|(BrushPowers.scuba(p)?16:0);
     }
     public static boolean fruitOwner(Player p){return (flags(p)&1)!=0;}
     public static boolean mastered(Player p){return (flags(p)&2)!=0;}
     public static boolean aquatic(Player p){return (flags(p)&8)!=0;}
-    public static boolean protectedWater(Player p){return mastered(p)||aquatic(p);}
+    public static boolean scuba(Player p){return (flags(p)&16)!=0;}
+    public static boolean protectedWater(Player p){return mastered(p)||aquatic(p)||scuba(p);}
     public static boolean vulnerable(Player p){return fruitOwner(p)&&!protectedWater(p)&&p.isAlive()&&!p.isSpectator();}
     /** Eye below actual source/flowing-water surface. Rain and ankle-deep water do not qualify. */
     public static boolean submerged(Player p){

@@ -37,6 +37,10 @@ public final class BrushRenderer {
 
     public static boolean submit(String descriptor, PoseStack poses, SubmitNodeCollector nodes) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return false;
+        var data = attachment(descriptor);
+        var client = Minecraft.getInstance();
+        if (data != null && data.kind.headwear() && client.player != null
+                && data.owner.equals(client.player.getUUID()) && client.options.getCameraType().isFirstPerson()) return true;
         List<Pigment> mesh = MESHES.get(descriptor);
         if (mesh == null) {
             mesh = bake(descriptor);
@@ -87,7 +91,7 @@ public final class BrushRenderer {
         state.y = at.y;
         state.z = at.z;
         float yaw = data.kind.waterRide() ? player.getVehicle().getViewYRot(partial) : player.getViewYRot(partial);
-        float pitch = data.kind.held() || data.kind == BrushDrawing.Kind.SHIELD ? player.getViewXRot(partial) : 0;
+        float pitch = data.kind.held() || data.kind.headwear() || data.kind == BrushDrawing.Kind.SHIELD ? player.getViewXRot(partial) : 0;
         if (data.kind == BrushDrawing.Kind.SWORD) {
             float progress = player.getSwingAnimation(partial);
             float swing = (float)Math.sin(Math.sqrt(Math.clamp(progress, 0, 1)) * Math.PI);
@@ -106,7 +110,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK, HAT, MASK, SCUBA -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }

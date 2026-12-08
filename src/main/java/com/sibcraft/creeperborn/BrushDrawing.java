@@ -29,9 +29,11 @@ public record BrushDrawing(String name, byte[] pixels) {
         BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), JETPACK("Worn jetpack"), FIGHTER("Paint fighter"),
         TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
         WALL("Solid wall"), FENCE("Solid fence"),
+        HAT("Worn hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
         BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
+        public boolean headwear() { return this == HAT || this == MASK || this == SCUBA; }
         public boolean barrier() { return this == WALL || this == FENCE; }
         public boolean held() { return ranged() || this == SWORD; }
         public boolean ranged() { return this == BLASTER || this == GUN; }
@@ -119,7 +121,12 @@ public record BrushDrawing(String name, byte[] pixels) {
 
     public Kind kind() {
         Set<String> words = words();
-        if (any(words, "disguise", "costume", "mask")) return Kind.DISGUISE;
+        boolean mask = any(words, "mask", "facemask", "goggles", "visor");
+        if (any(words, "scuba", "snorkel") || mask && (any(words, "diving", "dive", "underwater")
+                || words.contains("water") && words.contains("breathing"))) return Kind.SCUBA;
+        if (mask) return Kind.MASK;
+        if (any(words, "hat", "cap", "helmet", "crown", "beanie")) return Kind.HAT;
+        if (any(words, "disguise", "costume")) return Kind.DISGUISE;
         if (words.contains("ladder")) return Kind.LADDER;
         if (any(words, "bridge", "footbridge", "walkway")) return Kind.BRIDGE;
         if (any(words, "stairs", "staircase", "steps")) return Kind.STAIRS;
