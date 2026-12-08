@@ -542,8 +542,10 @@ public final class BrushPowers {
 
     private static boolean strike(Creation c, LivingEntity target, float damage) {
         Player player = c.player;
-        var source = player.damageSources().playerAttack(player);
-        float bonus = c.effect == BrushDrawing.Effect.LIGHTNING ? 2 : 0;
+        boolean electric = c.effect == BrushDrawing.Effect.LIGHTNING;
+        var source = electric ? new DamageSource(player.damageSources().lightningBolt().typeHolder(), player)
+            : player.damageSources().playerAttack(player);
+        float bonus = electric ? 2 : 0;
         if (!ZoanPowers.poweredHit(player, target, "brush", source, damage + bonus)) return false;
         if (c.effect == BrushDrawing.Effect.FIRE) {
             target.igniteForSeconds(3);
