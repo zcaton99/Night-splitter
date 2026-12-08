@@ -17,6 +17,11 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.BlockDisplayEntityRenderState;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import java.util.UUID;
 
 public final class BrushRenderer {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("creeperborn", "textures/entity/brush_white.png");
@@ -43,15 +48,60 @@ public final class BrushRenderer {
         return true;
     }
 
+    private record Attachment(BrushDrawing.Kind kind, UUID owner) {}
+
+    private static Attachment attachment(String descriptor) {
+        if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return null;
+        String[] parts = descriptor.split("\\|", 5);
+        if (parts.length != 5) return null;
+        try {
+            var kind = BrushDrawing.Kind.valueOf(parts[1]);
+            return BrushPowers.followsOwner(kind) ? new Attachment(kind, UUID.fromString(parts[4])) : null;
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    static boolean holdingWeapon(Minecraft client) {
+        if (client.player == null || client.level == null || !client.player.getMainHandItem().isEmpty()) return false;
+        for (var entity : client.level.entitiesForRendering()) {
+            if (!(entity instanceof Display.BlockDisplay) || entity.getCustomName() == null) continue;
+            var data = attachment(entity.getCustomName().getString());
+            if (data != null && data.kind.held() && data.owner.equals(client.player.getUUID())) return true;
+        }
+        return false;
+    }
+
+    public static void followOwner(String descriptor, BlockDisplayEntityRenderState state, float partial) {
+        var data = attachment(descriptor);
+        var client = Minecraft.getInstance();
+        if (data == null || client.level == null || state.renderState == null) return;
+        var player = client.level.getPlayerByUUID(data.owner);
+        if (player == null) return;
+        if (data.kind.waterRide() && !(player.getVehicle() instanceof AbstractBoat)) return;
+        var at = BrushPowers.attachedPosition(data.kind, player, partial);
+        state.x = at.x;
+        state.y = at.y;
+        state.z = at.z;
+        float yaw = data.kind.waterRide() ? player.getVehicle().getViewYRot(partial) : player.getViewYRot(partial);
+        float pitch = data.kind.held() || data.kind == BrushDrawing.Kind.SHIELD ? player.getViewXRot(partial) : 0;
+        var transform = BrushPowers.artTransform(data.kind, yaw, pitch, 0);
+        var original = state.renderState;
+        state.renderState = new Display.RenderState(Display.GenericInterpolator.constant(transform),
+            original.billboardConstraints(), original.brightnessOverride(), original.shadowRadius(),
+            original.shadowStrength(), original.glowColorOverride());
+    }
+
     private static List<Pigment> bake(String descriptor) {
         int first = descriptor.indexOf('|', BrushPowers.ART_PREFIX.length());
         int second = descriptor.indexOf('|', first + 1);
-        if (first < 0 || second < 0 || descriptor.length() != second + 1 + 768) return List.of();
+        int endOfArt = second + 1 + 768;
+        if (first < 0 || second < 0 || descriptor.length() < endOfArt) return List.of();
         byte[] pixels;
-        try { pixels = Base64.getUrlDecoder().decode(descriptor.substring(second + 1)); }
+        try { pixels = Base64.getUrlDecoder().decode(descriptor.substring(second + 1, endOfArt)); }
         catch (IllegalArgumentException ignored) { return List.of(); }
         String kind = descriptor.substring(BrushPowers.ART_PREFIX.length(), first);
-        boolean horizontal = kind.equals("BOARD") || kind.equals("BOOST_BOARD") || kind.equals("FLIGHT");
+        boolean horizontal = kind.equals("BOARD") || kind.equals("BOOST_BOARD") || kind.equals("FLIGHT") || kind.equals("TRAMPOLINE");
         BrushDrawing.Bounds b = new BrushDrawing("", pixels).bounds();
         float xSize = 16f / b.width(), ySize = 16f / b.height();
         CubeListBuilder[] colors = new CubeListBuilder[BrushDrawing.COLORS.length];

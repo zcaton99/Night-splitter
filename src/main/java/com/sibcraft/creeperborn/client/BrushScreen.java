@@ -153,7 +153,9 @@ public abstract class BrushScreen extends Screen {
             pixels(gui, painting, left, top, cell);
             gui.text(font, "Name or description", right, top + 1, CREAM);
             BrushDrawing draft = current();
-            gui.text(font, draft.kind().label + "  •  Detail " + draft.detail() + "/6", right, top + 34, GOLD);
+            String modifier = draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
+            gui.text(font, font.plainSubstrByWidth(draft.kind().label + modifier + "  •  Detail " + draft.detail() + "/6",
+                controlWidth), right, top + 34, GOLD);
             for (int i = 1; i < BrushDrawing.colors(tier); i++) {
                 int x = right + ((i - 1) % 7) * swatch, y = paletteY + ((i - 1) / 7) * swatch;
                 if (i == color) gui.fill(x, y, x + swatch, y + swatch, GOLD);
@@ -162,7 +164,7 @@ public abstract class BrushScreen extends Screen {
             String hint = notice.isEmpty() ? "Draw with left click • Erase with right click" : notice;
             int px = mouseX - right, py = mouseY - paletteY;
             if (notice.isEmpty() && draft.kind() == BrushDrawing.Kind.BOARD)
-                hint = "Flying or fast board? Paint a second color at the bottom.";
+                hint = "Rocket or fan boosts on water. Flying takes off.";
             if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {
                 int hover = 1 + px / swatch + 7 * (py / swatch);
                 if (hover < BrushDrawing.colors(tier)) hint = BrushDrawing.PALETTE_NAMES[hover];
@@ -226,10 +228,10 @@ public abstract class BrushScreen extends Screen {
     }
 
     private static final class Wheel extends BrushScreen {
-        private int selected;
+        private int selected, confirmDelete = -1;
         private int cx, cy, orbitX, orbitY;
         private final Button[] slots = new Button[4];
-        private Button edit;
+        private Button edit, delete;
         private MoveThumbnail[] thumbnails;
 
         Wheel(BrushNetwork.View view) { super("Brush Brush Sketchbook", view); }
@@ -254,7 +256,10 @@ public abstract class BrushScreen extends Screen {
                 }
             }
             @Override public void onClick(MouseButtonEvent event, boolean doubleClick) {
-                if (index < book.drawings().size() && index < BrushDrawing.capacity(tier)) selected = index;
+                if (!waiting && index < book.drawings().size() && index < BrushDrawing.capacity(tier)) {
+                    selected = index;
+                    confirmDelete = -1;
+                }
             }
             @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
                 defaultButtonNarrationText(out);
@@ -278,9 +283,22 @@ public abstract class BrushScreen extends Screen {
                 int slot = i;
                 slots[i] = button(BrushBook.KEYS.get(i), cx - 66 + (i % 2) * 67, cy - 18 + (i / 2) * 20, 65, () -> equip(slot));
             }
-            edit = button("Edit drawing", cx - 66, cy + 24, 132, () ->
+            edit = button("Edit", cx - 66, cy + 24, 58, () ->
                 minecraft.gui.setScreen(new Canvas(new BrushNetwork.View(1, tier, book, ""), selected)));
+            delete = button("Delete", cx - 4, cy + 24, 70, this::deleteSelected);
             button("Close", width - 50, 5, 44, this::onClose);
+        }
+
+        private void deleteSelected() {
+            if (waiting || selected >= book.drawings().size() || !ClientPlayNetworking.canSend(BrushNetwork.Delete.TYPE)) return;
+            if (confirmDelete != selected) {
+                confirmDelete = selected;
+                return;
+            }
+            confirmDelete = -1;
+            waiting = true;
+            notice = "Deleting…";
+            ClientPlayNetworking.send(new BrushNetwork.Delete(book.revision(), selected));
         }
 
         private void equip(int slot) {
@@ -294,6 +312,7 @@ public abstract class BrushScreen extends Screen {
             int count = Math.min(BrushDrawing.capacity(tier), book.drawings().size());
             if (count == 0 || vertical == 0) return false;
             selected = Math.floorMod(selected + (vertical > 0 ? -1 : 1), count);
+            confirmDelete = -1;
             return true;
         }
 
@@ -305,6 +324,7 @@ public abstract class BrushScreen extends Screen {
                 int span = (int)edge;
                 gui.fill(cx - span, cy + y, cx + span + 1, cy + y + 1, 0x8C312640);
             }
+            selected = Math.clamp(selected, 0, Math.max(0, book.drawings().size() - 1));
             boolean hasDrawing = selected < book.drawings().size() && selected < BrushDrawing.capacity(tier);
             center(gui, hasDrawing ? font.plainSubstrByWidth(book.drawings().get(selected).name(), 130) : "Tap Z to paint", cx, cy - 31, CREAM);
             for (int i = 0; i < slots.length; i++) {
@@ -314,7 +334,11 @@ public abstract class BrushScreen extends Screen {
                 slots[i].active = hasDrawing && !waiting;
             }
             edit.active = hasDrawing && !waiting;
-            center(gui, notice.isEmpty() ? "Select a painting, then choose a summon key." : notice, cx, height - 14, MUTED);
+            delete.active = hasDrawing && !waiting;
+            delete.setMessage(Component.literal(confirmDelete == selected ? "Confirm" : "Delete"));
+            String message = confirmDelete == selected ? "Delete this saved drawing and clear its summon slots?"
+                : notice.isEmpty() ? "Select a painting, then choose a summon key." : notice;
+            center(gui, message, cx, height - 14, MUTED);
             super.extractRenderState(gui, mx, my, delta);
         }
     }

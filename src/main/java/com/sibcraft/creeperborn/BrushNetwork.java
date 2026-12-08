@@ -27,6 +27,13 @@ public final class BrushNetwork {
         public Type<Equip> type() { return TYPE; }
     }
 
+    public record Delete(int revision, int index) implements CustomPacketPayload {
+        public static final Type<Delete> TYPE = typeOf("brush_delete");
+        static final StreamCodec<RegistryFriendlyByteBuf, Delete> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, Delete::revision, ByteBufCodecs.VAR_INT, Delete::index, Delete::new);
+        public Type<Delete> type() { return TYPE; }
+    }
+
     public record View(int screen, int tier, BrushBook book, String notice) implements CustomPacketPayload {
         public static final Type<View> TYPE = typeOf("brush_view");
         static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.composite(
@@ -42,7 +49,14 @@ public final class BrushNetwork {
     static void init() {
         PayloadTypeRegistry.serverboundPlay().register(Save.TYPE, Save.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Equip.TYPE, Equip.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Delete.TYPE, Delete.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(View.TYPE, View.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Delete.TYPE, (data, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!BrushPowers.canEdit(player) || !CombatNetwork.allow(player)) return;
+            String error = BrushBook.delete(player, data.revision, data.index);
+            send(player, 0, error.isEmpty() ? "Painting deleted." : error);
+        });
         ServerPlayNetworking.registerGlobalReceiver(Save.TYPE, (data, ctx) -> {
             ServerPlayer player = ctx.player();
             if (!BrushPowers.canEdit(player) || !CombatNetwork.allow(player)) return;

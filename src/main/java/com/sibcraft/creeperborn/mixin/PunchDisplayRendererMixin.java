@@ -19,6 +19,7 @@ public abstract class PunchDisplayRendererMixin {
     @Inject(method="extractRenderState(Lnet/minecraft/world/entity/Display$BlockDisplay;Lnet/minecraft/client/renderer/entity/state/BlockDisplayEntityRenderState;F)V",at=@At("TAIL"))
     private void creeperborn$extractSkin(Display.BlockDisplay display,BlockDisplayEntityRenderState state,float partial,CallbackInfo ci){
         String artName = display.getCustomName() == null ? "" : display.getCustomName().getString();
+        BrushRenderer.followOwner(artName, state, partial);
         ((BrushRenderer.State)state).creeperborn$brushArt(artName.startsWith(com.sibcraft.creeperborn.BrushPowers.ART_PREFIX) ? artName : null);
         ((BoltVisualState)state).creeperborn$gasKind(GasRenderer.kind(display.getCustomName()==null?"":display.getCustomName().getString()));
         ((BoltVisualState)state).creeperborn$time(TimeRenderer.extract(display));ZoanRenderer.followClaw(display,state,partial);RasenganRenderer.follow(display,state,partial);

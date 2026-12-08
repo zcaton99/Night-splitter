@@ -16,9 +16,16 @@ public abstract class BrushBoatMixin {
     @Inject(method = "controlBoat", at = @At("RETURN"))
     private void creeperborn$paintedFan(CallbackInfo ci) {
         AbstractBoat boat = (AbstractBoat) (Object) this;
-        if (!inputUp || !BrushPowers.hidesBoard(boat) || !boat.getCustomName().getString().endsWith("_boost")) return;
+        if (!inputUp || !BrushPowers.hidesBoard(boat)) return;
+        String name = boat.getCustomName().getString();
+        boolean tail = name.endsWith("_boost_tail");
+        if (!tail && !name.endsWith("_boost")) return;
         Vec3 velocity = boat.getDeltaMovement();
-        if (velocity.horizontalDistanceSqr() < .85 * .85)
-            boat.setDeltaMovement(velocity.add(Vec3.directionFromRotation(0, boat.getYRot()).scale(.035)));
+        double speedLimit = tail ? 1.08 : .94;
+        Vec3 thrust = Vec3.directionFromRotation(0, boat.getYRot()).scale(tail ? .078 : .062);
+        Vec3 boosted = velocity.add(thrust);
+        double speed = boosted.horizontalDistance();
+        if (speed > speedLimit) boosted = boosted.multiply(speedLimit / speed, 1, speedLimit / speed);
+        boat.setDeltaMovement(boosted);
     }
 }

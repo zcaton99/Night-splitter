@@ -68,6 +68,19 @@ public record BrushBook(int revision, List<BrushDrawing> drawings, List<Integer>
         return "";
     }
 
+    static String delete(Player player, int revision, int index) {
+        BrushBook current = get(player);
+        if (revision != current.revision) return "The sketchbook changed. Select the drawing again.";
+        if (index < 0 || index >= current.drawings.size()) return "Choose a saved drawing to delete.";
+        var drawings = new ArrayList<>(current.drawings);
+        BrushDrawing removed = drawings.remove(index);
+        var slots = current.slots.stream()
+            .map(slot -> slot == index ? -1 : slot > index ? slot - 1 : slot).toList();
+        replace(player, new BrushBook(current.revision + 1, List.copyOf(drawings), slots));
+        BrushPowers.dismissDrawing(player, removed);
+        return "";
+    }
+
     static String equip(Player player, int revision, int slot, int drawing) {
         BrushBook current = get(player);
         if (revision != current.revision) return "The sketchbook changed. Open it again.";

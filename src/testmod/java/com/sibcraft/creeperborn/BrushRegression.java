@@ -62,10 +62,17 @@ final class BrushRegression {
         check(CombatNetwork.selection(owner) == BrushPowers.SELECTION && !BrushPowers.canEdit(sibling), "Brush selection owns its input and editing route");
         check(BrushDrawing.capacity(1) == 2 && BrushDrawing.capacity(2) == 4 && BrushDrawing.capacity(3) == 8, "Mastery allows 2, 4 and 8 saved creations");
         check(BrushDrawing.colors(1) < BrushDrawing.colors(2) && BrushDrawing.colors(2) < BrushDrawing.colors(3), "Palette expands at each tier");
-        check(board("flying surfboard", false).kind() == BrushDrawing.Kind.BOARD
+        check(board("surfboard", false).kind() == BrushDrawing.Kind.BOARD
+            && board("rocket boat", false).kind() == BrushDrawing.Kind.BOOST_BOARD
             && board("fast fan surfboard", true).kind() == BrushDrawing.Kind.BOOST_BOARD
             && board("flying rocket surfboard", true).kind() == BrushDrawing.Kind.FLIGHT,
-            "Description and a painted tail accent distinguish water, boost and flight");
+            "Ride descriptions distinguish plain water, rocket boost and explicit flight");
+        check(new BrushDrawing("laser gun", ladder().pixels()).kind() == BrushDrawing.Kind.BLASTER
+                && new BrushDrawing("fighting lightning sword", ladder().pixels()).kind() == BrushDrawing.Kind.SWORD,
+            "Weapons take precedence over fighter words and use held controls");
+        var fireSnake = new BrushDrawing("attacking fire snake", ladder().pixels());
+        check(fireSnake.kind() == BrushDrawing.Kind.FIGHTER && fireSnake.effect() == BrushDrawing.Effect.FIRE,
+            "Attack behavior and fire effect can be combined");
         check(ladder().detail() > new BrushDrawing("Ladder", new byte[BrushDrawing.PIXELS]).detail(), "Functional strokes earn detail");
         save(owner, ladder());
         save(owner, board("Surfboard", false));
@@ -144,6 +151,36 @@ final class BrushRegression {
         check(level.getEntitiesOfClass(Display.BlockDisplay.class, owner.getBoundingBox().inflate(12)).stream()
                  .noneMatch(e -> e.getCustomName() != null && e.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX)),
             "Finished creations leave no display entities");
+        owner.addTag("cb_mode_fruit");
+        int beforeDelete = BrushBook.get(owner).revision();
+        check(!BrushBook.delete(owner, beforeDelete - 1, 0).isEmpty()
+                && BrushBook.delete(owner, beforeDelete, 0).isEmpty()
+                && BrushBook.get(owner).slots().equals(List.of(-1, 0, -1, 2)),
+            "Deleting uses the current revision, clears that drawing's bindings and remaps the rest");
+        save(owner, new BrushDrawing("Trampoline", ladder().pixels()));
+        clock(level, 35);
+        owner.snapTo(x + .5, y, z + .5, 0, 0);
+        check(BrushPowers.summon(owner, 0).contains("trampoline"), "Painted trampoline summons on the ground");
+        owner.snapTo(x + .5, y, z + 2.1, 0, 0);
+        owner.setOnGround(true);
+        BrushPowers.tickPlayer(owner);
+        check(owner.getDeltaMovement().y > 1, "Standing on a painted trampoline launches the rider");
+
+        int paintRevision = BrushBook.get(owner).revision();
+        check(BrushBook.save(owner, paintRevision, 7, new BrushDrawing("Fire laser gun", ladder().pixels())).isEmpty(),
+            "A trampoline sketch can be edited into an equipped laser gun");
+        clock(level, 35);
+        owner.snapTo(x + .5, y, z + .5, 0, 0);
+        // Use a different binding so this summon replaces the active trampoline.
+        check(BrushBook.equip(owner, BrushBook.get(owner).revision(), 2, 7).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Held laser"), "Laser gun summons as a held painting");
+        var target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        target.setNoAi(true);
+        target.snapTo(x + .5, y, z + 2.8, 0, 0);
+        level.addFreshEntity(target);
+        BrushPowers.useWeapon(owner);
+        check(target.getHealth() < target.getMaxHealth() && target.isOnFire(), "Aimed fire laser hits and ignites the target");
+        target.discard();
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();

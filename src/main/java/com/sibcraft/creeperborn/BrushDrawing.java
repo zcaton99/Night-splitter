@@ -28,7 +28,12 @@ public record BrushDrawing(String name, byte[] pixels) {
         LADDER("Climbable ladder"), STAIRS("Climbable stairs"), BOARD("Water ride"),
         BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), FIGHTER("Paint fighter"),
         TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
+        BLASTER("Held laser"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
+
+        public boolean held() { return this == BLASTER || this == SWORD; }
+        public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
+        public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE; }
 
         public final String label;
         Kind(String label) { this.label = label; }
@@ -65,27 +70,50 @@ public record BrushDrawing(String name, byte[] pixels) {
         public int height() { return maxY - minY + 1; }
     }
 
+    public enum Effect {
+        NONE(""), FIRE("Fire"), LIGHTNING("Lightning");
+        public final String label;
+        Effect(String label) { this.label = label; }
+    }
+
+    private Set<String> words() {
+        return new java.util.HashSet<>(java.util.Arrays.asList(name.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")));
+    }
+
+    public Effect effect() {
+        var words = words();
+        if (any(words, "lightning", "electric", "shock", "thunder")) return Effect.LIGHTNING;
+        if (any(words, "fire", "flame", "flaming", "burning", "fiery")) return Effect.FIRE;
+        return Effect.NONE;
+    }
+
+    private static boolean any(Set<String> words, String... options) {
+        for (String option : options) if (words.contains(option)) return true;
+        return false;
+    }
+
     public Kind kind() {
-        Set<String> words = new java.util.HashSet<>(java.util.Arrays.asList(name.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")));
-        if (words.contains("disguise") || words.contains("costume") || words.contains("mask")) return Kind.DISGUISE;
+        Set<String> words = words();
+        if (any(words, "disguise", "costume", "mask")) return Kind.DISGUISE;
         if (words.contains("ladder")) return Kind.LADDER;
-        if (words.contains("stairs") || words.contains("staircase") || words.contains("steps")) return Kind.STAIRS;
-        if (words.contains("shield") || words.contains("barrier")) return Kind.SHIELD;
+        if (any(words, "stairs", "staircase", "steps")) return Kind.STAIRS;
+        if (any(words, "trampoline", "bounce", "springboard")) return Kind.TRAMPOLINE;
+        if (any(words, "shield", "barrier")) return Kind.SHIELD;
         if (words.contains("tank")) return Kind.TANK;
-        if (words.contains("airplane") || words.contains("plane") || words.contains("glider") || words.contains("jet")) return Kind.FLIGHT;
-        if (words.contains("surfboard") || words.contains("board") || words.contains("raft") || words.contains("boat")) {
-            boolean rocket = words.contains("rocket") || words.contains("rockets");
-            if ((words.contains("flying") || rocket) && accentInLowerHalf()) return Kind.FLIGHT;
-            if ((words.contains("fast") || words.contains("fan") || rocket) && accentInLowerHalf()) return Kind.BOOST_BOARD;
+        if (any(words, "airplane", "plane", "glider", "jet")) return Kind.FLIGHT;
+        if (any(words, "surfboard", "board", "raft", "boat")) {
+            if (any(words, "flying", "fly", "hover")) return Kind.FLIGHT;
+            if (any(words, "fast", "fan", "rocket", "rockets", "boost", "boosted")) return Kind.BOOST_BOARD;
             return Kind.BOARD;
         }
-        if (words.contains("fighter") || words.contains("companion") || words.contains("guard")
-                || words.contains("blaster") || words.contains("gun")) return Kind.FIGHTER;
+        if (any(words, "sword", "blade", "katana")) return Kind.SWORD;
+        if (any(words, "laser", "blaster", "gun")) return Kind.BLASTER;
+        if (any(words, "fighter", "fighting", "attack", "attacking", "companion", "guard")) return Kind.FIGHTER;
         return Kind.SCULPTURE;
     }
 
     /** Board diagrams face the top of the canvas. A separate color at the tail represents propulsion. */
-    private boolean accentInLowerHalf() {
+    boolean accentInLowerHalf() {
         Bounds bounds = bounds();
         int[] top = new int[COLORS.length], tail = new int[COLORS.length];
         int middle = (bounds.minY + bounds.maxY) / 2;

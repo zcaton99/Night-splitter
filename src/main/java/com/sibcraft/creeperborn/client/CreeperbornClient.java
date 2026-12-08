@@ -20,6 +20,11 @@ public final class CreeperbornClient implements ClientModInitializer {
     private static int selectedPower = -1;
 
     public static boolean tryFruitClick(Minecraft client) {
+        if (selectedPower == 30 && client.player != null && !client.player.isSpectator()
+                && BrushRenderer.holdingWeapon(client) && ClientPlayNetworking.canSend(ControlPayload.TYPE)) {
+            ClientPlayNetworking.send(new ControlPayload(12, 1));
+            return true;
+        }
         if ((selectedPower != 13 && selectedPower != 29) || client.player == null || client.player.isSpectator()
             || (selectedPower == 29 ? com.sibcraft.creeperborn.WildPowers.form(client.player) == null : !client.player.getMainHandItem().isEmpty()) || !ClientPlayNetworking.canSend(ControlPayload.TYPE)) return false;
         var hit = client.hitResult;
