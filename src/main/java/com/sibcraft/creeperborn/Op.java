@@ -17,7 +17,7 @@ import net.minecraft.world.phys.*;
 public final class Op {
     private static final class State {
         Player owner; ServerLevel level; Vec3 center,last; Display.BlockDisplay shell,coating;
-        long ends,press,heartbeat,recent=-1000,charge,coatingEnds; int held=-1; LivingEntity target; float health;
+        long ends,press,heartbeat,recent=-1000,charge,coatingEnds; int held=-1; LivingEntity target; float health; Split split;
     }
     private static final Map<UUID,State> states=new HashMap<>();
     private static final DustParticleOptions BLUE=new DustParticleOptions(0x8DDDFF,.9f);
@@ -64,7 +64,7 @@ public final class Op {
         State s=states.get(p.getUUID());if(s==null)return;
         if(s.center!=null)value(p,"cb_op_room_ready_",now(p)+100);
         if(s.coating!=null)s.coating.discard();s.coating=null;s.coatingEnds=0;
-        if(s.shell!=null)s.shell.discard();s.shell=null;s.center=null;cancelInput(p);
+        if(s.shell!=null)s.shell.discard();s.shell=null;s.center=null;clearSplit(s);cancelInput(p);
     }
     public static void press(Player p,int move){
         if(!selected(p)||Dark.suppressed(p)||WaterRules.suppressed(p)||p.isSpectator()||!p.isAlive()||move<0||move>2)return;
@@ -83,14 +83,25 @@ public final class Op {
     }
     private static boolean valid(Player p){return selected(p)&&p.isAlive()&&!p.isSpectator()&&!Dark.suppressed(p)&&!WaterRules.suppressed(p)&&inside(p,p);}
     private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player);}
-    static LivingEntity target(Player p,double range){
-        Vec3 from=p.getEyePosition(),end=from.add(p.getLookAngle().scale(range));
+    private record Aim(LivingEntity target, Vec3 point) {}
+    private static Aim aim(Player p, double range) {
+        Vec3 from = p.getEyePosition(), end = from.add(p.getLookAngle().scale(range));
         // ROOM controls its entire interior; terrain does not shorten its spatial attacks.
-        LivingEntity best=null;double nearest=from.distanceTo(end)+.001;
-        for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(.6))){
-            if(!enemy(p,e)||!inside(p,e))continue;var hit=e.getBoundingBox().inflate(.25).clip(from,end);
-            if(hit.isPresent()&&hit.get().distanceTo(from)<nearest){best=e;nearest=hit.get().distanceTo(from);}
-        }return best;
+        Aim best = null;
+        double nearest = range + .001;
+        for (var entity : p.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(.6))) {
+            if (!enemy(p, entity) || !inside(p, entity)) continue;
+            var hit = entity.getBoundingBox().inflate(.25).clip(from, end);
+            if (hit.isEmpty() || from.distanceTo(hit.get()) >= nearest) continue;
+            nearest = from.distanceTo(hit.get());
+            Vec3 point = entity.getBoundingBox().clip(from, end).orElse(hit.get());
+            best = new Aim(entity, point);
+        }
+        return best;
+    }
+    static LivingEntity target(Player p, double range) {
+        Aim hit = aim(p, range);
+        return hit == null ? null : hit.target();
     }
     /** A weapon-sized ROOM only enables direct contact attacks, never spatial operations. */
     private static LivingEntity contactTarget(Player p){
@@ -142,11 +153,17 @@ public final class Op {
         boolean local=!valid(p);if(local&&(hold||move==2))return "You and your target must be inside ROOM.";
         if(now(p)<value(p,"cb_op_ready_"+move+"_"+hold+"_"))return "Move recovering.";
         if(move==0){
-            LivingEntity t=local?contactTarget(p):target(p,diameter(p));if(t==null)return local?"Aim at a nearby enemy for a coated Gamma Knife.":"No enemy in your aim inside ROOM.";
-            if(!fuel(p))return "Eat before attacking.";
-            coat(p);line((ServerLevel)p.level(),LightningBolts.hand(p),t.getEyePosition());
-            // Two attacks split the strike between ordinary damage and armor-bypassing magic.
-            hurt(p,t,5);t.damageCooldownTime=0;t.hurtServer((ServerLevel)p.level(),p.damageSources().magic(),(float)(5*Mastery.multiplier(p)));
+            Aim hit = local ? null : aim(p, diameter(p));
+            LivingEntity t = local ? contactTarget(p) : hit == null ? null : hit.target();
+            if (t == null) return local ? "Aim at a nearby enemy for a coated Gamma Knife." : "No enemy in your aim inside ROOM.";
+            if (!fuel(p)) return "Eat before attacking.";
+            coat(p);
+            line((ServerLevel)p.level(), LightningBolts.hand(p), local ? t.getEyePosition() : hit.point());
+            // Two damage types preserve the armor-bypassing portion of the original strike.
+            boolean damaged = hurt(p, t, 5);
+            t.damageCooldownTime = 0;
+            damaged |= t.hurtServer((ServerLevel)p.level(), p.damageSources().magic(), (float)(5 * Mastery.multiplier(p)));
+            if (hit != null && damaged && t.isAlive()) split(p, t, hit.point());
             credit(p);value(p,"cb_op_ready_0_false_",now(p)+20);return "Gamma Knife!";
         }
         if(move==1&&hold)return held>=60?"Hold X steadily on an enemy for three seconds.":"Heart Extraction needs a three-second channel.";
@@ -160,6 +177,27 @@ public final class Op {
         if(!hold){LivingEntity t=target(p,diameter(p));return t==null?"Aim at an enemy inside ROOM.":swap(p,t);}
         return "Hold C to lift an enemy, then release to throw.";
     }
+    private record Split(LivingEntity target, long ends) {}
+
+    private static void split(Player owner, LivingEntity target, Vec3 impact) {
+        if (target.getType() == EntityTypes.ENDER_DRAGON || target.getType() == EntityTypes.WITHER
+                || target.getType() == EntityTypes.WARDEN || Azure.proxy(target)) return;
+        State state = state(owner);
+        clearSplit(state);
+        float height = (float)((impact.y - target.getBoundingBox().minY) / target.getBbHeight());
+        ((RoomSplitData)target).creeperborn$cut(Math.clamp(height, .10f, .90f));
+        long now = now(owner);
+        state.split = new Split(target, now + (target instanceof Player ? 24 + 8 * tier(owner) : 40 + 12 * tier(owner)));
+        stuns.put(target.getUUID(), new Stun(owner, target, now + 8));
+        impulse(target, Vec3.ZERO);
+    }
+
+    private static void clearSplit(State state) {
+        if (state.split == null) return;
+        ((RoomSplitData)state.split.target()).creeperborn$cut(-1);
+        state.split = null;
+    }
+
     private record Stun(Player owner,LivingEntity target,long ends){}
     private static final Map<UUID,Stun> stuns=new HashMap<>();
     public static boolean rooted(LivingEntity e){Stun s=stuns.get(e.getUUID());return s!=null&&e.isAlive()&&s.owner().isAlive()&&s.owner().level()==e.level()&&now(s.owner())<s.ends();}
@@ -167,6 +205,8 @@ public final class Op {
     public static void tickPlayer(Player p){
         State s=state(p);long now=now(p);
         if(!unlocked(p)||!p.isAlive()||p.isSpectator()||s.level!=null&&s.level!=p.level()||WaterRules.suppressed(p)||Dark.suppressed(p)){endRoom(p);return;}
+        if (s.split != null && (!selected(p) || now >= s.split.ends() || !valid(p)
+                || !s.split.target().isAlive() || !inside(p, s.split.target()))) clearSplit(s);
         if(s.coating!=null){if(now>=s.coatingEnds||!selected(p)){s.coating.discard();s.coating=null;}else positionCoating(p,s);}
         if(s.center!=null){
             if(now>=s.ends){endRoom(p);return;}

@@ -1043,7 +1043,7 @@ public final class Regression implements ModInitializer {
         check(Op.diameter(p)==30&&Op.duration(p)==600,"Base ROOM is 30 diameter and 30 seconds");
         check(Op.cast(p,1,0).contains("locked")&&Op.cast(p,2,0).contains("locked"),"X tier two and C tier three");
         Zombie contact=tremorTarget(level,-8,y+15,10.5),distant=tremorTarget(level,-8,y+15,25);float farHealth=distant.getHealth();
-        check(Op.cast(p,0,0).equals("Gamma Knife!")&&contact.getHealth()==190&&Op.coated(p)&&!Op.room(p),"Unarmed Gamma Knife deals damage inside a hand-sized ROOM without opening the large ROOM");
+        check(Op.cast(p,0,0).equals("Gamma Knife!")&&contact.getHealth()==190&&Op.coated(p)&&!Op.room(p)&&((RoomSplitData)contact).creeperborn$cut()<0,"Unarmed Gamma Knife deals damage inside a hand-sized ROOM without opening the large ROOM");
         check(Op.cast(p,0,0).contains("recovering"),"Coated Gamma Knife preserves its cooldown");clock(level,level.getGameTime()+21);Op.tickPlayer(p);check(!Op.coated(p),"Small coating cleans itself up");
         BlockPos coatWall=new BlockPos(-8,(int)y+16,9);level.setBlockAndUpdate(coatWall,Blocks.STONE.defaultBlockState());float contactHealth=contact.getHealth();check(Op.cast(p,0,0).contains("nearby")&&contact.getHealth()==contactHealth,"Local ROOM coating cannot attack through solid walls");level.setBlockAndUpdate(coatWall,Blocks.AIR.defaultBlockState());
         Op.grant(p,2);var sword=new ItemStack(Items.NETHERITE_SWORD);p.setItemInHand(InteractionHand.MAIN_HAND,sword);contact.damageCooldownTime=0;check(Op.cast(p,1,0).equals("Counter Shock!")&&contact.getHealth()<contactHealth&&Op.rooted(contact)&&p.getMainHandItem()==sword,"Weapon-coated Shock damages and stuns without replacing the weapon");check(distant.getHealth()==farHealth&&!Op.rooted(distant),"Local coating cannot shock distant enemies");
@@ -1054,7 +1054,18 @@ public final class Regression implements ModInitializer {
         target.snapTo(-8,y+15,12);target.setNoAi(true);target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);target.setHealth(100);level.addFreshEntity(target);
         check(Op.inside(p,target),"Enemy inside spherical ROOM");
         check(Op.cast(p,0,0).equals("Gamma Knife!")&&target.getHealth()<100,"Tier one tap Z damages target with Gamma Knife");
+        RoomSplitData split = (RoomSplitData)target;
+        float highCut = split.creeperborn$cut();
+        check(highCut > .6f && Op.rooted(target), "A high ROOM hit cuts above the target's midpoint and briefly interrupts movement");
+        clock(level, level.getGameTime() + 20);
+        target.damageCooldownTime = 0;
+        p.setXRot(15);
+        check(Op.cast(p,0,0).equals("Gamma Knife!") && split.creeperborn$cut() < highCut - .25f,
+            "A lower Gamma Knife impact cuts the same target lower down");
+        p.setXRot(0);
         target.snapTo(-8,y+15,25);check(!Op.inside(p,target),"Targets outside ROOM excluded");
+        Op.tickPlayer(p);
+        check(split.creeperborn$cut() < 0, "Leaving ROOM rejoins the target");
         Op.grant(p,2);check(Op.diameter(p)==70&&Op.duration(p)==1200,"Tier two ROOM intermediate size and time");
         target.snapTo(-8,y+15,12);target.damageCooldownTime=0;
         check(Op.cast(p,1,0).equals("Counter Shock!")&&Op.rooted(target),"Tier two tap X shocks and stuns");
@@ -1072,7 +1083,13 @@ public final class Regression implements ModInitializer {
         level.setBlockAndUpdate(roomWall,Blocks.AIR.defaultBlockState());
         var mount=EntityTypes.PIG.create(level,EntitySpawnReason.EVENT);mount.snapTo(target.getX(),target.getY(),target.getZ());mount.setNoAi(true);level.addFreshEntity(mount);
         check(target.startRiding(mount),"Enemy can start mounted for Shambles regression");
-        check(Op.swap(p,target).startsWith("Shambles!")&&!target.isPassenger(),"Shambles moves and dismounts a mounted enemy");
+        check(Op.cast(p,0,0).equals("Gamma Knife!") && split.creeperborn$cut() > 0,
+            "Gamma Knife can split the mounted enemy before the swap");
+        float cutBeforeSwap = split.creeperborn$cut();
+        var formerCasterPosition = p.position();
+        check(Op.swap(p,target).startsWith("Shambles!") && !target.isPassenger()
+                && target.position().distanceToSqr(formerCasterPosition) < .001 && split.creeperborn$cut() == cutBeforeSwap,
+            "Shambles moves and dismounts the split enemy while preserving the cut");
         mount.discard();clock(level,level.getGameTime()+100);p.getFoodData().setFoodLevel(20);
         for(int i=0;i<5;i++)check(Op.swap(p,target).startsWith("Shambles!"),"Five consecutive Shambles at mastery");
         check(Op.swap(p,target).contains("recharging"),"Sixth swap blocked until recharge");
