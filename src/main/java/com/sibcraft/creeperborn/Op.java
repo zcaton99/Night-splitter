@@ -17,9 +17,12 @@ import net.minecraft.world.phys.*;
 public final class Op {
     private static final class State {
         Player owner; ServerLevel level; Vec3 center,last; Display.BlockDisplay shell,coating;
+        long expandAt, collapseEnds; double visualRadius;
         long ends,press,heartbeat,recent=-1000,charge,coatingEnds; int held=-1; LivingEntity target; float health; Split split;
     }
     private static final Map<UUID,State> states=new HashMap<>();
+    private static final int OPEN_TICKS = 14;
+    private static final int CLOSE_TICKS = 10;
     private static final DustParticleOptions BLUE=new DustParticleOptions(0x8DDDFF,.9f);
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.owner=p;return s;}
     private static long now(Player p){return p.level().getGameTime();}
@@ -57,26 +60,81 @@ public final class Op {
     private static boolean fuel(Player p){if(p.getFoodData().getFoodLevel()<=6)return false;p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-1);return true;}
     public static String toggle(Player p){
         if(room(p)){endRoom(p);return "ROOM dismissed.";}
+        State s = state(p);
+        if (s.center != null) endRoom(p);
         long cooldownLeft = value(p, "cb_op_room_ready_") - now(p);
         if (cooldownLeft > 0) return "ROOM recovering (" + cooldownSeconds(cooldownLeft) + "s).";
         if(!fuel(p))return "Eat above three food icons for ROOM.";
-        State s=state(p);s.level=(ServerLevel)p.level();s.center=p.position().add(0,1,0);s.ends=now(p)+duration(p);
-        s.shell=EntityTypes.BLOCK_DISPLAY.create(s.level,EntitySpawnReason.TRIGGERED);
-        if(s.shell!=null){
-            s.shell.addTag("cb_temporary_rock");s.shell.setCustomName(Component.literal("cb_op_room"));s.shell.setCustomNameVisible(false);
+        discardShell(s);
+        s.level = (ServerLevel)p.level();
+        s.center = p.position().add(0, 1, 0);
+        s.ends = now(p) + duration(p);
+        s.expandAt = now(p) + 2;
+        s.visualRadius = .23;
+        Vec3 hand = LightningBolts.hand(p);
+        s.shell = EntityTypes.BLOCK_DISPLAY.create(s.level, EntitySpawnReason.TRIGGERED);
+        if (s.shell != null) {
+            s.shell.addTag("cb_temporary_rock");
+            s.shell.setCustomName(Component.literal("cb_op_room"));
+            s.shell.setCustomNameVisible(false);
             s.shell.setBlockState(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-            var a=(com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)s.shell;a.creeperborn$duration(0);a.creeperborn$positionDuration(0);a.creeperborn$width(128);a.creeperborn$height(128);a.creeperborn$view(2);
-            s.shell.snapTo(s.center.x,s.center.y,s.center.z);s.level.addFreshEntity(s.shell);scale(s,diameter(p)/2);
+            var settings = (com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)s.shell;
+            settings.creeperborn$duration(0);
+            settings.creeperborn$positionDuration(0);
+            settings.creeperborn$width(128);
+            settings.creeperborn$height(128);
+            settings.creeperborn$view(2);
+            s.shell.snapTo(s.center.x, s.center.y, s.center.z);
+            shapeShell(s.shell, hand.subtract(s.center), s.visualRadius, 0);
+            s.level.addFreshEntity(s.shell);
         }
-        credit(p);return "ROOM! "+(int)diameter(p)+" block diameter.";
+        roomPulse(s.level, hand);
+        credit(p);
+        return "ROOM! " + (int)diameter(p) + " block diameter.";
     }
-    private static void scale(State s,double radius){if(s.shell!=null)s.shell.setTransformation(new com.mojang.math.Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f((float)radius),new org.joml.Quaternionf()));}
-    public static void endRoom(Player p){
-        State s=states.get(p.getUUID());if(s==null)return;
-        if(s.center!=null)value(p,"cb_op_room_ready_",now(p)+roomCooldown(p));
-        if(s.coating!=null)s.coating.discard();s.coating=null;s.coatingEnds=0;
-        if(s.shell!=null)s.shell.discard();s.shell=null;s.center=null;clearSplit(s);cancelInput(p);
+
+    private static void shapeShell(Display.BlockDisplay shell, Vec3 offset, double radius, int ticks) {
+        var settings = (com.sibcraft.creeperborn.mixin.PunchDisplayAccessor)shell;
+        settings.creeperborn$duration(ticks);
+        settings.creeperborn$delay(0);
+        shell.setTransformation(new com.mojang.math.Transformation(
+            new org.joml.Vector3f((float)offset.x, (float)offset.y, (float)offset.z),
+            new org.joml.Quaternionf(), new org.joml.Vector3f((float)radius), new org.joml.Quaternionf()));
     }
+
+    private static void roomPulse(ServerLevel level, Vec3 hand) {
+        level.sendParticles(BLUE, hand.x, hand.y, hand.z, 20, .14, .14, .14, .035);
+    }
+
+    private static void discardShell(State s) {
+        if (s.shell != null) s.shell.discard();
+        s.shell = null;
+        s.collapseEnds = 0;
+    }
+
+    public static void endRoom(Player p) {
+        State s = states.get(p.getUUID());
+        if (s == null) return;
+        if (s.center != null) {
+            value(p, "cb_op_room_ready_", now(p) + roomCooldown(p));
+            if (s.shell != null && s.level == p.level() && p.isAlive() && !p.isSpectator()) {
+                Vec3 hand = LightningBolts.hand(p);
+                // Keep the contraction centered in its original area when the caster has left it.
+                Vec3 offset = s.center.distanceToSqr(hand) <= diameter(p) * diameter(p) / 4
+                    ? hand.subtract(s.center) : Vec3.ZERO;
+                shapeShell(s.shell, offset, .12, CLOSE_TICKS);
+                s.collapseEnds = now(p) + CLOSE_TICKS + 2;
+                roomPulse(s.level, hand);
+            } else discardShell(s);
+        }
+        if (s.coating != null) s.coating.discard();
+        s.coating = null;
+        s.coatingEnds = 0;
+        s.center = null;
+        clearSplit(s);
+        cancelInput(p);
+    }
+
     public static void press(Player p,int move){
         if(!selected(p)||Dark.suppressed(p)||WaterRules.suppressed(p)||p.isSpectator()||!p.isAlive()||move<0||move>2)return;
         State s=state(p);if(s.held>=0)return;s.held=move;s.press=now(p);s.heartbeat=now(p)+15;s.health=p.getHealth();
@@ -191,6 +249,11 @@ public final class Op {
     }
     private record Split(LivingEntity target, long ends) {}
 
+    static int splitDuration(int tier, boolean player) {
+        if (tier >= 3) return player ? 80 : 120;
+        return player ? 24 + 8 * tier : 40 + 12 * tier;
+    }
+
     private static void split(Player owner, LivingEntity target, Vec3 impact) {
         if (target.getType() == EntityTypes.ENDER_DRAGON || target.getType() == EntityTypes.WITHER
                 || target.getType() == EntityTypes.WARDEN || Azure.proxy(target)) return;
@@ -199,7 +262,7 @@ public final class Op {
         float height = (float)((impact.y - target.getBoundingBox().minY) / target.getBbHeight());
         ((RoomSplitData)target).creeperborn$cut(Math.clamp(height, .10f, .90f));
         long now = now(owner);
-        state.split = new Split(target, now + (target instanceof Player ? 24 + 8 * tier(owner) : 40 + 12 * tier(owner)));
+        state.split = new Split(target, now + splitDuration(tier(owner), target instanceof Player));
         stuns.put(target.getUUID(), new Stun(owner, target, now + 8));
         impulse(target, Vec3.ZERO);
     }
@@ -216,13 +279,18 @@ public final class Op {
     static void line(ServerLevel level,Vec3 from,Vec3 to){for(int i=0;i<=20;i++){Vec3 at=from.lerp(to,i/20.0);level.sendParticles(BLUE,at.x,at.y,at.z,1,0,0,0,0);}}
     public static void tickPlayer(Player p){
         State s=state(p);long now=now(p);
+        if (s.collapseEnds > 0 && (now >= s.collapseEnds || s.level != p.level())) discardShell(s);
         if(!unlocked(p)||!p.isAlive()||p.isSpectator()||s.level!=null&&s.level!=p.level()||WaterRules.suppressed(p)||Dark.suppressed(p)){endRoom(p);return;}
         if (s.split != null && (!selected(p) || now >= s.split.ends() || !valid(p)
                 || !s.split.target().isAlive() || !inside(p, s.split.target()))) clearSplit(s);
         if(s.coating!=null){if(now>=s.coatingEnds||!selected(p)){s.coating.discard();s.coating=null;}else positionCoating(p,s);}
         if(s.center!=null){
             if(now>=s.ends){endRoom(p);return;}
-            scale(s,diameter(p)/2);
+            double radius = diameter(p) / 2;
+            if (s.shell != null && now >= s.expandAt && s.visualRadius != radius) {
+                shapeShell(s.shell, Vec3.ZERO, radius, OPEN_TICKS);
+                s.visualRadius = radius;
+            }
             if(now%100==0&&!fuel(p)){endRoom(p);return;}
             if(now%20==0)Creeperborn.say(p,"ROOM "+((s.ends-now+19)/20)+"s | "+(int)diameter(p)+" blocks | Shambles "+remaining(p)+"/"+charges(p));
         }
@@ -261,6 +329,6 @@ public final class Op {
     }
     public static void tick(MinecraftServer server){for(var p:server.getPlayerList().getPlayers())tickPlayer(p);stuns.entrySet().removeIf(e->!rooted(e.getValue().target()));}
     public static String status(Player p){return "Op-Op "+(unlocked(p)?"tier "+tier(p)+"/3 | "+uses(p)+" uses | "+seconds(p)+"s | ROOM "+(int)diameter(p)+" blocks / "+duration(p)/20+"s | ROOM cooldown "+cooldownSeconds(roomCooldown(p))+"s | Shambles "+remaining(p)+"/"+charges(p):"locked");}
-    public static void forget(Player p){endRoom(p);states.remove(p.getUUID());stuns.entrySet().removeIf(e->e.getValue().owner()==p||e.getValue().target()==p);}
+    public static void forget(Player p){endRoom(p);State s=states.remove(p.getUUID());if(s!=null)discardShell(s);stuns.entrySet().removeIf(e->e.getValue().owner()==p||e.getValue().target()==p);}
     public static void clear(){for(var s:List.copyOf(states.values()))forget(s.owner);states.clear();stuns.clear();}
 }

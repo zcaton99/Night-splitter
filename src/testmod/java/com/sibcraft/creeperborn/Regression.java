@@ -1041,6 +1041,8 @@ public final class Regression implements ModInitializer {
         check(Op.consume(p,Relics.opFruit())&&Op.tier(p)==1&&CombatNetwork.selection(p)==9,"Op fruit selects authoritative Z/X/C controls");
         check(WaterRules.vulnerable(p)&&!Op.consume(player(level),Relics.opFruit()),"Op water curse and unique owner");
         check(Op.diameter(p)==30&&Op.duration(p)==600,"Base ROOM is 30 diameter and 30 seconds");
+        check(Op.splitDuration(3, false) == 120 && Op.splitDuration(3, true) == 80
+                && Op.splitDuration(3, false) > Op.splitDuration(2, false), "Tier three extends the Gamma Knife split");
         check(Op.cast(p,1,0).contains("locked")&&Op.cast(p,2,0).contains("locked"),"X tier two and C tier three");
         Zombie contact=tremorTarget(level,-8,y+15,10.5),distant=tremorTarget(level,-8,y+15,25);float farHealth=distant.getHealth();
         check(Op.cast(p,0,0).equals("Gamma Knife!")&&contact.getHealth()==190&&Op.coated(p)&&!Op.room(p)&&((RoomSplitData)contact).creeperborn$cut()<0,"Unarmed Gamma Knife deals damage inside a hand-sized ROOM without opening the large ROOM");
