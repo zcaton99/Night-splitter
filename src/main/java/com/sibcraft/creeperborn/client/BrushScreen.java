@@ -13,6 +13,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public abstract class BrushScreen extends Screen {
+    private static final int PRIMARY_MOUSE_BUTTON = 1;
+    private static final int SECONDARY_MOUSE_BUTTON = 3;
     private static final int PAPER = 0xFFFFECD1;
     private static final int CREAM = 0xFFFFEDD2;
     private static final int MUTED = 0xFFC9BCD7;
@@ -171,18 +173,18 @@ public abstract class BrushScreen extends Screen {
         }
 
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            if (inside(event.x(), event.y()) && (event.button() == 0 || event.button() == 1)) {
+            if (inside(event.x(), event.y()) && (event.button() == PRIMARY_MOUSE_BUTTON || event.button() == SECONDARY_MOUSE_BUTTON)) {
                 if (undo.size() >= 32) undo.removeLast();
                 undo.push(painting.clone());
                 drawing = true;
-                erasing = event.button() == 1;
+                erasing = event.button() == SECONDARY_MOUSE_BUTTON;
                 lastX = lastY = -1;
                 mark(event.x(), event.y());
                 return true;
             }
             if (super.mouseClicked(event, doubleClick)) return true;
             int dx = (int)event.x() - right, dy = (int)event.y() - paletteY;
-            if (dx >= 0 && dx < swatch * 7 && dy >= 0 && dy < swatch * 3 && event.button() == 0) {
+            if (dx >= 0 && dx < swatch * 7 && dy >= 0 && dy < swatch * 3 && event.button() == PRIMARY_MOUSE_BUTTON) {
                 int pick = 1 + dx / swatch + 7 * (dy / swatch);
                 if (pick < BrushDrawing.colors(tier)) {
                     color = pick;

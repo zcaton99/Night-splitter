@@ -25,7 +25,7 @@ public final class MultiplayerClient implements ClientModInitializer {
    for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.EditBox box)box.setValue("Gold ladder");
    byte[] pixels=BrushRegression.ladder().pixels();
    for(int i=0;i<pixels.length;i++)if(pixels[i]>0){
-    var click=new net.minecraft.client.input.MouseButtonEvent(left+(i%BrushDrawing.SIZE)*cell+1,top+(i/BrushDrawing.SIZE)*cell+1,new net.minecraft.client.input.MouseButtonInfo(0,0));
+    var click=new net.minecraft.client.input.MouseButtonEvent(left+(i%BrushDrawing.SIZE)*cell+1,top+(i/BrushDrawing.SIZE)*cell+1,new net.minecraft.client.input.MouseButtonInfo(1,0));
     if(!screen.mouseClicked(click,false))throw new AssertionError("Brush canvas did not accept a pixel");
     screen.mouseReleased(click);
    }
@@ -33,7 +33,7 @@ public final class MultiplayerClient implements ClientModInitializer {
   if(brushScreenTicks==6){
    String key=screen.getTitle().getString().contains("Canvas")?"Save drawing":"Hold C";
    for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.Button button&&button.getMessage().getString().startsWith(key)){
-    var click=new net.minecraft.client.input.MouseButtonEvent(button.getX()+3,button.getY()+3,new net.minecraft.client.input.MouseButtonInfo(0,0));
+    var click=new net.minecraft.client.input.MouseButtonEvent(button.getX()+3,button.getY()+3,new net.minecraft.client.input.MouseButtonInfo(1,0));
     if(!screen.mouseClicked(click,false))throw new AssertionError("Brush GUI did not accept "+key);
     screen.mouseReleased(click);
     var notice=BrushScreen.class.getDeclaredField("notice");
