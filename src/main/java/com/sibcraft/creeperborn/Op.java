@@ -38,10 +38,13 @@ public final class Op {
     public static int duration(Player p){return tier(p)>=3?1800:tier(p)==2?1200:600;}
     private static int roomCooldown(Player p) {
         return switch (tier(p)) {
-            case 3 -> 60;
+            case 3 -> 30;
             case 2 -> 80;
             default -> 100;
         };
+    }
+    private static String cooldownSeconds(long ticks) {
+        return ticks % 20 == 0 ? Long.toString(ticks / 20) : String.format(Locale.ROOT, "%.2f", ticks / 20.0).replaceFirst("0$", "");
     }
     public static int charges(Player p){return tier(p)>=3?5:3;}
     public static boolean room(Player p){State s=states.get(p.getUUID());return s!=null&&s.center!=null&&s.level==p.level()&&p.isAlive()&&now(p)<s.ends;}
@@ -55,7 +58,7 @@ public final class Op {
     public static String toggle(Player p){
         if(room(p)){endRoom(p);return "ROOM dismissed.";}
         long cooldownLeft = value(p, "cb_op_room_ready_") - now(p);
-        if (cooldownLeft > 0) return "ROOM recovering (" + ((cooldownLeft + 19) / 20) + "s).";
+        if (cooldownLeft > 0) return "ROOM recovering (" + cooldownSeconds(cooldownLeft) + "s).";
         if(!fuel(p))return "Eat above three food icons for ROOM.";
         State s=state(p);s.level=(ServerLevel)p.level();s.center=p.position().add(0,1,0);s.ends=now(p)+duration(p);
         s.shell=EntityTypes.BLOCK_DISPLAY.create(s.level,EntitySpawnReason.TRIGGERED);
@@ -257,7 +260,7 @@ public final class Op {
         }
     }
     public static void tick(MinecraftServer server){for(var p:server.getPlayerList().getPlayers())tickPlayer(p);stuns.entrySet().removeIf(e->!rooted(e.getValue().target()));}
-    public static String status(Player p){return "Op-Op "+(unlocked(p)?"tier "+tier(p)+"/3 | "+uses(p)+" uses | "+seconds(p)+"s | ROOM "+(int)diameter(p)+" blocks / "+duration(p)/20+"s | ROOM cooldown "+roomCooldown(p)/20+"s | Shambles "+remaining(p)+"/"+charges(p):"locked");}
+    public static String status(Player p){return "Op-Op "+(unlocked(p)?"tier "+tier(p)+"/3 | "+uses(p)+" uses | "+seconds(p)+"s | ROOM "+(int)diameter(p)+" blocks / "+duration(p)/20+"s | ROOM cooldown "+cooldownSeconds(roomCooldown(p))+"s | Shambles "+remaining(p)+"/"+charges(p):"locked");}
     public static void forget(Player p){endRoom(p);states.remove(p.getUUID());stuns.entrySet().removeIf(e->e.getValue().owner()==p||e.getValue().target()==p);}
     public static void clear(){for(var s:List.copyOf(states.values()))forget(s.owner);states.clear();stuns.clear();}
 }

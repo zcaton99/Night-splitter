@@ -1164,7 +1164,7 @@ public final class Regression implements ModInitializer {
         for (int tier = 1; tier <= 3; tier++) {
             Op.grant(p, tier);
             check(Op.toggle(p).startsWith("ROOM!") && Op.room(p), "Can open ROOM at tier " + tier);
-            int cooldown = (6 - tier) * 20;
+            int cooldown = tier == 3 ? 30 : (6 - tier) * 20;
             if (tier == 3) {
                 clock(level, level.getGameTime() + Op.duration(p));
                 Op.tickPlayer(p);
@@ -1174,7 +1174,7 @@ public final class Regression implements ModInitializer {
             clock(level, level.getGameTime() + cooldown - 1);
             check(Op.toggle(p).contains("recovering"), "ROOM cannot reopen one tick before its tier cooldown");
             clock(level, level.getGameTime() + 1);
-            check(Op.toggle(p).startsWith("ROOM!"), "ROOM reopens after " + cooldown / 20 + " seconds");
+            check(Op.toggle(p).startsWith("ROOM!"), "ROOM reopens after " + cooldown / 20.0 + " seconds");
             Op.endRoom(p);
             clock(level, level.getGameTime() + cooldown);
         }
