@@ -133,14 +133,30 @@ public record BrushDrawing(String name, byte[] pixels) {
         return guardWords(words());
     }
 
+    private static final java.util.regex.Pattern EXPLICIT_PLAYER = java.util.regex.Pattern.compile(
+        "(?i)^(?:hide|disguise|costume)\\s+(?:as\\s+)?player(?:\\s+(.*))?$");
+    private static final java.util.regex.Pattern SHORT_DISGUISE = java.util.regex.Pattern.compile(
+        "(?i)^(?:hide|disguise|costume)\\s+(?:as\\s+)?([a-z0-9_]{1,16})$");
+    private static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("[a-zA-Z0-9_]{1,16}");
+    private static final Set<String> NATURE_DISGUISES = Set.of(
+        "tree", "stone", "water", "leaf", "leaves", "rock", "bush", "grass", "log", "flower", "sand", "dirt", "mud",
+        "wood", "moss", "vine", "snow", "ice", "cloud", "lava", "cactus", "mushroom", "coral", "bamboo", "reed");
+
     public boolean requestsPlayerSkin() {
-        return name.strip().matches("(?i)(?:hide|disguise|costume)\\s+as\\s+player(?:\\s+.*)?");
+        return EXPLICIT_PLAYER.matcher(name.strip()).matches();
     }
 
     public String playerSkinName() {
-        var match = java.util.regex.Pattern.compile(
-            "(?i)^(?:hide|disguise|costume)\\s+as\\s+(?:player\\s+)?([a-z0-9_]{1,16})$").matcher(name.strip());
-        return match.matches() ? match.group(1) : "";
+        String cue = name.strip();
+        var explicit = EXPLICIT_PLAYER.matcher(cue);
+        if (explicit.matches()) {
+            String username = explicit.group(1);
+            return username != null && USERNAME.matcher(username).matches() ? username : "";
+        }
+        var shortForm = SHORT_DISGUISE.matcher(cue);
+        if (!shortForm.matches()) return "";
+        String username = shortForm.group(1);
+        return NATURE_DISGUISES.contains(username.toLowerCase(Locale.ROOT)) ? "" : username;
     }
 
     public double meleeReach() {

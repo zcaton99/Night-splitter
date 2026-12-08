@@ -155,7 +155,8 @@ public abstract class BrushScreen extends Screen {
             BrushDrawing draft = current();
             var kind = draft.kind();
             String label = kind.ranged() ? (draft.automatic() ? "Auto " : "Semi-auto ")
-                + (kind == BrushDrawing.Kind.BLASTER ? "laser" : "ink gun") : kind.label;
+                + (kind == BrushDrawing.Kind.BLASTER ? "laser" : "ink gun")
+                : kind == BrushDrawing.Kind.FIGHTER && draft.guarding() ? "Paint guard" : kind.label;
             String modifier = draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
             gui.text(font, font.plainSubstrByWidth(label + modifier + "  •  Detail " + draft.detail() + "/6",
                 controlWidth), right, top + 34, GOLD);
@@ -169,7 +170,10 @@ public abstract class BrushScreen extends Screen {
             if (notice.isEmpty() && kind.horizontal()) hint = "Top view • draw the nose at the top";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && draft.snakeProfile())
                 hint = "Side view • draw the head on the left";
-            if (notice.isEmpty() && kind == BrushDrawing.Kind.SWORD) hint = "Side view • draw the grip at the bottom";
+            if (notice.isEmpty() && kind.melee()) hint = "Side view • draw the grip at the bottom";
+            if (notice.isEmpty() && kind == BrushDrawing.Kind.DISGUISE)
+                hint = draft.playerSkinName().isEmpty() && !draft.requestsPlayerSkin()
+                    ? "Paint what you want to look like" : "Match a skin with Hide as player <username>";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.BRIDGE) hint = "Face a gap with a level landing";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Step back and aim at a higher ledge";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.JETPACK) hint = "Back view • draw the top at the top";

@@ -88,6 +88,15 @@ final class BrushRegression {
         check(bush.kind() == BrushDrawing.Kind.DISGUISE && !bush.requestsPlayerSkin()
             && person.requestsPlayerSkin() && person.playerSkinName().equals("BrushTest"),
             "Hide recognizes both nature disguises and an explicit player skin");
+        for (String name : List.of("Hide tree", "Hide stone", "Hide water", "Hide leaves")) {
+            var nature = new BrushDrawing(name, ladder().pixels());
+            check(nature.kind() == BrushDrawing.Kind.DISGUISE && nature.playerSkinName().isEmpty(),
+                name + " always uses the painted silhouette");
+        }
+        check(new BrushDrawing("Hide LanBeta", ladder().pixels()).playerSkinName().equals("LanBeta")
+            && new BrushDrawing("Hide as player Stone", ladder().pixels()).playerSkinName().equals("Stone")
+            && new BrushDrawing("Hide as player", ladder().pixels()).playerSkinName().isEmpty(),
+            "Short form copies named players and explicit form can use a nature word as a username");
         var wolves = new BrushDrawing("Guarding frost wolves", ladder().pixels());
         check(wolves.kind() == BrushDrawing.Kind.FIGHTER && wolves.guarding()
             && wolves.effect() == BrushDrawing.Effect.FROST

@@ -221,6 +221,19 @@ public final class MultiplayerServer implements ModInitializer {
         "Native canvas saves a hand-painted ladder and assigns it to Hold C in the sketchbook wheel");
     check(samples.get(b.getUUID()).otherZoan()==1,"Observer receives the other player's painted ladder");
     check(a.getY()>122.3,"A real client climbs the summoned ladder while holding forward: "+a.position());
+    check(BrushPowers.summon(a,3).contains("put away"),"Native painter dismisses the ladder");
+    place(a,-3.5,.5);
+    place(b,-1.5,1.5);
+    check(BrushBook.save(a, book.revision(), 0, new BrushDrawing("Hide LanBeta",book.drawings().getFirst().pixels())).isEmpty(),
+        "Native painter saves the short-form player disguise");
+    check(BrushPowers.summon(a,3).contains("Skin of LanBeta")
+        && ((BrushDisguiseData)a).creeperborn$brushSkin().equals(b.getUUID().toString()) && !a.isInvisible(),
+        "Native server selects the other player's skin without hiding the wearer");
+    command(a,b,MultiplayerProbe.BRUSH_DISGUISE_STAGE);return;
+  }
+  if(stage==MultiplayerProbe.BRUSH_DISGUISE_STAGE&&reports(40)){
+    check(BrushPowers.summon(a,3).contains("put away") && ((BrushDisguiseData)a).creeperborn$brushSkin().isEmpty(),
+        "Both native clients resolve the copied skin and dismissing clears it");
     PlayerReset.apply(a);
     for(int y=121;y<131;y++)server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
     command(a,b,0);return;

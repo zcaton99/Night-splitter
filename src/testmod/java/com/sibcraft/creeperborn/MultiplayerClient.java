@@ -165,6 +165,15 @@ public final class MultiplayerClient implements ClientModInitializer {
       if(sawWildMotion)wildPeer|=256;
     }
    }
+   if(stage==MultiplayerProbe.BRUSH_DISGUISE_STAGE&&tick==30){
+    var wearer=c.player.getName().getString().equals("LanAlpha")?c.player:c.level.getEntity(peer);
+    var original=c.getConnection().getPlayerInfo("LanBeta");
+    if(!(wearer instanceof net.minecraft.client.player.AbstractClientPlayer painter) || original==null
+            || !painter.getName().getString().equals("LanAlpha")
+            || !((BrushDisguiseData)painter).creeperborn$brushSkin().equals(original.getProfile().id().toString())
+            || !painter.getSkin().body().texturePath().equals(original.getSkin().body().texturePath()))
+      throw new AssertionError("Both clients must see LanBeta's skin on the LanAlpha player");
+   }
    if(stage==MultiplayerProbe.BRUSH_STAGE){
     boolean owner=c.player.getName().getString().equals("LanAlpha");
     if(owner){
