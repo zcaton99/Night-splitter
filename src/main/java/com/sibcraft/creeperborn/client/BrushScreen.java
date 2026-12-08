@@ -174,6 +174,7 @@ public abstract class BrushScreen extends Screen {
             if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Step back and aim at a higher ledge";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.JETPACK) hint = "Back view • draw the top at the top";
             if (notice.isEmpty() && kind.headwear()) hint = "Front view • draw it as seen from ahead";
+            if (notice.isEmpty() && kind.footwear()) hint = "Top view • draw one shoe for the pair";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && !draft.snakeProfile())
                 hint = "Leave blank space between separate fighters";
             if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {

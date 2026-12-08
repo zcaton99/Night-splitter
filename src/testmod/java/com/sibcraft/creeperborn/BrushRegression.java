@@ -392,6 +392,21 @@ final class BrushRegression {
                 && BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
             "Jetpack grants flight and anchors behind the owner");
         BrushPowers.summon(owner, 2);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Flying hat", ladder().pixels())).isEmpty(), "Save a flying hat");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Flying hat") && owner.getAbilities().flying
+                && BrushPowers.attachedPosition(BrushDrawing.Kind.FLYING_HAT, owner, 1).y > owner.getEyeY(),
+            "Flying hat grants flight while worn above the eyes");
+        BrushPowers.summon(owner, 2);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Flying shoes", ladder().pixels())).isEmpty(), "Save flying shoes");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Flying shoes") && owner.getAbilities().flying
+                && level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(2)).size() == 2
+                && BrushPowers.footPosition(owner, 1, -1).distanceTo(BrushPowers.footPosition(owner, 1, 1)) > .3,
+            "Flying shoes grant flight and appear on two distinct feet");
+        BrushPowers.summon(owner, 2);
         check(new BrushDrawing("Top hat", ladder().pixels()).kind() == BrushDrawing.Kind.HAT
                 && new BrushDrawing("Fox mask", ladder().pixels()).kind() == BrushDrawing.Kind.MASK,
             "Hats and ordinary masks are headwear");

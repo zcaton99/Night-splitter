@@ -29,18 +29,21 @@ public record BrushDrawing(String name, byte[] pixels) {
         BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), JETPACK("Worn jetpack"), FIGHTER("Paint fighter"),
         TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
         WALL("Solid wall"), FENCE("Solid fence"),
-        HAT("Worn hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
+        HAT("Worn hat"), FLYING_HAT("Flying hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
+        SHOES("Worn shoes"), FLYING_SHOES("Flying shoes"),
         BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
-        public boolean headwear() { return this == HAT || this == MASK || this == SCUBA; }
+        public boolean hat() { return this == HAT || this == FLYING_HAT; }
+        public boolean headwear() { return hat() || this == MASK || this == SCUBA; }
+        public boolean footwear() { return this == SHOES || this == FLYING_SHOES; }
         public boolean barrier() { return this == WALL || this == FENCE; }
         public boolean held() { return ranged() || this == SWORD; }
         public boolean ranged() { return this == BLASTER || this == GUN; }
         public boolean structure() { return this == BRIDGE || this == STAIRS; }
         public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
-        public boolean flight() { return this == FLIGHT || this == JETPACK; }
-        public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE || structure(); }
+        public boolean flight() { return this == FLIGHT || this == JETPACK || this == FLYING_HAT || this == FLYING_SHOES; }
+        public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE || structure() || footwear(); }
 
         public final String label;
         Kind(String label) { this.label = label; }
@@ -125,7 +128,10 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "scuba", "snorkel") || mask && (any(words, "diving", "dive", "underwater")
                 || words.contains("water") && words.contains("breathing"))) return Kind.SCUBA;
         if (mask) return Kind.MASK;
-        if (any(words, "hat", "cap", "helmet", "crown", "beanie")) return Kind.HAT;
+        boolean fly = any(words, "flying", "fly", "hover", "flight", "airborne");
+        if (any(words, "hat", "cap", "helmet", "crown", "beanie")) return fly ? Kind.FLYING_HAT : Kind.HAT;
+        if (any(words, "shoe", "shoes", "boot", "boots", "sneaker", "sneakers"))
+            return fly ? Kind.FLYING_SHOES : Kind.SHOES;
         if (any(words, "disguise", "costume")) return Kind.DISGUISE;
         if (words.contains("ladder")) return Kind.LADDER;
         if (any(words, "bridge", "footbridge", "walkway")) return Kind.BRIDGE;
@@ -138,7 +144,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (words.contains("jetpack") || words.contains("jet") && words.contains("pack")) return Kind.JETPACK;
         if (any(words, "airplane", "plane", "glider", "jet")) return Kind.FLIGHT;
         if (any(words, "surfboard", "board", "raft", "boat")) {
-            if (any(words, "flying", "fly", "hover", "flight", "airborne")) return Kind.FLIGHT;
+            if (fly) return Kind.FLIGHT;
             if (any(words, "fast", "fan", "rocket", "rockets", "boost", "boosted")) return Kind.BOOST_BOARD;
             return Kind.BOARD;
         }
@@ -147,8 +153,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "gun", "blaster", "pistol", "rifle")) return Kind.GUN;
         if (any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
                 "combat", "companion", "guard", "guardian")) return Kind.FIGHTER;
-        if (any(words, "flying", "fly", "hover", "flight", "airborne")
-                || words.contains("magic") && any(words, "rug", "carpet", "mat")) return Kind.FLIGHT;
+        if (fly || words.contains("magic") && any(words, "rug", "carpet", "mat")) return Kind.FLIGHT;
         return Kind.SCULPTURE;
     }
 

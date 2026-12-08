@@ -159,6 +159,7 @@ public final class BrushPowers {
         if (player.isPassenger() && (existing == null || player.getVehicle() != existing.board))
             return "Get off your current ride first.";
         if (kind.structure()) return summonStructure(player, drawing, slot, tier, existing);
+        if (kind.footwear()) return summonShoes(player, drawing, slot, tier, existing);
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
         Vec3 at = player.position().add(forward.scale(kind.barrier() ? 2.6 : 1.6));
         float yaw = player.getYRot();
@@ -278,8 +279,8 @@ public final class BrushPowers {
     private static void activate(Player player, BrushDrawing drawing, int slot, List<Part> parts, AbstractBoat board, int tier) {
         Kind kind = drawing.kind();
         long seconds = switch (kind) {
-            case BOARD, BOOST_BOARD, FLIGHT, JETPACK, SCUBA -> 20 + 15 * tier + drawing.detail() * 4;
-            case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE, HAT, MASK -> 25 + 10 * tier;
+            case BOARD, BOOST_BOARD, FLIGHT, JETPACK, SCUBA, FLYING_HAT, FLYING_SHOES -> 20 + 15 * tier + drawing.detail() * 4;
+            case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE, HAT, MASK, SHOES -> 25 + 10 * tier;
             default -> 10 + 5 * tier + drawing.detail();
         };
         creations.put(player.getUUID(), new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
@@ -310,6 +311,31 @@ public final class BrushPowers {
         if (existing != null) finish(existing);
         activate(player, drawing, slot, parts, null, tier);
         return drawing.name() + " — " + parts.size() + " paint fighters!";
+    }
+
+    private static String summonShoes(Player player, BrushDrawing drawing, int slot, int tier, Creation existing) {
+        ServerLevel level = (ServerLevel)player.level();
+        Kind kind = drawing.kind();
+        var parts = new java.util.ArrayList<Part>();
+        for (int side : new int[]{-1, 1}) {
+            Vec3 at = footPosition(player, 1, side);
+            PaintedCreation body = PaintedCreation.TYPE.create(level, EntitySpawnReason.TRIGGERED);
+            if (body == null) { parts.forEach(Part::discard); return "The shoes could not take shape."; }
+            body.configure(player, .36f, .22f, health(drawing, tier));
+            placeBody(body, kind, at);
+            Display.BlockDisplay art = createArt(level, player, drawing, kind, at, player.getYRot(), 0);
+            if (art == null || !level.addFreshEntity(body)) {
+                if (art != null) art.discard();
+                parts.forEach(Part::discard);
+                return "The shoes could not take shape.";
+            }
+            art.setCustomName(Component.literal(art.getCustomName().getString() + (side < 0 ? "|left" : "|right")));
+            parts.add(new Part(drawing, art, body));
+        }
+        if (existing != null) finish(existing);
+        if (kind.flight()) startFlight(player, drawing.detail());
+        activate(player, drawing, slot, parts, null, tier);
+        return drawing.name() + " — " + kind.label + (kind.flight() ? ". Space rises, Shift descends." : "!");
     }
 
     private static String summonStructure(Player player, BrushDrawing drawing, int slot, int tier, Creation existing) {
@@ -376,7 +402,7 @@ public final class BrushPowers {
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case WALL, FENCE -> 3.6f;
-            case BLASTER, GUN, SWORD, HAT, MASK, SCUBA -> .58f;
+            case BLASTER, GUN, SWORD, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
             case LADDER, STAIRS, SHIELD -> .95f;
             default -> 1.15f;
         };
@@ -386,7 +412,7 @@ public final class BrushPowers {
         return switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT, TRAMPOLINE -> .38f;
             case BLASTER, GUN, SWORD -> .75f;
-            case HAT, MASK, SCUBA -> .48f;
+            case HAT, FLYING_HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
             case SHIELD -> 1.4f;
@@ -439,8 +465,9 @@ public final class BrushPowers {
             case BOARD, BOOST_BOARD -> { x = 1.8f; y = .10f; z = 2.7f; }
             case FLIGHT -> { x = 2.35f; y = .10f; z = 2.35f; }
             case JETPACK -> { x = .8f; y = .8f; z = .18f; }
-            case HAT -> { x = .68f; y = .55f; z = .46f; }
+            case HAT, FLYING_HAT -> { x = .68f; y = .55f; z = .46f; }
             case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
+            case SHOES, FLYING_SHOES -> { x = .31f; y = .16f; z = .48f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .9f; y = .9f; z = .14f; }
@@ -583,7 +610,14 @@ public final class BrushPowers {
             finish(c);
             return;
         }
-        if (followsOwner(c.kind)) {
+        if (c.kind.footwear()) {
+            for (int i = 0; i < c.parts.size(); i++) {
+                Part shoe = c.parts.get(i);
+                Vec3 at = footPosition(player, 1, i == 0 ? -1 : 1);
+                pose(shoe.art, at, player.getYRot(), c.kind, 0);
+                placeBody(shoe.body, c.kind, at);
+            }
+        } else if (followsOwner(c.kind)) {
             float yaw = c.board == null ? player.getYRot() : c.board.getYRot();
             c.art().setPos(attachedPosition(c.kind, player, 1));
             c.art().setTransformation(artTransform(c.kind, yaw, c.kind.held() || c.kind.headwear() || c.kind == Kind.SHIELD ? player.getXRot() : 0, 0));
@@ -593,7 +627,7 @@ public final class BrushPowers {
             for (Part part : c.parts) fight(c, part, time);
         }
         if (c.kind.flight()) player.resetFallDistance();
-        if (!c.kind.structure() && c.kind != Kind.FIGHTER && c.kind != Kind.TANK)
+        if (!c.kind.structure() && !c.kind.footwear() && c.kind != Kind.FIGHTER && c.kind != Kind.TANK)
             placeBody(c.body(), c.kind, c.art().position());
         if (time % 10 == 0) {
             for (Mob enemy : c.level.getEntitiesOfClass(Mob.class, c.body().getBoundingBox().inflate(3))) {
@@ -606,7 +640,7 @@ public final class BrushPowers {
     }
 
     public static boolean followsOwner(Kind kind) {
-        return kind.flight() || kind.waterRide() || kind.headwear() || kind == Kind.SHIELD || kind == Kind.DISGUISE || kind.held();
+        return kind.flight() || kind.waterRide() || kind.headwear() || kind.footwear() || kind == Kind.SHIELD || kind == Kind.DISGUISE || kind.held();
     }
 
     public static Vec3 attachedPosition(Kind kind, Player owner, float partial) {
@@ -614,7 +648,7 @@ public final class BrushPowers {
         float yaw = owner.getViewYRot(partial);
         if (kind == Kind.FLIGHT || kind.waterRide()) return feet.add(0, -.10, 0);
         if (kind == Kind.JETPACK) return feet.add(0, .77, 0).subtract(Vec3.directionFromRotation(0, yaw).scale(.32));
-        if (kind == Kind.HAT) return owner.getEyePosition(partial).add(0, .19, 0);
+        if (kind.hat()) return owner.getEyePosition(partial).add(0, .19, 0);
         if (kind == Kind.MASK || kind == Kind.SCUBA)
             return owner.getEyePosition(partial).add(owner.getViewVector(partial).scale(.28)).add(0, -.22, 0);
         if (kind == Kind.SHIELD) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
@@ -625,6 +659,12 @@ public final class BrushPowers {
                 .add(owner.getViewVector(partial).scale(.55));
         }
         return feet;
+    }
+
+    public static Vec3 footPosition(Player owner, float partial, int side) {
+        float yaw = owner.getViewYRot(partial);
+        return owner.getPosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.17 * side))
+            .add(Vec3.directionFromRotation(0, yaw).scale(.09)).add(0, -.04, 0);
     }
 
     private static boolean onBouncePad(Creation c, Player p) {

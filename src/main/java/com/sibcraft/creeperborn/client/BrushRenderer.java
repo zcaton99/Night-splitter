@@ -54,7 +54,7 @@ public final class BrushRenderer {
 
     enum Weapon { SWORD, SEMI_AUTO, AUTO }
 
-    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic) {}
+    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic, int foot) {}
 
     private static Attachment attachment(String descriptor) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return null;
@@ -62,7 +62,10 @@ public final class BrushRenderer {
         if (parts.length < 5) return null;
         try {
             var kind = BrushDrawing.Kind.valueOf(parts[1]);
-            return BrushPowers.followsOwner(kind) ? new Attachment(kind, UUID.fromString(parts[4]), parts.length == 6 && parts[5].equals("auto")) : null;
+            if (!BrushPowers.followsOwner(kind)) return null;
+            String option = parts.length == 6 ? parts[5] : "";
+            return new Attachment(kind, UUID.fromString(parts[4]), option.equals("auto"),
+                option.equals("left") ? -1 : option.equals("right") ? 1 : 0);
         } catch (IllegalArgumentException ignored) {
             return null;
         }
@@ -86,7 +89,8 @@ public final class BrushRenderer {
         var player = client.level.getPlayerByUUID(data.owner);
         if (player == null) return;
         if (data.kind.waterRide() && !(player.getVehicle() instanceof AbstractBoat)) return;
-        var at = BrushPowers.attachedPosition(data.kind, player, partial);
+        var at = data.kind.footwear() ? BrushPowers.footPosition(player, partial, data.foot)
+            : BrushPowers.attachedPosition(data.kind, player, partial);
         state.x = at.x;
         state.y = at.y;
         state.z = at.z;
@@ -110,7 +114,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK, HAT, MASK, SCUBA -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA, SHOES, FLYING_SHOES -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }
