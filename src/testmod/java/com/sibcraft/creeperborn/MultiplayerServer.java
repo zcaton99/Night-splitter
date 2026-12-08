@@ -41,7 +41,14 @@ public final class MultiplayerServer implements ModInitializer {
  }
  private void celestial(ServerPlayer p,String f){check(CelestialPowers.consume(p,Relics.celestialFruit(f),f),"Native player consumes "+f);CelestialPowers.grant(p,f,3);}
  private double error(ServerPlayer p){var q=samples.get(p.getUUID());return p.position().distanceTo(new Vec3(q.x(),q.y(),q.z()));}
- private void run(){ticks++;age++;if(stage==9&&age>60&&completed.size()==2){var stop=server;server=null;stop.halt(false);return;}if(stage==9&&age>600)throw new AssertionError("Native clients did not acknowledge completion");if(ticks>7200)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
+ private void run(){ticks++;age++;
+  if(stage==9){
+   if(age>60&&completed.size()==2){var stop=server;server=null;stop.halt(false);return;}
+   if(age>600)throw new AssertionError("Native clients did not acknowledge completion");
+   return;
+  }
+  if(ticks>7200)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);
+  ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
   if(stage==0){if(a==null||b==null||!ServerPlayNetworking.canSend(a,MultiplayerProbe.TYPE)||!ServerPlayNetworking.canSend(b,MultiplayerProbe.TYPE))return;var l=server.overworld();for(int x=-4;x<=3;x++)for(int z=-2;z<=8;z++)l.setChunkForced(x,z,true);for(int x=-20;x<=20;x++)for(int z=-10;z<=30;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);if(!brushAuditStarted){
       brushAuditStarted=true;
       place(a,-3.5,.5);place(b,-1.5,1.5);
@@ -219,7 +226,6 @@ public final class MultiplayerServer implements ModInitializer {
     command(a,b,0);return;
   }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
-  if(stage==9&&age>60&&completed.size()==2){server=null;a.level().getServer().halt(false);}
  }
  private void nextWild(ServerPlayer a,ServerPlayer b,int next){
    WildForm form=WildForm.values()[next-43];
