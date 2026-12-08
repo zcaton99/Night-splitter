@@ -106,7 +106,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, SWORD, FLIGHT -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, FLIGHT, JETPACK -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }
@@ -131,11 +131,12 @@ public final class BrushRenderer {
         try { pixels = Base64.getUrlDecoder().decode(descriptor.substring(second + 1, endOfArt)); }
         catch (IllegalArgumentException ignored) { return List.of(); }
         String kind = descriptor.substring(BrushPowers.ART_PREFIX.length(), first);
-        boolean horizontal = kind.equals("BOARD") || kind.equals("BOOST_BOARD") || kind.equals("FLIGHT") || kind.equals("TRAMPOLINE");
+
         BrushDrawing.Bounds b = new BrushDrawing("", pixels).bounds();
         BrushDrawing.Kind drawingKind;
         try { drawingKind = BrushDrawing.Kind.valueOf(kind); }
         catch (IllegalArgumentException ignored) { return List.of(); }
+        boolean horizontal = drawingKind.horizontal();
         var scale = pixelScale(drawingKind, b);
         float xSize = scale.x, ySize = scale.y;
         float centerX = b.width() * xSize / 2, centerY = b.height() * ySize / 2;

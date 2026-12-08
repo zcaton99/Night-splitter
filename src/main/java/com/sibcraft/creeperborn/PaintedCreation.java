@@ -37,6 +37,8 @@ public final class PaintedCreation extends PathfinderMob {
     private static final EntityDataAccessor<Float> HEIGHT = SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> BARRIER_AXIS =
         SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> COLLISION_DEPTH =
+        SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.FLOAT);
     private Player painter;
 
     private PaintedCreation(EntityType<? extends PaintedCreation> type, Level level) {
@@ -63,6 +65,11 @@ public final class PaintedCreation extends PathfinderMob {
     Player painter() { return painter; }
 
     void enableBarrier(boolean spanX) {
+        enablePlatform(spanX, .36f);
+    }
+
+    void enablePlatform(boolean spanX, float depth) {
+        entityData.set(COLLISION_DEPTH, depth);
         entityData.set(BARRIER_AXIS, spanX ? 1 : 2);
     }
 
@@ -70,8 +77,8 @@ public final class PaintedCreation extends PathfinderMob {
     protected AABB makeBoundingBox(Vec3 pos) {
         int axis = entityData.get(BARRIER_AXIS);
         if (axis == 0) return super.makeBoundingBox(pos);
-        double halfX = axis == 1 ? getBbWidth() / 2.0 : .18;
-        double halfZ = axis == 2 ? getBbWidth() / 2.0 : .18;
+        double halfX = axis == 1 ? getBbWidth() / 2.0 : entityData.get(COLLISION_DEPTH) / 2.0;
+        double halfZ = axis == 2 ? getBbWidth() / 2.0 : entityData.get(COLLISION_DEPTH) / 2.0;
         return new AABB(pos.x - halfX, pos.y, pos.z - halfZ, pos.x + halfX, pos.y + getBbHeight(), pos.z + halfZ);
     }
 
@@ -89,13 +96,13 @@ public final class PaintedCreation extends PathfinderMob {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(WIDTH, 1f).define(HEIGHT, 1f).define(BARRIER_AXIS, 0);
+        builder.define(WIDTH, 1f).define(HEIGHT, 1f).define(BARRIER_AXIS, 0).define(COLLISION_DEPTH, .36f);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key == WIDTH || key == HEIGHT || key == BARRIER_AXIS) refreshDimensions();
+        if (key == WIDTH || key == HEIGHT || key == BARRIER_AXIS || key == COLLISION_DEPTH) refreshDimensions();
     }
 
     @Override

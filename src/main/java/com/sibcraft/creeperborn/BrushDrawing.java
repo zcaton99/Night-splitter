@@ -25,17 +25,20 @@ public record BrushDrawing(String name, byte[] pixels) {
         ByteBufCodecs.byteArray(PIXELS), BrushDrawing::pixels, BrushDrawing::new);
 
     public enum Kind {
-        LADDER("Climbable ladder"), STAIRS("Climbable stairs"), BOARD("Water ride"),
-        BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), FIGHTER("Paint fighter"),
+        LADDER("Climbable ladder"), STAIRS("Walkable stairs"), BRIDGE("Walkable bridge"), BOARD("Water ride"),
+        BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), JETPACK("Worn jetpack"), FIGHTER("Paint fighter"),
         TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
         WALL("Solid wall"), FENCE("Solid fence"),
-        BLASTER("Held laser"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
+        BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
         public boolean barrier() { return this == WALL || this == FENCE; }
-        public boolean held() { return this == BLASTER || this == SWORD; }
+        public boolean held() { return ranged() || this == SWORD; }
+        public boolean ranged() { return this == BLASTER || this == GUN; }
+        public boolean structure() { return this == BRIDGE || this == STAIRS; }
         public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
-        public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE; }
+        public boolean flight() { return this == FLIGHT || this == JETPACK; }
+        public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE || structure(); }
 
         public final String label;
         Kind(String label) { this.label = label; }
@@ -118,12 +121,14 @@ public record BrushDrawing(String name, byte[] pixels) {
         Set<String> words = words();
         if (any(words, "disguise", "costume", "mask")) return Kind.DISGUISE;
         if (words.contains("ladder")) return Kind.LADDER;
+        if (any(words, "bridge", "footbridge", "walkway")) return Kind.BRIDGE;
         if (any(words, "stairs", "staircase", "steps")) return Kind.STAIRS;
         if (any(words, "trampoline", "bounce", "springboard")) return Kind.TRAMPOLINE;
         if (words.contains("shield")) return Kind.SHIELD;
         if (words.contains("fence")) return Kind.FENCE;
         if (any(words, "wall", "barrier", "barricade")) return Kind.WALL;
         if (words.contains("tank")) return Kind.TANK;
+        if (words.contains("jetpack") || words.contains("jet") && words.contains("pack")) return Kind.JETPACK;
         if (any(words, "airplane", "plane", "glider", "jet")) return Kind.FLIGHT;
         if (any(words, "surfboard", "board", "raft", "boat")) {
             if (any(words, "flying", "fly", "hover", "flight", "airborne")) return Kind.FLIGHT;
@@ -131,12 +136,62 @@ public record BrushDrawing(String name, byte[] pixels) {
             return Kind.BOARD;
         }
         if (any(words, "sword", "blade", "katana")) return Kind.SWORD;
-        if (any(words, "laser", "blaster", "gun")) return Kind.BLASTER;
+        if (words.contains("laser")) return Kind.BLASTER;
+        if (any(words, "gun", "blaster", "pistol", "rifle")) return Kind.GUN;
         if (any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
                 "combat", "companion", "guard", "guardian")) return Kind.FIGHTER;
         if (any(words, "flying", "fly", "hover", "flight", "airborne")
                 || words.contains("magic") && any(words, "rug", "carpet", "mat")) return Kind.FLIGHT;
         return Kind.SCULPTURE;
+    }
+
+    public java.util.List<BrushDrawing> fighterPieces() {
+        if (kind() != Kind.FIGHTER) return java.util.List.of(this);
+        var components = new java.util.ArrayList<java.util.List<Integer>>();
+        boolean[] seen = new boolean[PIXELS];
+        for (int start = 0; start < PIXELS; start++) {
+            if (pixels[start] == 0 || seen[start]) continue;
+            var group = new java.util.ArrayList<Integer>();
+            group.add(start);
+            seen[start] = true;
+            for (int i = 0; i < group.size(); i++) {
+                int at = group.get(i), x = at % SIZE, y = at / SIZE;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    int col = x + dx, row = y + dy;
+                    if (col < 0 || col >= SIZE || row < 0 || row >= SIZE) continue;
+                    int next = row * SIZE + col;
+                    if (pixels[next] != 0 && !seen[next]) {
+                        seen[next] = true;
+                        group.add(next);
+                    }
+                }
+            }
+            components.add(group);
+        }
+        var figures = components.stream().filter(group -> group.size() >= 4)
+            .sorted(java.util.Comparator.<java.util.List<Integer>>comparingInt(java.util.List::size).reversed())
+            .limit(4).toList();
+        if (figures.size() < 2) return java.util.List.of(this);
+        var separated = new java.util.ArrayList<BrushDrawing>();
+        for (var figure : figures) {
+            byte[] ink = new byte[PIXELS];
+            for (int at : figure) ink[at] = pixels[at];
+            separated.add(new BrushDrawing(name, ink));
+        }
+        // Detached marks, like eyes, stay with the nearest full figure.
+        for (var group : components) {
+            if (figures.contains(group)) continue;
+            int nearest = 0, distance = Integer.MAX_VALUE;
+            for (int k = 0; k < figures.size(); k++) {
+                for (int a : group) for (int b : figures.get(k)) {
+                    int dx = a % SIZE - b % SIZE, dy = a / SIZE - b / SIZE;
+                    int d = dx * dx + dy * dy;
+                    if (d < distance) { distance = d; nearest = k; }
+                }
+            }
+            for (int at : group) separated.get(nearest).pixels[at] = pixels[at];
+        }
+        return java.util.List.copyOf(separated);
     }
 
     /** Board diagrams face the top of the canvas. A separate color at the tail represents propulsion. */

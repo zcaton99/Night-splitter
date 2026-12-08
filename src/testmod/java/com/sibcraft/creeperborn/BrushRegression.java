@@ -210,6 +210,10 @@ final class BrushRegression {
             victim.snapTo(x + .5, y, z + 2.8, 0, 0);
             level.addFreshEntity(victim);
             BrushPowers.useWeapon(owner, false);
+            if (effects[i].contains("blaster")) {
+                check(victim.getHealth() == victim.getMaxHealth(), "Plain blaster fires a traveling shot");
+                BrushPowers.tickPellets();
+            }
             check(victim.getHealth() < victim.getMaxHealth(), effects[i] + " damages the target");
             boolean effectApplied = switch (i) {
                 case 0 -> victim.hasEffect(MobEffects.POISON);
@@ -302,6 +306,82 @@ final class BrushRegression {
             "A hostile mob can break the fence into ink");
         check(level.getBlockState(fenceCell).isAir(), "The painted barrier leaves the world blocks untouched");
         walker.discard();
+        byte[] cats = new byte[BrushDrawing.PIXELS];
+        for (int row = 8; row <= 11; row++) for (int col = 2; col <= 6; col++) {
+            cats[row * BrushDrawing.SIZE + col] = 1;
+            cats[row * BrushDrawing.SIZE + col + 12] = 4;
+        }
+        BrushDrawing pack = new BrushDrawing("Attack cats", cats);
+        check(pack.fighterPieces().size() == 2, "A blank gap separates two fighter silhouettes");
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, pack).isEmpty(), "Save two cats in one sketch");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("2 paint fighters"), "Two sketches each get their own body");
+        var catsInWorld = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(8));
+        check(catsInWorld.size() == 2 && catsInWorld.getFirst().distanceToSqr(catsInWorld.getLast()) > 1,
+            "Cats spawn apart, side by side");
+        var firstPrey = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        var otherPrey = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        firstPrey.snapTo(arenaX - 2.5, y, z + 5, 0, 0);
+        otherPrey.snapTo(arenaX + 3.5, y, z + 5, 0, 0);
+        level.addFreshEntity(firstPrey);
+        level.addFreshEntity(otherPrey);
+        for (int i = 0; i < 12; i++) {
+            clock(level, 1);
+            BrushPowers.tickPlayer(owner);
+        }
+        check(catsInWorld.getFirst().getTarget() != null && catsInWorld.getLast().getTarget() != null
+                && catsInWorld.getFirst().getTarget() != catsInWorld.getLast().getTarget(),
+            "The painted cats prefer separate hostile targets when both are available");
+        firstPrey.discard();
+        for (int i = 0; i < 12; i++) {
+            clock(level, 1);
+            BrushPowers.tickPlayer(owner);
+        }
+        check(catsInWorld.stream().allMatch(cat -> cat.getTarget() == otherPrey),
+            "Both painted cats can focus on the last hostile target");
+        check(catsInWorld.getFirst().hurtServer(level, otherPrey.damageSources().mobAttack(otherPrey), 100)
+            && catsInWorld.getFirst().isRemoved() && catsInWorld.getLast().isAlive(), "A cat can shatter while its companion survives");
+        otherPrey.discard();
+        BrushPowers.summon(owner, 2);
+
+        int buildX = arenaX + 13;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = 0; dz <= 12; dz++) {
+            for (int dy = -1; dy <= 5; dy++) level.setBlockAndUpdate(new BlockPos(buildX + dx, y + dy, z + dz),
+                dy == -1 && (dz < 2 || dz > 5) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        }
+        owner.snapTo(buildX + .5, y, z + 1.5, 0, 0);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Bridge", ladder().pixels())).isEmpty(),
+            "Save a bridge");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Walkable bridge"), "Bridge spans a gap between solid ground");
+        var traveler = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        traveler.snapTo(buildX + .5, y + .2, z + 3.5, 0, 0);
+        level.addFreshEntity(traveler);
+        traveler.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -.6, 0));
+        check(traveler.getY() >= y - .01 && level.getBlockState(new BlockPos(buildX, y - 1, z + 3)).isAir(),
+            "Bridge supports a mob over open air without filling the gap with blocks");
+        traveler.discard();
+        BrushPowers.summon(owner, 2);
+        for (int dz = 2; dz <= 5; dz++)
+            level.setBlockAndUpdate(new BlockPos(buildX, y - 1, z + dz), Blocks.STONE.defaultBlockState());
+        for (int dz = 7; dz <= 10; dz++) for (int dy = 0; dy <= 1; dy++)
+            level.setBlockAndUpdate(new BlockPos(buildX, y + dy, z + dz), Blocks.STONE.defaultBlockState());
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Stairs", ladder().pixels())).isEmpty(),
+            "Save stairs");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Walkable stairs"), "Stairs rise from the ground to the wall ledge");
+        var stairs = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(10))
+            .stream().map(PaintedCreation::getBoundingBox).sorted(java.util.Comparator.comparingDouble(box -> box.maxY)).toList();
+        check(stairs.size() == 4 && Math.abs(stairs.getFirst().maxY - y - .5) < .02
+                && Math.abs(stairs.getLast().maxY - y - 2) < .02 && stairs.getFirst().minZ < stairs.getLast().minZ,
+            "Four walkable half-steps connect to a two-block ledge");
+        BrushPowers.summon(owner, 2);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Jet pack", ladder().pixels())).isEmpty(),
+            "Save a wearable jetpack");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Worn jetpack") && owner.getAbilities().flying
+                && BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
+            "Jetpack grants flight and anchors behind the owner");
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();
