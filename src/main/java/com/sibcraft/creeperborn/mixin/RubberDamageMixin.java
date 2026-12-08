@@ -43,6 +43,7 @@ public abstract class RubberDamageMixin {
     private float creeperborn$rubberDamage(float amount,ServerLevel level,DamageSource source,float original){
         if((Object)this instanceof Player climate&&com.sibcraft.creeperborn.ClimatePowers.piercing(climate,source))return com.sibcraft.creeperborn.ClimatePowers.damage(climate,source,amount);
         if((Object)this instanceof Player gas)amount=com.sibcraft.creeperborn.GasPowers.damage(gas,source,amount);
+        if((Object)this instanceof Player brush)amount=com.sibcraft.creeperborn.BrushPowers.damage(brush,source,amount);
         if((Object)this instanceof Player wild)amount=com.sibcraft.creeperborn.WildPowers.damage(wild,source,amount);
         if((Object)this instanceof Player zoan)amount=com.sibcraft.creeperborn.ZoanPowers.damage(zoan,source,amount);
         if((Object)this instanceof Player luffy)amount=com.sibcraft.creeperborn.LuffyPowers.damage(luffy,source,amount);

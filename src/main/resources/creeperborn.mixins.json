@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "TemporaryRockMixin",
+    "BrushBoatMixin",
     "HolyBagItemMixin",
     "DragonHeadDisplayAccessor",
     "NatureEyesMixin",
@@ -41,6 +42,7 @@
   "client": [
     "PunchRenderStateMixin",
     "PunchDisplayRendererMixin",
+    "BrushBoardRendererMixin",
     "DoorHudMixin",
     "DoorGhostMixin",
     "PhoenixAvatarMixin",

@@ -18,7 +18,7 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
     private static void check(boolean value,String text){if(!value)throw new AssertionError(text);System.out.println("ENDGAME_CHECK: "+text);}
     private static Player player(ServerLevel level){return new Player(level,new GameProfile(UUID.randomUUID(),"NationTest")){@Override public GameType gameMode(){return GameType.SURVIVAL;}};}
     private static boolean eat(Player p,String f){var item=Relics.fruit(f);return switch(f){
-        case "wild"->WildPowers.consume(p,item);case "gas"->GasPowers.consume(p,item);case "time"->TimePowers.consume(p,item);case "fox","axolotl"->ZoanPowers.consume(p,item,f);
+        case "brush"->BrushPowers.consume(p,item);case "wild"->WildPowers.consume(p,item);case "gas"->GasPowers.consume(p,item);case "time"->TimePowers.consume(p,item);case "fox","axolotl"->ZoanPowers.consume(p,item,f);
         case "rubber"->Rubber.consume(p,item);case "door"->DoorFruit.consume(p,item);case "phoenix"->Phoenix.consume(p,item);case "lightning"->Lightning.consume(p,item);case "dark"->Dark.consume(p,item);case "op"->Op.consume(p,item);case "gravity"->Gravity.consume(p,item);case "string"->StringFruit.consume(p,item);case "paw"->Paw.consume(p,item);case "tremor"->Tremor.consume(p,item);
         case "love","sand"->PairPowers.consume(p,item,f);case "ice","magma"->ClimatePowers.consume(p,item,f);case "azure"->Azure.consume(p,item);case "tree","petal"->NaturePowers.consume(p,item,f);case "glint","straw","flame","buddha"->CelestialPowers.consume(p,item,f);default->false;};}
     static void run(MinecraftServer server){

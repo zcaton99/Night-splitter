@@ -27,6 +27,8 @@ public final class PlayerReset {
         Creeperborn.ABILITIES.forget(p);Mastery.forget(p);FlightReconciliation.forget(p.getUUID());
         GasPowers.resetGrace(p);Azure.resetGrace(p);Paw.resetGrace(p);Tremor.resetGrace(p);NaturePowers.resetGrace(p);
         CelestialPowers.resetGrace(p);PairPowers.resetGrace(p);ClimatePowers.resetGrace(p);Phoenix.resetGrace(p);
+        BrushPowers.forget(p);
+        BrushBook.reset(p);
         HolyBag.reset(p);
         for(String fruit:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(fruit)))FruitClaims.setOwner(fruit,null);
         for(String tag:Set.copyOf(p.entityTags()))if(tag.startsWith("cb_"))p.removeTag(tag);

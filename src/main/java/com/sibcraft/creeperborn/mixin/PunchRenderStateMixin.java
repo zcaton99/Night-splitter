@@ -7,7 +7,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(BlockDisplayEntityRenderState.class)
-public abstract class PunchRenderStateMixin implements PunchVisualState,com.sibcraft.creeperborn.client.BoltVisualState {
+public abstract class PunchRenderStateMixin implements com.sibcraft.creeperborn.client.BrushRenderer.State, PunchVisualState,com.sibcraft.creeperborn.client.BoltVisualState {
+    @Unique private String creeperborn$brushArt;
+    public void creeperborn$brushArt(String art) { creeperborn$brushArt = art; }
+    public String creeperborn$brushArt() { return creeperborn$brushArt; }
     @Unique private int creeperborn$gasKind;
     public int creeperborn$gasKind(){return creeperborn$gasKind;}public void creeperborn$gasKind(int value){creeperborn$gasKind=value;}
     @Unique private com.sibcraft.creeperborn.client.TimeRenderer.Data creeperborn$time;
