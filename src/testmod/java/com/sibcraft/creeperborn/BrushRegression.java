@@ -1,0 +1,108 @@
+package com.sibcraft.creeperborn;
+
+import com.mojang.authlib.GameProfile;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ServerLevelData;
+
+final class BrushRegression {
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+        System.out.println("BRUSH_CHECK " + message);
+    }
+
+    private static Player player(ServerLevel level) {
+        return new Player(level, new GameProfile(UUID.randomUUID(), "BrushTest")) {
+            @Override public GameType gameMode() { return GameType.SURVIVAL; }
+        };
+    }
+
+    static BrushDrawing ladder() {
+        byte[] pixels = new byte[BrushDrawing.PIXELS];
+        for (int y = 3; y < 21; y++) for (int x = 8; x <= 15; x++) {
+            if (x == 8 || x == 15 || y % 4 == 3) pixels[y * BrushDrawing.SIZE + x] = 4;
+        }
+        return new BrushDrawing("Gold ladder", pixels);
+    }
+
+    static BrushDrawing board(String name, boolean propulsion) {
+        byte[] pixels = new byte[BrushDrawing.PIXELS];
+        for (int y = 3; y < 19; y++) for (int x = 9; x < 15; x++) pixels[y * BrushDrawing.SIZE + x] = 5;
+        if (propulsion) for (int y = 16; y < 20; y++) for (int x = 10; x < 14; x++) pixels[y * BrushDrawing.SIZE + x] = 4;
+        return new BrushDrawing(name, pixels);
+    }
+
+    private static void save(Player p, BrushDrawing drawing) {
+        check(BrushBook.save(p, BrushBook.get(p).revision(), -1, drawing).isEmpty(), "Saves " + drawing.name());
+    }
+
+    private static void clock(ServerLevel level, int ticks) {
+        ((ServerLevelData)level.getLevelData()).setGameTime(level.getGameTime() + ticks);
+    }
+
+    static void run(ServerLevel level) {
+        Player owner = player(level), sibling = player(level);
+        int x = 6, y = 141, z = 6;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -2; dz <= 11; dz++) {
+            level.setBlockAndUpdate(new BlockPos(x + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());
+            for (int h = 0; h <= 10; h++) level.setBlockAndUpdate(new BlockPos(x + dx, y + h, z + dz), Blocks.AIR.defaultBlockState());
+        }
+        for (int h = 0; h < 9; h++) level.setBlockAndUpdate(new BlockPos(x, y + h, z + 3), Blocks.STONE.defaultBlockState());
+        owner.snapTo(x + .5, y, z + .5, 0, 0);
+        sibling.snapTo(x + 1.5, y, z + .5, 0, 0);
+        check(BrushPowers.consume(owner, Relics.brushFruit()) && !BrushPowers.consume(sibling, Relics.brushFruit()), "Brush is the 27th unique world fruit");
+        check(CombatNetwork.selection(owner) == BrushPowers.SELECTION && !BrushPowers.canEdit(sibling), "Brush selection owns its input and editing route");
+        check(BrushDrawing.capacity(1) == 2 && BrushDrawing.capacity(2) == 4 && BrushDrawing.capacity(3) == 8, "Mastery allows 2, 4 and 8 saved creations");
+        check(BrushDrawing.colors(1) < BrushDrawing.colors(2) && BrushDrawing.colors(2) < BrushDrawing.colors(3), "Palette expands at each tier");
+        check(board("flying surfboard", false).kind() == BrushDrawing.Kind.BOARD
+            && board("fast fan surfboard", true).kind() == BrushDrawing.Kind.BOOST_BOARD
+            && board("flying rocket surfboard", true).kind() == BrushDrawing.Kind.FLIGHT,
+            "Description and a painted tail accent distinguish water, boost and flight");
+        check(ladder().detail() > new BrushDrawing("Ladder", new byte[BrushDrawing.PIXELS]).detail(), "Functional strokes earn detail");
+        save(owner, ladder());
+        save(owner, board("Surfboard", false));
+        check(!BrushBook.save(owner, 0, 0, ladder()).isEmpty() &&
+              BrushBook.save(owner, BrushBook.get(owner).revision(), -1, ladder()).contains("full"), "Old edits and a third drawing at tier one are rejected");
+        check(BrushPowers.summon(owner, 0).contains("Climbable ladder"), "Saved ladder takes shape against a real wall");
+        sibling.snapTo(x + .5, y + 2, z + 2.66, 0, 0);
+        check(sibling.onClimbable(), "A sibling can use the same painted ladder");
+        check(level.getBlockState(new BlockPos(x, y + 2, z + 2)).isAir(), "The ladder never edits the wall or adjacent air");
+        check(BrushPowers.summon(owner, 0).contains("put away") && !sibling.onClimbable(), "Reusing the summon binding removes the ladder");
+
+        BrushPowers.grant(owner, 2);
+        save(owner, board("Fast fan surfboard", true));
+        save(owner, board("Flying rocket surfboard", true));
+        check(BrushBook.get(owner).slots().equals(List.of(0, 1, 2, 3)), "All four summon bindings can be equipped");
+        int revision = BrushBook.get(owner).revision();
+        check(BrushBook.equip(owner, revision, 2, 0).isEmpty(), "Wheel changes any binding without deleting its earlier drawing");
+        check(BrushBook.save(owner, revision + 1, 0, ladder()).isEmpty(), "Overwriting a saved drawing preserves its bindings");
+        BrushPowers.grant(owner, 3);
+        for (String name : List.of("Painted tank", "Paint fighter", "Coral shield", "Sheep disguise")) {
+            save(owner, new BrushDrawing(name, ladder().pixels()));
+        }
+        check(BrushBook.get(owner).drawings().size() == 8, "Full mastery persists eight drawings");
+        FruitClaims.load(level.getServer());
+        BrushBook.load(level.getServer());
+        check(BrushPowers.unlocked(owner) && BrushBook.get(owner).slots().equals(List.of(0, 1, 0, 3))
+              && BrushBook.get(owner).drawings().get(3).kind() == BrushDrawing.Kind.FLIGHT, "Palette art, key bindings and ownership survive a world-ledger reload");
+
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 3).contains("Flying ride") && owner.getAbilities().flying, "Rocket board grants usable flight");
+        owner.removeTag("cb_mode_fruit");
+        BrushPowers.tickPlayer(owner);
+        check(!owner.getAbilities().mayfly && !owner.getAbilities().flying, "Switching powers removes Brush flight");
+        check(level.getEntitiesOfClass(Display.BlockDisplay.class, owner.getBoundingBox().inflate(12)).stream()
+                 .noneMatch(e -> e.getCustomName() != null && e.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX)),
+            "Finished creations leave no display entities");
+        PlayerReset.apply(owner);
+        check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
+        owner.discard();
+        sibling.discard();
+    }
+}

@@ -110,6 +110,14 @@ public final class ClientSmoke implements ClientModInitializer{
                     if (!pawBefore.equals(pawPoses.last().pose())) throw new AssertionError("Ice/Magma pose leak");
                 }
                 if(parts[0]!=223)throw new AssertionError("Legacy model submissions changed: "+parts[0]);
+                var paint = BrushRegression.board("flying surfboard", true);
+                var brushState = (com.sibcraft.creeperborn.client.BrushRenderer.State)boltState;
+                brushState.creeperborn$brushArt(BrushPowers.ART_PREFIX + "FLIGHT|0|" +
+                    java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(paint.pixels()));
+                int brushStart = parts[0];
+                if (!com.sibcraft.creeperborn.client.BrushRenderer.submit(brushState.creeperborn$brushArt(), pawPoses, nodes)
+                    || parts[0] - brushStart != 2 || !pawBefore.equals(pawPoses.last().pose()))
+                    throw new AssertionError("Brush renders the two painted pigments without changing the caller pose");
                 com.sibcraft.creeperborn.client.FireRenderer.validate();
                 for(int frame:new int[]{0,3,6,9,11}){com.sibcraft.creeperborn.client.FireRenderer.submit(16,frame,pawPoses,nodes);if(!pawBefore.equals(pawPoses.last().pose()))throw new AssertionError("Fireball leaked a pose");}
                 ((com.sibcraft.creeperborn.client.BoltVisualState)boltState).creeperborn$fireKind(1);((com.sibcraft.creeperborn.client.BoltVisualState)boltState).creeperborn$fireballLength(16);

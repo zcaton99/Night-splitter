@@ -213,7 +213,7 @@ public final class BrushPowers {
     private static Display.BlockDisplay createArt(ServerLevel level, BrushDrawing painting, Kind kind, Vec3 at, float yaw, int height) {
         var art = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
         if (art == null) return null;
-        art.setBlockState(Blocks.WHITE_CONCRETE.defaultBlockState());
+        art.setBlockState(Blocks.STONE.defaultBlockState());
         art.setCustomName(Component.literal(ART_PREFIX + kind.name() + "|" + height + "|" +
             Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels())));
         art.setCustomNameVisible(false);

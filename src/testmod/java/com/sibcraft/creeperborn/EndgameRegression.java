@@ -120,9 +120,10 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
                 "R remembers " + element.title + " after selecting " + fruit);
         }
         owner.hurtServer(l,l.damageSources().genericKill(),10000);
-        check(!owner.isAlive()&&HolyBag.unlocked(owner)&&Dark.FRUITS.stream().allMatch(fruit->owner.getUUID().equals(FruitClaims.owner(fruit))),"Actual player death retains all 26 fruit claims");
+        check(!owner.isAlive()&&HolyBag.unlocked(owner)&&Dark.FRUITS.stream().allMatch(fruit->owner.getUUID().equals(FruitClaims.owner(fruit))),"Actual player death retains all 27 fruit claims");
         for(String fruit:Dark.FRUITS)FruitClaims.setOwner(fruit,null);
         all.forEach(Entity::discard);ThreeHeadedDragon.clear();ThreeHeadedDragon.load(server);
+        BrushRegression.run(l);
         HotfixRegression.run(server);System.out.println("CREEPERBORN_ENDGAME_REGRESSION_PASSED");
     }
 }

@@ -19,7 +19,7 @@ public final class MultiplayerServer implements ModInitializer {
  private final List<net.minecraft.world.entity.monster.Creeper> badgeCreepers=new ArrayList<>();
  private net.minecraft.world.entity.monster.zombie.Zombie distantHoundTarget;
  private net.minecraft.world.entity.Entity luffyBoat;private float dragonOpeningHealth;private int resetXp;
- private boolean wildAuditStarted,luffyChestOpened,luffyFurnaceOpened,chunkAuditStarted,gasAuditStarted,gasExposureChecked,gasIgnited,gasBlastChecked;
+ private boolean brushAuditStarted,wildAuditStarted,luffyChestOpened,luffyFurnaceOpened,chunkAuditStarted,gasAuditStarted,gasExposureChecked,gasIgnited,gasBlastChecked;
  private final Set<UUID> completed=new HashSet<>();
  private final Map<UUID,MultiplayerProbe> samples=new HashMap<>();private final List<String> passed=new ArrayList<>();private final List<Double> durations=new ArrayList<>();private int hammerLockedTicks;private double hammerDrift;private double flightError,dragonError,hammerRootZ,timeReturnHealth;
  public void onInitialize(){if(!Boolean.getBoolean("creeperborn.multiplayer"))return;PayloadTypeRegistry.clientboundPlay().register(MultiplayerProbe.TYPE,MultiplayerProbe.CODEC);PayloadTypeRegistry.serverboundPlay().register(MultiplayerProbe.TYPE,MultiplayerProbe.CODEC);
@@ -42,7 +42,13 @@ public final class MultiplayerServer implements ModInitializer {
  private void celestial(ServerPlayer p,String f){check(CelestialPowers.consume(p,Relics.celestialFruit(f),f),"Native player consumes "+f);CelestialPowers.grant(p,f,3);}
  private double error(ServerPlayer p){var q=samples.get(p.getUUID());return p.position().distanceTo(new Vec3(q.x(),q.y(),q.z()));}
  private void run(){ticks++;age++;if(stage==9&&age>60&&completed.size()==2){var stop=server;server=null;stop.halt(false);return;}if(stage==9&&age>600)throw new AssertionError("Native clients did not acknowledge completion");if(ticks>7200)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
-  if(stage==0){if(a==null||b==null||!ServerPlayNetworking.canSend(a,MultiplayerProbe.TYPE)||!ServerPlayNetworking.canSend(b,MultiplayerProbe.TYPE))return;var l=server.overworld();for(int x=-4;x<=3;x++)for(int z=-2;z<=8;z++)l.setChunkForced(x,z,true);for(int x=-20;x<=20;x++)for(int z=-10;z<=30;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);if(!wildAuditStarted){
+  if(stage==0){if(a==null||b==null||!ServerPlayNetworking.canSend(a,MultiplayerProbe.TYPE)||!ServerPlayNetworking.canSend(b,MultiplayerProbe.TYPE))return;var l=server.overworld();for(int x=-4;x<=3;x++)for(int z=-2;z<=8;z++)l.setChunkForced(x,z,true);for(int x=-20;x<=20;x++)for(int z=-10;z<=30;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);if(!brushAuditStarted){
+      brushAuditStarted=true;
+      place(a,-3.5,.5);place(b,-1.5,1.5);
+      for(int y=121;y<131;y++)l.setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.STONE.defaultBlockState());
+      check(BrushPowers.consume(a,Relics.brushFruit()),"The native Brush client claims fruit 27");
+      command(a,b,51);return;
+    }if(!wildAuditStarted){
       wildAuditStarted=true;
       for(int x=-41;x<=-27;x++)for(int z=-5;z<=24;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);
       check(WildPowers.consume(a,Relics.wildFruit()),"Native player eats Wild-Wild");
@@ -200,6 +206,15 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==42&&!gasIgnited&&age>=110){check(GasPowers.cast(a,2,0).contains("Combustion")&&GasPowers.cloudCount(a)>0,"Native C tap telegraphs Combustion before consuming clouds");gasIgnited=true;}
   if(stage==42&&!gasBlastChecked&&age>=140){check(GasPowers.cloudCount(a)==0,"Native Combustion consumes all marked clouds");gasBlastChecked=true;}
   if(stage==42&&reports(330)){check(gasExposureChecked&&gasBlastChecked&&GasPowers.body(a)&&a.getZ()>64&&error(a)<1.5,"Native Gas Body flies beyond its original chunk view and settles within 1.5 blocks: "+a.position());check(HolyBag.consume(a,Relics.holyBag())&&Rubber.consume(a,Relics.fruit()),"Native Holy Bag collects Gas and Rubber");HolyBag.select(a,"gas");GasPowers.grant(a,3);for(String tag:Set.copyOf(a.entityTags()))if(tag.startsWith("cb_gas_ready_5_"))a.removeTag(tag);GasPowers.cast(a,2,20);HolyBag.select(a,"rubber");FormCarry.useSelected(a);check(!GasPowers.body(a)&&!GasPowers.veil(a)&&!a.getAbilities().mayfly,"Native fruit transfer clears Gas form, veil and granted flight");PlayerReset.apply(a);PlayerReset.apply(b);b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20);b.setHealth(20);command(a,b,0);return;}
+  if(stage==51&&reports(170)){
+    BrushBook book=BrushBook.get(a);
+    check(book.drawings().size()==1 && book.drawings().getFirst().name().equals("Gold ladder") && book.slots().get(3)==0,
+        "Native canvas saves a hand-painted ladder and assigns it to Hold C in the sketchbook wheel");
+    check(a.getY()>122.3,"A real client climbs the summoned ladder while holding forward: "+a.position());
+    PlayerReset.apply(a);
+    for(int y=121;y<131;y++)server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
+    command(a,b,0);return;
+  }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
   if(stage==9&&age>60&&completed.size()==2){server=null;a.level().getServer().halt(false);}
  }

@@ -34,8 +34,8 @@ public abstract class BrushScreen extends Screen {
         ClientPlayNetworking.registerGlobalReceiver(BrushNetwork.View.TYPE, (view, context) -> {
             var client = context.client();
             var active = client.gui.screen();
-            if (view.screen() == 1 && active == null) client.setScreen(new Canvas(view, -1));
-            else if (view.screen() == 2 && active == null) client.setScreen(new Wheel(view));
+            if (view.screen() == 1 && active == null) client.gui.setScreen(new Canvas(view, -1));
+            else if (view.screen() == 2 && active == null) client.gui.setScreen(new Wheel(view));
             else if (view.screen() == 0 && active instanceof BrushScreen brush && brush.waiting) brush.receive(view);
         });
     }
@@ -264,7 +264,7 @@ public abstract class BrushScreen extends Screen {
                 slots[i] = button(BrushBook.KEYS.get(i), cx - 66 + (i % 2) * 67, cy - 18 + (i / 2) * 20, 65, () -> equip(slot));
             }
             edit = button("Edit drawing", cx - 66, cy + 24, 132, () ->
-                minecraft.setScreen(new Canvas(new BrushNetwork.View(1, tier, book, ""), selected)));
+                minecraft.gui.setScreen(new Canvas(new BrushNetwork.View(1, tier, book, ""), selected)));
             button("Close", width - 50, 5, 44, this::onClose);
         }
 

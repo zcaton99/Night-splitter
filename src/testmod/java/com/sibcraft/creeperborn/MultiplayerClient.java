@@ -8,13 +8,41 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import com.sibcraft.creeperborn.client.*;
 public final class MultiplayerClient implements ClientModInitializer {
+ private int brushScreenTicks;
  private int lastWildStage=-1;private boolean sawWildMotion;
  private int dragonBody=-1;private org.joml.Vector3f dragonStart;
  private boolean sawLuffyChest,sawLuffyFurnace;
  private int stage,peer,tick,total,retry,blocked,exitTicks,clawSeen=-1;private boolean testedFox,clawCaptured,cloneBombSeen,windupBaseSeen,windupGearSeen;private boolean connecting,wasConnected;
  @SuppressWarnings("unchecked") private org.joml.Vector3f translation(net.minecraft.world.entity.Display d)throws Exception{for(var f:net.minecraft.world.entity.Display.class.getDeclaredFields())if(java.lang.reflect.Modifier.isStatic(f.getModifiers())&&f.getName().contains("TRANSLATION")&&net.minecraft.network.syncher.EntityDataAccessor.class.isAssignableFrom(f.getType())){f.setAccessible(true);return new org.joml.Vector3f(d.getEntityData().get((net.minecraft.network.syncher.EntityDataAccessor<org.joml.Vector3f>)f.get(null)));}throw new AssertionError("Display translation accessor missing");}
+ private void testBrushScreen(net.minecraft.client.Minecraft client, BrushScreen screen) {
+  brushScreenTicks++;
+  if(screen.getTitle().getString().contains("Canvas") && brushScreenTicks==3){
+   int width=client.getWindow().getGuiScaledWidth(),height=client.getWindow().getGuiScaledHeight();
+   int w=Math.min(width-12,438);
+   int cell=Math.clamp(Math.min((height-61)/BrushDrawing.SIZE,(w-121)/BrushDrawing.SIZE),2,8);
+   int left=(width-w)/2,top=Math.max(23,(height-cell*BrushDrawing.SIZE-26)/2);
+   for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.EditBox box)box.setValue("Gold ladder");
+   byte[] pixels=BrushRegression.ladder().pixels();
+   for(int i=0;i<pixels.length;i++)if(pixels[i]>0){
+    var click=new net.minecraft.client.input.MouseButtonEvent(left+(i%BrushDrawing.SIZE)*cell+1,top+(i/BrushDrawing.SIZE)*cell+1,new net.minecraft.client.input.MouseButtonInfo(0,0));
+    if(!screen.mouseClicked(click,false))throw new AssertionError("Brush canvas did not accept a pixel");
+    screen.mouseReleased(click);
+   }
+  }
+  if(brushScreenTicks==6){
+   String key=screen.getTitle().getString().contains("Canvas")?"Save drawing":"Hold C";
+   for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.Button button&&button.getMessage().getString().startsWith(key)){
+    var click=new net.minecraft.client.input.MouseButtonEvent(button.getX()+3,button.getY()+3,new net.minecraft.client.input.MouseButtonInfo(0,0));
+    if(!screen.mouseClicked(click,false))throw new AssertionError("Brush GUI did not accept "+key);
+    screen.mouseReleased(click);
+    return;
+   }
+   throw new AssertionError("Brush GUI could not find "+key);
+  }
+  if(brushScreenTicks==16&&screen.getTitle().getString().contains("Sketchbook"))screen.onClose();
+ }
  public void onInitializeClient(){if(!Boolean.getBoolean("creeperborn.multiplayer"))return;ClientPlayNetworking.registerGlobalReceiver(MultiplayerProbe.TYPE,(p,ctx)->{if(p.stage()!=stage){stage=p.stage();tick=0;}peer=p.peer();});
-  ClientTickEvents.END_CLIENT_TICK.register(c->{try{if(stage==9){exitTicks++;if(exitTicks==1&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE))ClientPlayNetworking.send(new MultiplayerProbe(2,9,peer,0,0,0,0,0,0,0,0,0,0,0,0,0));if(exitTicks>=10){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED");c.stop();System.exit(0);}return;}total++;if(connecting&&!wasConnected&&stage==0&&c.gui.screen()!=null&&c.gui.screen().getClass().getSimpleName().equals("DisconnectedScreen"))throw new AssertionError("Native multiplayer login rejected; see dedicated server log");if(total>9000)throw new AssertionError("Native multiplayer client timed out");if(c.player==null||c.level==null||c.getConnection()==null){if(wasConnected){wasConnected=false;connecting=false;retry=60;}if(retry>0){retry--;return;}if(!connecting&&total>40&&c.gui.overlay()==null){connecting=true;ConnectScreen.startConnecting(new TitleScreen(),c,ServerAddress.parseString("127.0.0.1:25575"),new ServerData("Creeperborn CI","127.0.0.1:25575",ServerData.Type.OTHER),false,null);}return;}wasConnected=true;if((stage==28||stage==29)&&c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>){if(c.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu)sawLuffyChest=true;if(c.player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu)sawLuffyFurnace=true;c.player.closeContainer();}if(c.gui.screen()!=null||c.gui.overlay()!=null){blocked++;if(blocked%100==0)System.out.println("MULTIPLAYER_CLIENT_WAIT stage="+stage+" screen="+(c.gui.screen()==null?"none":c.gui.screen().getClass().getSimpleName())+" overlay="+(c.gui.overlay()==null?"none":c.gui.overlay().getClass().getSimpleName()));if(blocked>1200)throw new AssertionError("Native client gameplay screen remained blocked: "+(c.gui.screen()==null?"none":c.gui.screen().getClass().getSimpleName()));return;}blocked=0;tick++;
+  ClientTickEvents.END_CLIENT_TICK.register(c->{try{if(stage==9){exitTicks++;if(exitTicks==1&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE))ClientPlayNetworking.send(new MultiplayerProbe(2,9,peer,0,0,0,0,0,0,0,0,0,0,0,0,0));if(exitTicks>=10){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED");c.stop();System.exit(0);}return;}total++;if(connecting&&!wasConnected&&stage==0&&c.gui.screen()!=null&&c.gui.screen().getClass().getSimpleName().equals("DisconnectedScreen"))throw new AssertionError("Native multiplayer login rejected; see dedicated server log");if(total>9000)throw new AssertionError("Native multiplayer client timed out");if(c.player==null||c.level==null||c.getConnection()==null){if(wasConnected){wasConnected=false;connecting=false;retry=60;}if(retry>0){retry--;return;}if(!connecting&&total>40&&c.gui.overlay()==null){connecting=true;ConnectScreen.startConnecting(new TitleScreen(),c,ServerAddress.parseString("127.0.0.1:25575"),new ServerData("Creeperborn CI","127.0.0.1:25575",ServerData.Type.OTHER),false,null);}return;}wasConnected=true;if(stage==51&&c.gui.screen() instanceof BrushScreen brush){testBrushScreen(c,brush);return;}brushScreenTicks=0;if((stage==28||stage==29)&&c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>){if(c.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu)sawLuffyChest=true;if(c.player.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu)sawLuffyFurnace=true;c.player.closeContainer();}if(c.gui.screen()!=null||c.gui.overlay()!=null){blocked++;if(blocked%100==0)System.out.println("MULTIPLAYER_CLIENT_WAIT stage="+stage+" screen="+(c.gui.screen()==null?"none":c.gui.screen().getClass().getSimpleName())+" overlay="+(c.gui.overlay()==null?"none":c.gui.overlay().getClass().getSimpleName()));if(blocked>1200)throw new AssertionError("Native client gameplay screen remained blocked: "+(c.gui.screen()==null?"none":c.gui.screen().getClass().getSimpleName()));return;}blocked=0;tick++;
    c.options.keyDown.setDown(false);c.options.keyUp.setDown(false);c.options.keyRight.setDown(false);c.options.keyJump.setDown(false);c.options.keyAttack.setDown(false);c.options.keyUse.setDown(false);c.options.keyShift.setDown(false);
    if(stage==1||stage==5||stage==8){if(tick<70){c.player.setYRot(0);c.player.setXRot(0);c.options.keyUp.setDown(tick>15);c.options.keyJump.setDown(tick>15&&tick<35);}else if(tick<100){c.player.setYRot(35);c.options.keyUp.setDown(true);}else{c.player.setYRot(0);c.player.setXRot(0);}}
    if(stage==8&&(ZoanVisuals.flags(c.player.getId())&15)==9)c.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
@@ -125,6 +153,23 @@ public final class MultiplayerClient implements ClientModInitializer {
         }
       }
       if(sawWildMotion)wildPeer|=256;
+    }
+   }
+   if(stage==51){
+    boolean owner=c.player.getName().getString().equals("LanAlpha");
+    if(owner){
+     c.player.setYRot(0);c.player.setXRot(0);
+     if(tick==15||tick==45)ClientPlayNetworking.send(new ControlPayload(5,0));
+     if(tick==52||tick==113)ClientPlayNetworking.send(new ControlPayload(7,0));
+     if(tick==17||tick==59)ClientPlayNetworking.send(new ControlPayload(6,0));
+     if(tick==106)ClientPlayNetworking.send(new ControlPayload(5,2));
+     if(tick==120)ClientPlayNetworking.send(new ControlPayload(6,2));
+     c.options.keyUp.setDown(tick>125&&tick<165);
+    }else if(tick==150){
+     boolean saw=false;
+     for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null
+       &&e.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX+"LADDER|"))saw=true;
+     if(!saw)throw new AssertionError("Observer did not receive the other player's actual painted ladder");
     }
    }
    if(stage==50){
