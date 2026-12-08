@@ -181,6 +181,38 @@ final class BrushRegression {
         BrushPowers.useWeapon(owner);
         check(target.getHealth() < target.getMaxHealth() && target.isOnFire(), "Aimed fire laser hits and ignites the target");
         target.discard();
+        int arenaX = x + 14;
+        for (int dx = -4; dx <= 4; dx++) for (int dz = 0; dz <= 21; dz++) {
+            level.setBlockAndUpdate(new BlockPos(arenaX + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());
+            for (int dy = 0; dy < 3; dy++)
+                level.setBlockAndUpdate(new BlockPos(arenaX + dx, y + dy, z + dz), Blocks.AIR.defaultBlockState());
+        }
+        for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++)
+            level.setBlockAndUpdate(new BlockPos(arenaX + dx, y + dy, z + 7), Blocks.STONE.defaultBlockState());
+
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, fireSnake).isEmpty(),
+            "The equipped weapon sketch can be edited into an attacking fire snake");
+        owner.snapTo(arenaX + .5, y, z + .5, 0, 0);
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 0).contains("Paint fighter"), "Summons a mobile fighter for the pursuit test");
+        var quarry = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        quarry.setNoAi(true);
+        quarry.snapTo(arenaX + .5, y, z + 17.5, 0, 0);
+        level.addFreshEntity(quarry);
+        PaintedCreation hunter = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(8))
+            .stream().findFirst().orElseThrow();
+        boolean tracked = false, reachedAroundWall = false;
+        for (int step = 0; step < 160 && quarry.getHealth() == quarry.getMaxHealth(); step++) {
+            clock(level, 1);
+            hunter.tick();
+            BrushPowers.tickPlayer(owner);
+            tracked |= hunter.getTarget() == quarry;
+            reachedAroundWall |= hunter.getZ() > z + 8;
+        }
+        check(tracked && reachedAroundWall && quarry.getHealth() < quarry.getMaxHealth() && quarry.isOnFire(),
+            "The painted fighter finds a distant enemy around cover and runs in to land a fire attack");
+        quarry.discard();
+
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();

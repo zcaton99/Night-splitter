@@ -43,7 +43,8 @@ public final class PaintedCreation extends PathfinderMob {
     }
 
     static void register() {
-        FabricDefaultAttributeRegistry.register(TYPE, createMobAttributes());
+        FabricDefaultAttributeRegistry.register(TYPE, createMobAttributes()
+            .add(Attributes.FOLLOW_RANGE, 48).add(Attributes.MOVEMENT_SPEED, .31));
     }
 
     void configure(Player owner, float width, float height, int health) {
@@ -55,6 +56,12 @@ public final class PaintedCreation extends PathfinderMob {
     }
 
     Player painter() { return painter; }
+
+    void enableGroundPursuit() {
+        setNoAi(false);
+        setNoGravity(false);
+        noPhysics = false;
+    }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {

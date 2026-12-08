@@ -199,6 +199,7 @@ public final class BrushPowers {
         int health = health(drawing, tier);
         body.configure(player, width(kind), bodyHeight(kind, height), health);
         placeBody(body, kind, art.position());
+        if (kind == Kind.FIGHTER || kind == Kind.TANK) body.enableGroundPursuit();
         if (!level.addFreshEntity(body)) {
             if (board != null) board.discard();
             art.discard();
@@ -242,7 +243,8 @@ public final class BrushPowers {
 
     private static float width(Kind kind) {
         return switch (kind) {
-            case BOARD, BOOST_BOARD, FLIGHT, TANK -> 1.65f;
+            case BOARD, BOOST_BOARD, FLIGHT -> 1.65f;
+            case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case BLASTER, SWORD -> .58f;
             case LADDER, STAIRS, SHIELD -> .95f;
@@ -450,7 +452,7 @@ public final class BrushPowers {
             fight(c, time);
         }
         if (c.kind == Kind.FLIGHT) player.resetFallDistance();
-        placeBody(c.body, c.kind, c.art.position());
+        if (c.kind != Kind.FIGHTER && c.kind != Kind.TANK) placeBody(c.body, c.kind, c.art.position());
         if (time % 10 == 0) {
             for (Mob enemy : c.level.getEntitiesOfClass(Mob.class, c.body.getBoundingBox().inflate(3))) {
                 if (enemy instanceof Enemy && enemy.isAlive() && enemy.getTarget() == null
@@ -558,42 +560,62 @@ public final class BrushPowers {
 
     private static void fight(Creation c, long time) {
         boolean tank = c.kind == Kind.TANK;
-        Vec3 from = c.art.position();
-        Player player = c.player;
-        LivingEntity target = null;
-        double distance = 12 * 12;
-        for (LivingEntity e : c.level.getEntitiesOfClass(LivingEntity.class, c.art.getBoundingBox().inflate(12, 3, 12))) {
-            double range = e.distanceToSqr(from);
-            if (e instanceof Enemy && e.isAlive() && !player.isAlliedTo(e) && range < distance && player.hasLineOfSight(e)) {
-                target = e;
-                distance = range;
-            }
+        PaintedCreation body = c.body;
+        Vec3 from = body.position();
+        int tier = tier(c.player);
+        double search = 20 + 4 * tier;
+        double leash = search + 12;
+        LivingEntity target = body.getTarget();
+        if (!canPursue(c, target, leash)) {
+            target = null;
+            body.setTarget(null);
         }
-        Vec3 goal = target == null ? player.position() : target.position();
-        Vec3 flat = goal.subtract(from).multiply(1, 0, 1).normalize();
-        float yaw = (float) Math.toDegrees(Math.atan2(-flat.x, flat.z));
-        double range = tank ? 6 : 1.65;
-        if (target != null && distance < range * range && time % (tank ? 25 : 16) == 0
-                && c.level.clip(new ClipContext(from.add(0, .7, 0), target.getEyePosition(),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
-            float damage = (tank ? 4 : 3) + tier(player) + c.drawing.detail() * .65f;
-            boolean hit = strike(c, target, damage);
-            if (hit && target instanceof Mob enemy && enemy.isAlive()) {
-                enemy.setLastHurtByMob(c.body);
-                enemy.setTarget(c.body);
-            }
-            c.level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0xB479C5, 1), goal.x, goal.y + .7, goal.z, 8, .24, .22, .24, .04);
+        // Stagger searches across owners and keep the current enemy between searches.
+        boolean refresh = Math.floorMod(time + body.getId(), 10) == 0;
+        if (refresh && target == null && c.player.distanceToSqr(body) <= leash * leash) {
+            target = nearestEnemy(c, search, leash);
+            body.setTarget(target);
         }
-        if (goal.distanceToSqr(from) > (target == null ? 3.5 * 3.5 : range * range)) {
-            Vec3 next = from.add(flat.scale(tank ? .15 : .22));
-            var ground = c.level.clip(new ClipContext(next.add(0, .55, 0), next.add(0, -1, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            if (ground.getType() != HitResult.Type.MISS && safe(c.level, next) &&
-                    c.level.getBlockState(BlockPos.containing(ground.getLocation().add(0, .65, 0))).isAir()) {
-                pose(c.art, ground.getLocation(), yaw, c.kind, 0);
-                return;
-            }
+
+        double attackRange = tank ? 6 : 1.85;
+        boolean canAttack = target != null && from.distanceToSqr(target.position()) <= attackRange * attackRange
+            && body.hasLineOfSight(target);
+        Vec3 goal = target == null ? c.player.position() : target.position();
+        boolean nextToOwner = target == null && from.distanceToSqr(goal) <= 3.5 * 3.5;
+        if (canAttack || nextToOwner) {
+            body.getNavigation().stop();
+        } else if (refresh) {
+            double speed = target == null ? 1.05 : tank ? 1.22 : 1.5;
+            body.getNavigation().moveTo(goal.x, goal.y, goal.z, target == null ? 2 : 0, speed);
         }
+
+        if (canAttack && time % (tank ? 25 : 16) == 0) {
+            float damage = (tank ? 4 : 3) + tier + c.drawing.detail() * .65f;
+            if (strike(c, target, damage) && target instanceof Mob enemy && enemy.isAlive()) {
+                enemy.setLastHurtByMob(body);
+                enemy.setTarget(body);
+            }
+            c.level.sendParticles(new DustParticleOptions(0xB479C5, 1), goal.x, goal.y + .7, goal.z, 8, .24, .22, .24, .04);
+        }
+
+        Vec3 facing = canAttack ? goal.subtract(from) : body.getDeltaMovement();
+        float yaw = facing.horizontalDistanceSqr() > .0001
+            ? (float)Math.toDegrees(Math.atan2(-facing.x, facing.z)) : body.getYRot();
         pose(c.art, from, yaw, c.kind, 0);
+    }
+
+    private static boolean canPursue(Creation c, LivingEntity enemy, double leash) {
+        return enemy instanceof Enemy && enemy.isAlive() && !c.player.isAlliedTo(enemy)
+            && enemy.level() == c.level && c.player.distanceToSqr(enemy) <= leash * leash;
+    }
+
+    private static LivingEntity nearestEnemy(Creation c, double radius, double leash) {
+        return c.level.getEntitiesOfClass(LivingEntity.class, c.body.getBoundingBox().inflate(radius, 8, radius))
+            .stream().filter(e -> canPursue(c, e, leash) && c.body.distanceToSqr(e) <= radius * radius)
+            .sorted(java.util.Comparator.comparingDouble(c.body::distanceToSqr))
+            .limit(4)
+            .filter(e -> c.body.hasLineOfSight(e) || c.body.getNavigation().createPath(e, 1) != null)
+            .findFirst().orElse(null);
     }
 
     static void shatter(PaintedCreation body) {
