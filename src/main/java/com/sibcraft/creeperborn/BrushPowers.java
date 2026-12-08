@@ -50,7 +50,7 @@ public final class BrushPowers {
     private static final Map<UUID, Creation> creations = new HashMap<>();
     private static final List<Pellet> pellets = new java.util.ArrayList<>();
     private record Pellet(Creation creation, Vec3 at, Vec3 direction, double left) {}
-    private record Impact(Vec3 point, LivingEntity target) {}
+    private record Impact(Vec3 point, LivingEntity target, boolean stopped) {}
 
     private static final class Press {
         final int key;
@@ -694,7 +694,7 @@ public final class BrushPowers {
                 target = candidate;
             }
         }
-        return new Impact(point, target);
+        return new Impact(point, target, wall.getType() != HitResult.Type.MISS);
     }
 
     static void tickPellets() {
@@ -709,7 +709,7 @@ public final class BrushPowers {
             if (!c.level.hasChunkAt(BlockPos.containing(at))) continue;
             c.level.sendParticles(ParticleTypes.SMOKE, at.x, at.y, at.z, 2, .04, .04, .04, .015);
             if (impact.target != null) strike(c, c.firstPart(), impact.target, weaponDamage(c));
-            else if (pellet.left > step && pellet.at.distanceToSqr(at) >= step * step - .001)
+            else if (!impact.stopped && pellet.left > step)
                 pellets.add(new Pellet(c, at, pellet.direction, pellet.left - step));
         }
     }

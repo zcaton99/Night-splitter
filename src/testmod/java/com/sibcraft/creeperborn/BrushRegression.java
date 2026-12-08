@@ -375,6 +375,15 @@ final class BrushRegression {
         check(stairs.size() == 4 && Math.abs(stairs.getFirst().maxY - y - .5) < .02
                 && Math.abs(stairs.getLast().maxY - y - 2) < .02 && stairs.getFirst().minZ < stairs.getLast().minZ,
             "Four walkable half-steps connect to a two-block ledge");
+        var climber = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        climber.snapTo(buildX + .5, y, z + 1.5, 0, 0);
+        level.addFreshEntity(climber);
+        for (int tick = 0; tick < 23; tick++) {
+            climber.setOnGround(true);
+            climber.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -.08, .28));
+        }
+        check(climber.getY() >= y + 1.99 && climber.getZ() > z + 7, "Ordinary walking crosses the painted steps onto the ledge");
+        climber.discard();
         BrushPowers.summon(owner, 2);
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, new BrushDrawing("Jet pack", ladder().pixels())).isEmpty(),
             "Save a wearable jetpack");
