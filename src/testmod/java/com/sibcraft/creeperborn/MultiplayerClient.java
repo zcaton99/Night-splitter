@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import com.sibcraft.creeperborn.client.*;
 public final class MultiplayerClient implements ClientModInitializer {
  private int brushScreenTicks;
+ private boolean sawBrushLadder;
  private int lastWildStage=-1;private boolean sawWildMotion;
  private int dragonBody=-1;private org.joml.Vector3f dragonStart;
  private boolean sawLuffyChest,sawLuffyFurnace;
@@ -159,17 +160,16 @@ public final class MultiplayerClient implements ClientModInitializer {
     boolean owner=c.player.getName().getString().equals("LanAlpha");
     if(owner){
      c.player.setYRot(0);c.player.setXRot(0);
-     if(tick==15||tick==45)ClientPlayNetworking.send(new ControlPayload(5,0));
-     if(tick==52||tick==113)ClientPlayNetworking.send(new ControlPayload(7,0));
-     if(tick==17||tick==59)ClientPlayNetworking.send(new ControlPayload(6,0));
+     if(tick==15)ClientPlayNetworking.send(new ControlPayload(5,0));
+     if(tick==45)ClientPlayNetworking.send(new ControlPayload(5,0));
+     if(tick==52||tick==59||tick==113)ClientPlayNetworking.send(new ControlPayload(7,0));
+     if(tick==17||tick==65)ClientPlayNetworking.send(new ControlPayload(6,0));
      if(tick==106)ClientPlayNetworking.send(new ControlPayload(5,2));
      if(tick==120)ClientPlayNetworking.send(new ControlPayload(6,2));
      c.options.keyUp.setDown(tick>125&&tick<165);
-    }else if(tick==150){
-     boolean saw=false;
+    }else if(!sawBrushLadder){
      for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null
-       &&e.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX+"LADDER|"))saw=true;
-     if(!saw)throw new AssertionError("Observer did not receive the other player's actual painted ladder");
+       &&e.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX+"LADDER|"))sawBrushLadder=true;
     }
    }
    if(stage==50){
@@ -218,7 +218,7 @@ public final class MultiplayerClient implements ClientModInitializer {
       if (kinds.contains(5) && kinds.contains(10)) wildPeer = 3;
     }
    }
-   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage>=43&&stage<=51?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
+   if(tick%5==0&&ClientPlayNetworking.canSend(MultiplayerProbe.TYPE)){int timeOwn=0,timeOther=0;for(var entity:c.level.entitiesForRendering())if(entity instanceof net.minecraft.world.entity.Display.BlockDisplay d&&d.getCustomName()!=null&&d.getCustomName().getString().startsWith("cb_time_1|")){var data=TimeRenderer.extract(d);if(data!=null&&data.skin()!=null){if(d.getCustomName().getString().endsWith("|"+c.player.getUUID()))timeOwn++;else timeOther++;}}int displays=0;for(var e:c.level.entitiesForRendering())if(e.getCustomName()!=null&&e.getCustomName().getString().startsWith("cb_"))displays++;if(!c.level.hasChunkAt(c.player.blockPosition()))displays=-1;ClientPlayNetworking.send(new MultiplayerProbe(1,stage,c.level.getEntity(peer)==null?-1:peer,tick,CelestialVisuals.flags(c.player.getId()),CelestialVisuals.flags(peer),AzureVisuals.flags(c.player.getId()),AzureVisuals.flags(peer),NatureVisuals.flags(c.player.getId()),NatureVisuals.flags(peer),stage>=16?timeOwn:stage>=12?LuffyVisuals.flags(c.player.getId()):ZoanVisuals.flags(c.player.getId()),stage==MultiplayerProbe.BRUSH_STAGE?(sawBrushLadder?1:0):stage>=43&&stage<=51?wildPeer:stage>=16?timeOther:stage>=12?LuffyVisuals.flags(peer):ZoanVisuals.flags(peer),displays,c.player.getX(),c.player.getY(),c.player.getZ()));}
    if(stage==9&&tick>20){System.out.println("CREEPERBORN_NATIVE_MULTIPLAYER_CLIENT_PASSED "+c.player.getName().getString());c.stop();}
   }catch(Throwable error){error.printStackTrace();System.exit(1);}});
  }

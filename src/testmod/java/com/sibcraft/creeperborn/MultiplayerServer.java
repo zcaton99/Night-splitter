@@ -210,6 +210,7 @@ public final class MultiplayerServer implements ModInitializer {
     BrushBook book=BrushBook.get(a);
     check(book.drawings().size()==1 && book.drawings().getFirst().name().equals("Gold ladder") && book.slots().get(3)==0,
         "Native canvas saves a hand-painted ladder and assigns it to Hold C in the sketchbook wheel");
+    check(samples.get(b.getUUID()).otherZoan()==1,"Observer receives the other player's painted ladder");
     check(a.getY()>122.3,"A real client climbs the summoned ladder while holding forward: "+a.position());
     PlayerReset.apply(a);
     for(int y=121;y<131;y++)server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
