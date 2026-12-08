@@ -35,8 +35,11 @@ public final class MultiplayerClient implements ClientModInitializer {
    for(var child:screen.children())if(child instanceof net.minecraft.client.gui.components.Button button&&button.getMessage().getString().startsWith(key)){
     var click=new net.minecraft.client.input.MouseButtonEvent(button.getX()+3,button.getY()+3,new net.minecraft.client.input.MouseButtonInfo(0,0));
     if(!screen.mouseClicked(click,false))throw new AssertionError("Brush GUI did not accept "+key);
-    System.out.println("BRUSH_NATIVE_CLICK "+key);
     screen.mouseReleased(click);
+    var notice=BrushScreen.class.getDeclaredField("notice");
+    notice.setAccessible(true);
+    System.out.println("BRUSH_NATIVE_CLICK "+key+" active="+button.active+" at="+click.x()+","+click.y()
+        +" gui="+client.getWindow().getGuiScaledWidth()+"x"+client.getWindow().getGuiScaledHeight()+" notice="+notice.get(screen));
     return;
    }
    throw new AssertionError("Brush GUI could not find "+key);

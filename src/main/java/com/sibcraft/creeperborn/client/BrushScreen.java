@@ -119,7 +119,15 @@ public abstract class BrushScreen extends Screen {
 
         private void save() {
             BrushDrawing draft = current();
-            if (waiting || !draft.valid(tier) || !ClientPlayNetworking.canSend(BrushNetwork.Save.TYPE)) return;
+            if (waiting) return;
+            if (!draft.valid(tier)) {
+                notice = "Give your drawing a name and paint at least one pixel.";
+                return;
+            }
+            if (!ClientPlayNetworking.canSend(BrushNetwork.Save.TYPE)) {
+                notice = "This server cannot save Brush drawings.";
+                return;
+            }
             waiting = true;
             notice = "Saving…";
             ClientPlayNetworking.send(new BrushNetwork.Save(book.revision(), index, new BrushDrawing(draft.name(), painting.clone())));
@@ -172,6 +180,7 @@ public abstract class BrushScreen extends Screen {
                 mark(event.x(), event.y());
                 return true;
             }
+            if (super.mouseClicked(event, doubleClick)) return true;
             int dx = (int)event.x() - right, dy = (int)event.y() - paletteY;
             if (dx >= 0 && dx < swatch * 7 && dy >= 0 && dy < swatch * 3 && event.button() == 0) {
                 int pick = 1 + dx / swatch + 7 * (dy / swatch);
@@ -180,7 +189,7 @@ public abstract class BrushScreen extends Screen {
                     return true;
                 }
             }
-            return super.mouseClicked(event, doubleClick);
+            return false;
         }
 
         @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
