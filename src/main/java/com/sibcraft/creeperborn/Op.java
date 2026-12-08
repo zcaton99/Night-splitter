@@ -36,6 +36,13 @@ public final class Op {
     }
     public static double diameter(Player p){return tier(p)>=3?120:tier(p)==2?70:30;}
     public static int duration(Player p){return tier(p)>=3?1800:tier(p)==2?1200:600;}
+    private static int roomCooldown(Player p) {
+        return switch (tier(p)) {
+            case 3 -> 60;
+            case 2 -> 80;
+            default -> 100;
+        };
+    }
     public static int charges(Player p){return tier(p)>=3?5:3;}
     public static boolean room(Player p){State s=states.get(p.getUUID());return s!=null&&s.center!=null&&s.level==p.level()&&p.isAlive()&&now(p)<s.ends;}
     public static boolean inside(Player p,LivingEntity e){
@@ -47,7 +54,8 @@ public final class Op {
     private static boolean fuel(Player p){if(p.getFoodData().getFoodLevel()<=6)return false;p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-1);return true;}
     public static String toggle(Player p){
         if(room(p)){endRoom(p);return "ROOM dismissed.";}
-        if(now(p)<value(p,"cb_op_room_ready_"))return "ROOM recovering.";
+        long cooldownLeft = value(p, "cb_op_room_ready_") - now(p);
+        if (cooldownLeft > 0) return "ROOM recovering (" + ((cooldownLeft + 19) / 20) + "s).";
         if(!fuel(p))return "Eat above three food icons for ROOM.";
         State s=state(p);s.level=(ServerLevel)p.level();s.center=p.position().add(0,1,0);s.ends=now(p)+duration(p);
         s.shell=EntityTypes.BLOCK_DISPLAY.create(s.level,EntitySpawnReason.TRIGGERED);
@@ -62,7 +70,7 @@ public final class Op {
     private static void scale(State s,double radius){if(s.shell!=null)s.shell.setTransformation(new com.mojang.math.Transformation(new org.joml.Vector3f(),new org.joml.Quaternionf(),new org.joml.Vector3f((float)radius),new org.joml.Quaternionf()));}
     public static void endRoom(Player p){
         State s=states.get(p.getUUID());if(s==null)return;
-        if(s.center!=null)value(p,"cb_op_room_ready_",now(p)+100);
+        if(s.center!=null)value(p,"cb_op_room_ready_",now(p)+roomCooldown(p));
         if(s.coating!=null)s.coating.discard();s.coating=null;s.coatingEnds=0;
         if(s.shell!=null)s.shell.discard();s.shell=null;s.center=null;clearSplit(s);cancelInput(p);
     }
@@ -249,7 +257,7 @@ public final class Op {
         }
     }
     public static void tick(MinecraftServer server){for(var p:server.getPlayerList().getPlayers())tickPlayer(p);stuns.entrySet().removeIf(e->!rooted(e.getValue().target()));}
-    public static String status(Player p){return "Op-Op "+(unlocked(p)?"tier "+tier(p)+"/3 | "+uses(p)+" uses | "+seconds(p)+"s | ROOM "+(int)diameter(p)+" blocks / "+duration(p)/20+"s | Shambles "+remaining(p)+"/"+charges(p):"locked");}
+    public static String status(Player p){return "Op-Op "+(unlocked(p)?"tier "+tier(p)+"/3 | "+uses(p)+" uses | "+seconds(p)+"s | ROOM "+(int)diameter(p)+" blocks / "+duration(p)/20+"s | ROOM cooldown "+roomCooldown(p)/20+"s | Shambles "+remaining(p)+"/"+charges(p):"locked");}
     public static void forget(Player p){endRoom(p);states.remove(p.getUUID());stuns.entrySet().removeIf(e->e.getValue().owner()==p||e.getValue().target()==p);}
     public static void clear(){for(var s:List.copyOf(states.values()))forget(s.owner);states.clear();stuns.clear();}
 }

@@ -1158,6 +1158,26 @@ public final class Regression implements ModInitializer {
         burn.remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
         check(!z.isAlive(),"Physical heart destruction kills linked target");
         Hearts.died(p);for(var v:victims)if(v.isAlive())v.discard();target.discard();
+        Op.endRoom(p);
+        clock(level, level.getGameTime() + 100);
+        p.getFoodData().setFoodLevel(20);
+        for (int tier = 1; tier <= 3; tier++) {
+            Op.grant(p, tier);
+            check(Op.toggle(p).startsWith("ROOM!") && Op.room(p), "Can open ROOM at tier " + tier);
+            int cooldown = (6 - tier) * 20;
+            if (tier == 3) {
+                clock(level, level.getGameTime() + Op.duration(p));
+                Op.tickPlayer(p);
+            } else {
+                check(Op.toggle(p).contains("dismissed"), "Can dismiss ROOM at tier " + tier);
+            }
+            clock(level, level.getGameTime() + cooldown - 1);
+            check(Op.toggle(p).contains("recovering"), "ROOM cannot reopen one tick before its tier cooldown");
+            clock(level, level.getGameTime() + 1);
+            check(Op.toggle(p).startsWith("ROOM!"), "ROOM reopens after " + cooldown / 20 + " seconds");
+            Op.endRoom(p);
+            clock(level, level.getGameTime() + cooldown);
+        }
         FruitClaims.load(server);check(Op.unlocked(p),"Op ownership survives save reload");
         check(Dark.consume(p,Relics.darkFruit()),"Op can be Dark second fruit");
         Dark.choose(p,"op");check(CombatNetwork.selection(p)==9,"G can select stored Op power");
