@@ -20,6 +20,7 @@ public final class ClientSmoke implements ClientModInitializer{
             if(ticks<60||client.gui.screen()==null||client.gui.overlay()!=null)return;
             done=true;
             try{
+                verifyRoomSplitMesh();
                 String longHelp="Holy Bag — G cycles fruits\nRubber tier 3 — Z Red Rocket / hold Kong Gun | X Hammer / hold Octopus | C Balloon / hold Gear 5 | hold attack Gatling | Gear 5 right-click catch + spin throw";
                 for(int width:new int[]{320,426,640})for(var line:com.sibcraft.creeperborn.client.SelectionOverlay.lines(longHelp,width))if(client.font.width(line)>Math.min(520,width-24))throw new AssertionError("Selection HUD clips at GUI width "+width);
                 var modelManager=client.getModelManager();
@@ -181,5 +182,25 @@ public final class ClientSmoke implements ClientModInitializer{
                 client.stop();
             }catch(Throwable error){error.printStackTrace();System.exit(1);}
         });
+    }
+
+    private static void verifyRoomSplitMesh() {
+        var heights = new java.util.ArrayList<Float>();
+        var output = (com.mojang.blaze3d.vertex.VertexConsumer)Proxy.newProxyInstance(
+                ClientSmoke.class.getClassLoader(),
+                new Class<?>[]{com.mojang.blaze3d.vertex.VertexConsumer.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("addVertex") && args.length == 11) heights.add((Float)args[1]);
+                    return null;
+                });
+        var mesh = new com.sibcraft.creeperborn.client.RoomSplitMesh(output, .4f);
+        mesh.addVertex(0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+        mesh.addVertex(1, 0, 0, -1, 1, 0, 0, 0, 0, 0, 1);
+        mesh.addVertex(1, 1, 0, -1, 1, 1, 0, 0, 0, 0, 1);
+        mesh.addVertex(0, 1, 0, -1, 0, 1, 0, 0, 0, 0, 1);
+        if (heights.size() != 8 || heights.subList(0, 4).stream().anyMatch(y -> y > .4001f)
+                || heights.subList(4, 8).stream().anyMatch(y -> y < .6199f)) {
+            throw new AssertionError("ROOM model quads did not separate at the impact height: " + heights);
+        }
     }
 }

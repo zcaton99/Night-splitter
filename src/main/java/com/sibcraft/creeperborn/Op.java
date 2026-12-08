@@ -160,10 +160,11 @@ public final class Op {
             coat(p);
             line((ServerLevel)p.level(), LightningBolts.hand(p), local ? t.getEyePosition() : hit.point());
             // Two damage types preserve the armor-bypassing portion of the original strike.
-            boolean damaged = hurt(p, t, 5);
+            boolean physicalHit = hurt(p, t, 5);
             t.damageCooldownTime = 0;
-            damaged |= t.hurtServer((ServerLevel)p.level(), p.damageSources().magic(), (float)(5 * Mastery.multiplier(p)));
-            if (hit != null && damaged && t.isAlive()) split(p, t, hit.point());
+            boolean magicHit = t.hurtServer((ServerLevel)p.level(), p.damageSources().magic(), (float)(5 * Mastery.multiplier(p)));
+            boolean canSplit = physicalHit || !(t instanceof Player) && magicHit;
+            if (hit != null && canSplit && t.isAlive()) split(p, t, hit.point());
             credit(p);value(p,"cb_op_ready_0_false_",now(p)+20);return "Gamma Knife!";
         }
         if(move==1&&hold)return held>=60?"Hold X steadily on an enemy for three seconds.":"Heart Extraction needs a three-second channel.";
