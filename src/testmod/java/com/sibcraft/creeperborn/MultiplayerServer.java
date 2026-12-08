@@ -47,7 +47,7 @@ public final class MultiplayerServer implements ModInitializer {
       place(a,-3.5,.5);place(b,-1.5,1.5);
       for(int y=121;y<131;y++)l.setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.STONE.defaultBlockState());
       check(BrushPowers.consume(a,Relics.brushFruit()),"The native Brush client claims fruit 27");
-      command(a,b,51);return;
+      command(a,b,MultiplayerProbe.BRUSH_STAGE);return;
     }if(!wildAuditStarted){
       wildAuditStarted=true;
       for(int x=-41;x<=-27;x++)for(int z=-5;z<=24;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);
@@ -206,7 +206,7 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==42&&!gasIgnited&&age>=110){check(GasPowers.cast(a,2,0).contains("Combustion")&&GasPowers.cloudCount(a)>0,"Native C tap telegraphs Combustion before consuming clouds");gasIgnited=true;}
   if(stage==42&&!gasBlastChecked&&age>=140){check(GasPowers.cloudCount(a)==0,"Native Combustion consumes all marked clouds");gasBlastChecked=true;}
   if(stage==42&&reports(330)){check(gasExposureChecked&&gasBlastChecked&&GasPowers.body(a)&&a.getZ()>64&&error(a)<1.5,"Native Gas Body flies beyond its original chunk view and settles within 1.5 blocks: "+a.position());check(HolyBag.consume(a,Relics.holyBag())&&Rubber.consume(a,Relics.fruit()),"Native Holy Bag collects Gas and Rubber");HolyBag.select(a,"gas");GasPowers.grant(a,3);for(String tag:Set.copyOf(a.entityTags()))if(tag.startsWith("cb_gas_ready_5_"))a.removeTag(tag);GasPowers.cast(a,2,20);HolyBag.select(a,"rubber");FormCarry.useSelected(a);check(!GasPowers.body(a)&&!GasPowers.veil(a)&&!a.getAbilities().mayfly,"Native fruit transfer clears Gas form, veil and granted flight");PlayerReset.apply(a);PlayerReset.apply(b);b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20);b.setHealth(20);command(a,b,0);return;}
-  if(stage==51&&reports(170)){
+  if(stage==MultiplayerProbe.BRUSH_STAGE&&reports(170)){
     BrushBook book=BrushBook.get(a);
     check(book.drawings().size()==1 && book.drawings().getFirst().name().equals("Gold ladder") && book.slots().get(3)==0,
         "Native canvas saves a hand-painted ladder and assigns it to Hold C in the sketchbook wheel");

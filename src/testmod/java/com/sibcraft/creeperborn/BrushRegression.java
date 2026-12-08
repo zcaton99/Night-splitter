@@ -92,6 +92,20 @@ final class BrushRegression {
         check(BrushPowers.unlocked(owner) && BrushBook.get(owner).slots().equals(List.of(0, 1, 0, 3))
               && BrushBook.get(owner).drawings().get(3).kind() == BrushDrawing.Kind.FLIGHT, "Palette art, key bindings and ownership survive a world-ledger reload");
 
+        for (int xx = 10; xx <= 15; xx++) for (int zz = 2; zz <= 8; zz++) {
+            level.setBlockAndUpdate(new BlockPos(xx, y - 2, zz), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(xx, y - 1, zz), Blocks.WATER.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(xx, y, zz), Blocks.AIR.defaultBlockState());
+        }
+        clock(level, 35);
+        owner.snapTo(12.5, y, .5, 0, 35);
+        String water = BrushPowers.summon(owner, 1);
+        check(water.contains("Water ride") && BrushPowers.hidesBoard(owner.getVehicle()) && !owner.getAbilities().mayfly,
+            "Painted water board seats its rider on the surface: " + water);
+        BrushPowers.summon(owner, 1);
+        check(owner.getVehicle() == null, "Put away a surfboard to dismount");
+        owner.snapTo(x + .5, y, z + .5, 0, 0);
+
         clock(level, 35);
         check(BrushPowers.summon(owner, 3).contains("Flying ride") && owner.getAbilities().flying, "Rocket board grants usable flight");
         owner.removeTag("cb_mode_fruit");

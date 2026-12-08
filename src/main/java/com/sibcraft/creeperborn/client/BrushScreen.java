@@ -13,7 +13,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public abstract class BrushScreen extends Screen {
-    private static final int INK = 0xFF26213B;
     private static final int PAPER = 0xFFFFECD1;
     private static final int CREAM = 0xFFFFEDD2;
     private static final int MUTED = 0xFFC9BCD7;
@@ -96,7 +95,7 @@ public abstract class BrushScreen extends Screen {
             top = Math.max(23, (height - side - 26) / 2);
             right = left + side + 12;
             controlWidth = w - side - 12;
-            swatch = Math.min(16, (controlWidth - 4) / 7);
+            swatch = Math.min(height < 205 ? 12 : 16, (controlWidth - 4) / 7);
             paletteY = top + 46;
             String old = name == null ? initialName : name.getValue();
             name = new EditBox(font, right, top + 12, controlWidth, 18, Component.literal("Name or description"));
@@ -151,8 +150,13 @@ public abstract class BrushScreen extends Screen {
                 gui.fill(x + 2, y + 2, x + swatch - 2, y + swatch - 2, 0xFF000000 | BrushDrawing.COLORS[i]);
             }
             String hint = notice.isEmpty() ? "Draw with left click • Erase with right click" : notice;
+            int px = mouseX - right, py = mouseY - paletteY;
             if (notice.isEmpty() && draft.kind() == BrushDrawing.Kind.BOARD)
-                hint = "For lift or speed, add a second color at the tail and name it flying or fast.";
+                hint = "Flying or fast board? Paint a second color at the bottom.";
+            if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {
+                int hover = 1 + px / swatch + 7 * (py / swatch);
+                if (hover < BrushDrawing.colors(tier)) hint = BrushDrawing.PALETTE_NAMES[hover];
+            }
             gui.text(font, font.plainSubstrByWidth(hint, rightEdge - left - 68), left + 68, top + side + 9, MUTED);
             save.active = !waiting && draft.valid(tier);
             super.extractRenderState(gui, mouseX, mouseY, delta);
