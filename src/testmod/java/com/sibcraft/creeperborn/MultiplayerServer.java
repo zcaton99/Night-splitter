@@ -206,6 +206,8 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==42&&!gasIgnited&&age>=110){check(GasPowers.cast(a,2,0).contains("Combustion")&&GasPowers.cloudCount(a)>0,"Native C tap telegraphs Combustion before consuming clouds");gasIgnited=true;}
   if(stage==42&&!gasBlastChecked&&age>=140){check(GasPowers.cloudCount(a)==0,"Native Combustion consumes all marked clouds");gasBlastChecked=true;}
   if(stage==42&&reports(330)){check(gasExposureChecked&&gasBlastChecked&&GasPowers.body(a)&&a.getZ()>64&&error(a)<1.5,"Native Gas Body flies beyond its original chunk view and settles within 1.5 blocks: "+a.position());check(HolyBag.consume(a,Relics.holyBag())&&Rubber.consume(a,Relics.fruit()),"Native Holy Bag collects Gas and Rubber");HolyBag.select(a,"gas");GasPowers.grant(a,3);for(String tag:Set.copyOf(a.entityTags()))if(tag.startsWith("cb_gas_ready_5_"))a.removeTag(tag);GasPowers.cast(a,2,20);HolyBag.select(a,"rubber");FormCarry.useSelected(a);check(!GasPowers.body(a)&&!GasPowers.veil(a)&&!a.getAbilities().mayfly,"Native fruit transfer clears Gas form, veil and granted flight");PlayerReset.apply(a);PlayerReset.apply(b);b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20);b.setHealth(20);command(a,b,0);return;}
+  if(stage==MultiplayerProbe.BRUSH_STAGE&&age>400&&!reports(170))
+    throw new AssertionError("Brush clients did not finish the canvas and wheel: revision="+BrushBook.get(a).revision()+" reports="+samples.values());
   if(stage==MultiplayerProbe.BRUSH_STAGE&&reports(170)){
     BrushBook book=BrushBook.get(a);
     check(book.drawings().size()==1 && book.drawings().getFirst().name().equals("Gold ladder") && book.slots().get(3)==0,

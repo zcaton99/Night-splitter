@@ -27,6 +27,15 @@ jobs:
       - name: Build mod
         run: bash gradlew build --stacktrace
 
+      - name: Upload test JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Creeperborn-0.1.0-Alpha
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+
       - name: Run server regression suite
         timeout-minutes: 5
         run: |
@@ -90,14 +99,3 @@ jobs:
             build/multiplayer/*/logs/latest.log
             build/multiplayer/*/crash-reports/*.txt
             build/multiplayer/*/screenshots/*.png
-
-      - name: Upload test JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: Creeperborn-0.1.0-Alpha
-          path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-          if-no-files-found: error
-
-
