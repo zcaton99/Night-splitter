@@ -28,9 +28,11 @@ public record BrushDrawing(String name, byte[] pixels) {
         LADDER("Climbable ladder"), STAIRS("Climbable stairs"), BOARD("Water ride"),
         BOOST_BOARD("Fast water ride"), FLIGHT("Flying ride"), FIGHTER("Paint fighter"),
         TANK("Rolling ink tank"), SHIELD("Protective shield"), DISGUISE("Painted disguise"),
+        WALL("Solid wall"), FENCE("Solid fence"),
         BLASTER("Held laser"), SWORD("Held sword"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
+        public boolean barrier() { return this == WALL || this == FENCE; }
         public boolean held() { return this == BLASTER || this == SWORD; }
         public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
         public boolean horizontal() { return waterRide() || this == FLIGHT || this == TRAMPOLINE; }
@@ -108,7 +110,9 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (words.contains("ladder")) return Kind.LADDER;
         if (any(words, "stairs", "staircase", "steps")) return Kind.STAIRS;
         if (any(words, "trampoline", "bounce", "springboard")) return Kind.TRAMPOLINE;
-        if (any(words, "shield", "barrier")) return Kind.SHIELD;
+        if (words.contains("shield")) return Kind.SHIELD;
+        if (words.contains("fence")) return Kind.FENCE;
+        if (any(words, "wall", "barrier", "barricade")) return Kind.WALL;
         if (words.contains("tank")) return Kind.TANK;
         if (any(words, "airplane", "plane", "glider", "jet")) return Kind.FLIGHT;
         if (any(words, "surfboard", "board", "raft", "boat")) {

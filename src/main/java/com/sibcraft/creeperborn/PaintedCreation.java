@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -21,6 +22,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** The physical target for the painted display. BrushPowers manages its motion and lifetime. */
 public final class PaintedCreation extends PathfinderMob {
@@ -32,6 +35,8 @@ public final class PaintedCreation extends PathfinderMob {
 
     private static final EntityDataAccessor<Float> WIDTH = SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> HEIGHT = SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> BARRIER_AXIS =
+        SynchedEntityData.defineId(PaintedCreation.class, EntityDataSerializers.INT);
     private Player painter;
 
     private PaintedCreation(EntityType<? extends PaintedCreation> type, Level level) {
@@ -57,6 +62,24 @@ public final class PaintedCreation extends PathfinderMob {
 
     Player painter() { return painter; }
 
+    void enableBarrier(boolean spanX) {
+        entityData.set(BARRIER_AXIS, spanX ? 1 : 2);
+    }
+
+    @Override
+    protected AABB makeBoundingBox(Vec3 pos) {
+        int axis = entityData.get(BARRIER_AXIS);
+        if (axis == 0) return super.makeBoundingBox(pos);
+        double halfX = axis == 1 ? getBbWidth() / 2.0 : .18;
+        double halfZ = axis == 2 ? getBbWidth() / 2.0 : .18;
+        return new AABB(pos.x - halfX, pos.y, pos.z - halfZ, pos.x + halfX, pos.y + getBbHeight(), pos.z + halfZ);
+    }
+
+    @Override
+    public boolean canBeCollidedWith(Entity other) {
+        return entityData.get(BARRIER_AXIS) != 0 && isAlive() && (other == null || !other.isSpectator());
+    }
+
     void enableGroundPursuit() {
         setNoAi(false);
         setNoGravity(false);
@@ -66,13 +89,13 @@ public final class PaintedCreation extends PathfinderMob {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(WIDTH, 1f).define(HEIGHT, 1f);
+        builder.define(WIDTH, 1f).define(HEIGHT, 1f).define(BARRIER_AXIS, 0);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key == WIDTH || key == HEIGHT) refreshDimensions();
+        if (key == WIDTH || key == HEIGHT || key == BARRIER_AXIS) refreshDimensions();
     }
 
     @Override

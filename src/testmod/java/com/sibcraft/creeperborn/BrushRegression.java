@@ -238,6 +238,29 @@ final class BrushRegression {
             "The painted fighter finds a distant enemy around cover and runs in to land a fire attack");
         quarry.discard();
 
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Ink fence", ladder().pixels())).isEmpty(), "Save a stationary fence");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Solid fence"), "Fence gets its own solid creation type");
+        var fence = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(8))
+            .stream().filter(bodyCandidate -> bodyCandidate.canBeCollidedWith(null)).findFirst().orElseThrow();
+        var walker = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        walker.setNoAi(true);
+        walker.snapTo(fence.getX(), y, fence.getZ() - 1.8, 0, 0);
+        level.addFreshEntity(walker);
+        var fenceCell = fence.blockPosition();
+        var pathing = new net.minecraft.world.level.pathfinder.PathfindingContext(level, walker);
+        check(pathing.getPathTypeFromState(fenceCell.getX(), fenceCell.getY(), fenceCell.getZ())
+                == net.minecraft.world.level.pathfinder.PathType.BLOCKED, "Mob navigation sees the painted fence as blocked");
+        walker.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, 0, 3));
+        check(walker.getZ() < fence.getZ(), "A walking mob cannot pass through the painted fence");
+        walker.snapTo(fence.getX() + 2.5, y, fence.getZ() - 1.8, 0, 0);
+        walker.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, 0, 3));
+        check(walker.getZ() > fence.getZ(), "A walking mob can pass around a painted fence");
+        check(fence.hurtServer(level, walker.damageSources().mobAttack(walker), 100) && fence.isRemoved(),
+            "A hostile mob can break the fence into ink");
+        check(level.getBlockState(fenceCell).isAir(), "The painted barrier leaves the world blocks untouched");
+        walker.discard();
         PlayerReset.apply(owner);
         check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
         owner.discard();

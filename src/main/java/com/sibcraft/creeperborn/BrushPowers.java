@@ -141,7 +141,7 @@ public final class BrushPowers {
         if (player.isPassenger() && (existing == null || player.getVehicle() != existing.board))
             return "Get off your current ride first.";
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
-        Vec3 at = player.position().add(forward.scale(1.6));
+        Vec3 at = player.position().add(forward.scale(kind.barrier() ? 2.6 : 1.6));
         float yaw = player.getYRot();
         int height = 0;
         if (water) {
@@ -185,6 +185,7 @@ public final class BrushPowers {
                 yaw = 0;
             }
         }
+        if (kind.barrier()) yaw = Direction.fromYRot(yaw).toYRot();
         if (!safe(level, at)) return "Choose a clear space nearby.";
 
         AbstractBoat board = null;
@@ -210,7 +211,15 @@ public final class BrushPowers {
         }
         int health = health(drawing, tier);
         body.configure(player, width(kind), bodyHeight(kind, height), health);
+        if (kind.barrier()) body.enableBarrier(Math.abs(yaw % 180) < 1);
         placeBody(body, kind, art.position());
+        if (kind.barrier() && (!level.noBlockCollision(body, body.getBoundingBox())
+                || !level.getEntitiesOfClass(LivingEntity.class, body.getBoundingBox(), candidate ->
+                    candidate.isAlive() && !candidate.isSpectator() && (existing == null || candidate != existing.body)).isEmpty())) {
+            art.discard();
+            body.discard();
+            return "Give the barrier clear space.";
+        }
         if (kind == Kind.FIGHTER || kind == Kind.TANK) body.enableGroundPursuit();
         if (!level.addFreshEntity(body)) {
             if (board != null) board.discard();
@@ -232,10 +241,15 @@ public final class BrushPowers {
         }
         long duration = switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT -> 20 * (20 + 15 * tier + drawing.detail() * 4);
-            case LADDER, STAIRS, SCULPTURE, TRAMPOLINE -> 20 * (25 + 10 * tier);
+            case LADDER, STAIRS, SCULPTURE, TRAMPOLINE, WALL, FENCE -> 20 * (25 + 10 * tier);
             default -> 20 * (10 + 5 * tier + drawing.detail());
         };
         creations.put(player.getUUID(), new Creation(player, level, drawing, kind, drawing.effect(), slot, art, board, body, now(player) + duration));
+        if (kind.barrier()) {
+            for (Mob mob : level.getEntitiesOfClass(Mob.class, body.getBoundingBox().inflate(12))) {
+                if (mob instanceof Enemy) mob.getNavigation().stop();
+            }
+        }
         player.causeFoodExhaustion(1);
         storeTime(player, "cb_brush_ready_", now(player) + 30);
         Mastery.set(player, "cb_brush_uses_", Mastery.get(player, "cb_brush_uses_") + 1);
@@ -247,6 +261,7 @@ public final class BrushPowers {
     static int health(BrushDrawing drawing, int tier) {
         int base = switch (drawing.kind()) {
             case TANK, SHIELD -> 20;
+            case WALL, FENCE -> 28;
             case BOARD, BOOST_BOARD, FLIGHT, LADDER, STAIRS -> 16;
             default -> 12;
         };
@@ -258,6 +273,7 @@ public final class BrushPowers {
             case BOARD, BOOST_BOARD, FLIGHT -> 1.65f;
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
+            case WALL, FENCE -> 3.6f;
             case BLASTER, SWORD -> .58f;
             case LADDER, STAIRS, SHIELD -> .95f;
             default -> 1.15f;
@@ -271,6 +287,8 @@ public final class BrushPowers {
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
             case SHIELD -> 1.4f;
+            case WALL -> 2.4f;
+            case FENCE -> 1.5f;
             default -> 1.6f;
         };
     }
@@ -315,6 +333,7 @@ public final class BrushPowers {
             case LADDER, STAIRS -> { x = 1.0f; y = height; z = .055f; }
             case BOARD, BOOST_BOARD, FLIGHT -> { x = 1.8f; y = .10f; z = 2.7f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
+            case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER -> { x = .9f; y = .45f; z = .14f; }
             case SWORD -> { x = .54f; y = .95f; z = .10f; }
             case TANK -> { x = 1.7f; y = 1.1f; z = .75f; }
@@ -649,6 +668,13 @@ public final class BrushPowers {
             .limit(4)
             .filter(e -> c.body.hasLineOfSight(e) || c.body.getNavigation().createPath(e, 1) != null)
             .findFirst().orElse(null);
+    }
+
+    public static List<AABB> barrierBounds(ServerLevel level) {
+        if (creations.isEmpty()) return List.of();
+        return creations.values().stream()
+            .filter(c -> c.level == level && c.kind.barrier() && c.body.isAlive())
+            .map(c -> c.body.getBoundingBox()).toList();
     }
 
     static void shatter(PaintedCreation body) {

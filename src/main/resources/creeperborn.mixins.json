@@ -6,6 +6,7 @@
     "TemporaryRockMixin",
     "RoomSplitEntityMixin",
     "BrushBoatMixin",
+    "BrushBarrierPathMixin",
     "BrushVehicleDamageMixin",
     "HolyBagItemMixin",
     "DragonHeadDisplayAccessor",
