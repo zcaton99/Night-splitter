@@ -20,6 +20,8 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -50,7 +52,7 @@ public final class BrushPowers {
     }
 
     private record Creation(Player player, ServerLevel level, BrushDrawing drawing, Kind kind, int slot,
-                            Display.BlockDisplay art, AbstractBoat board, long expires) {}
+                            Display.BlockDisplay art, AbstractBoat board, PaintedCreation body, long expires) {}
     private BrushPowers() {}
 
     public static boolean unlocked(Player player) {
@@ -185,10 +187,26 @@ public final class BrushPowers {
         Display.BlockDisplay art = createArt(level, drawing, kind, at, yaw, height);
         if (art == null) { if (board != null) board.discard(); return "The painting could not take shape."; }
 
+        PaintedCreation body = PaintedCreation.TYPE.create(level, EntitySpawnReason.TRIGGERED);
+        if (body == null) {
+            if (board != null) board.discard();
+            art.discard();
+            return "The painting could not take shape.";
+        }
+        int health = health(drawing, tier);
+        body.configure(player, width(kind), bodyHeight(kind, height), health);
+        placeBody(body, kind, art.position());
+        if (!level.addFreshEntity(body)) {
+            if (board != null) board.discard();
+            art.discard();
+            return "The painting could not take shape.";
+        }
+
         if (existing != null) finish(existing);
         if (board != null && !player.startRiding(board, true, true)) {
             board.discard();
             art.discard();
+            body.discard();
             return "The surfboard could not be mounted.";
         }
         if (kind == Kind.FLIGHT) startFlight(player, drawing.detail());
@@ -201,13 +219,52 @@ public final class BrushPowers {
             case LADDER, STAIRS, SCULPTURE -> 20 * (25 + 10 * tier);
             default -> 20 * (10 + 5 * tier + drawing.detail());
         };
-        creations.put(player.getUUID(), new Creation(player, level, drawing, kind, slot, art, board, now(player) + duration));
+        creations.put(player.getUUID(), new Creation(player, level, drawing, kind, slot, art, board, body, now(player) + duration));
         player.causeFoodExhaustion(1);
         storeTime(player, "cb_brush_ready_", now(player) + 30);
         Mastery.set(player, "cb_brush_uses_", Mastery.get(player, "cb_brush_uses_") + 1);
         Mastery.set(player, "cb_brush_time_", Mastery.get(player, "cb_brush_time_") + 45 + 5 * drawing.detail());
         return drawing.name() + " — " + kind.label + (climb ? " (" + height + " blocks)" : "")
-            + (kind == Kind.FLIGHT ? ". Space rises, Shift descends." : "!");
+            + " • " + health + " HP" + (kind == Kind.FLIGHT ? ". Space rises, Shift descends." : "!");
+    }
+
+    static int health(BrushDrawing drawing, int tier) {
+        int base = switch (drawing.kind()) {
+            case TANK, SHIELD -> 20;
+            case BOARD, BOOST_BOARD, FLIGHT, LADDER, STAIRS -> 16;
+            default -> 12;
+        };
+        return base + 4 * (tier - 1) + 2 * drawing.detail();
+    }
+
+    private static float width(Kind kind) {
+        return switch (kind) {
+            case BOARD, BOOST_BOARD, FLIGHT, TANK -> 1.65f;
+            case LADDER, STAIRS, SHIELD -> .95f;
+            default -> 1.15f;
+        };
+    }
+
+    private static float bodyHeight(Kind kind, int height) {
+        return switch (kind) {
+            case BOARD, BOOST_BOARD, FLIGHT -> .38f;
+            case LADDER, STAIRS -> height;
+            case TANK -> 1.1f;
+            case SHIELD -> 1.4f;
+            default -> 1.6f;
+        };
+    }
+
+    private static void placeBody(PaintedCreation body, Kind kind, Vec3 at) {
+        double y = kind == Kind.FLIGHT ? at.y - .16 : at.y;
+        body.setPos(at.x, y, at.z);
+        body.setDeltaMovement(Vec3.ZERO);
+    }
+
+    public static boolean damageBoard(AbstractBoat boat, DamageSource source, float amount) {
+        if (!(boat.getFirstPassenger() instanceof Player rider)) return false;
+        Creation c = creations.get(rider.getUUID());
+        return c != null && c.board == boat && c.body.hurtServer(c.level, source, amount);
     }
 
     private static Display.BlockDisplay createArt(ServerLevel level, BrushDrawing painting, Kind kind, Vec3 at, float yaw, int height) {
@@ -342,8 +399,10 @@ public final class BrushPowers {
         Vec3 source = damage.getSourcePosition();
         if (damage.getEntity() == null || source == null) return amount;
         Vec3 direction = source.subtract(player.position()).multiply(1, 0, 1).normalize();
-        return direction.dot(Vec3.directionFromRotation(0, player.getYRot())) > .35
-            ? amount * (0.68f - creation.drawing.detail() * .045f) : amount;
+        if (direction.dot(Vec3.directionFromRotation(0, player.getYRot())) <= .35) return amount;
+        float through = amount * (0.68f - creation.drawing.detail() * .045f);
+        creation.body.hurtServer(creation.level, damage, amount - through);
+        return through;
     }
 
     static void tick(MinecraftServer server) {
@@ -357,7 +416,7 @@ public final class BrushPowers {
         Creation c = creations.get(player.getUUID());
         if (c == null) return;
         if (c.player != player || player.level() != c.level || !canEdit(player) || time >= c.expires
-                || c.art.isRemoved() || c.board != null && (c.board.isRemoved() || player.getVehicle() != c.board)) {
+                || c.art.isRemoved() || !c.body.isAlive() || c.board != null && (c.board.isRemoved() || player.getVehicle() != c.board)) {
             finish(c);
             return;
         }
@@ -373,6 +432,15 @@ public final class BrushPowers {
             pose(c.art, at, player.getYRot(), c.kind, 0);
         } else if (c.kind == Kind.FIGHTER || c.kind == Kind.TANK) {
             fight(c, time);
+        }
+        placeBody(c.body, c.kind, c.art.position());
+        if (time % 10 == 0) {
+            for (Mob enemy : c.level.getEntitiesOfClass(Mob.class, c.body.getBoundingBox().inflate(3))) {
+                if (enemy instanceof Enemy && enemy.isAlive() && enemy.getTarget() == null
+                        && !player.isAlliedTo(enemy) && enemy.hasLineOfSight(c.body)) {
+                    enemy.setTarget(c.body);
+                }
+            }
         }
     }
 
@@ -397,7 +465,11 @@ public final class BrushPowers {
                 && c.level.clip(new ClipContext(from.add(0, .7, 0), target.getEyePosition(),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
             float damage = (tank ? 4 : 3) + tier(player) + c.drawing.detail() * .65f;
-            ZoanPowers.poweredHit(player, target, "brush", player.damageSources().playerAttack(player), damage);
+            boolean hit = ZoanPowers.poweredHit(player, target, "brush", player.damageSources().playerAttack(player), damage);
+            if (hit && target instanceof Mob enemy && enemy.isAlive()) {
+                enemy.setLastHurtByMob(c.body);
+                enemy.setTarget(c.body);
+            }
             c.level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0xB479C5, 1), goal.x, goal.y + .7, goal.z, 8, .24, .22, .24, .04);
         }
         if (goal.distanceToSqr(from) > (target == null ? 3.5 * 3.5 : range * range)) {
@@ -412,6 +484,29 @@ public final class BrushPowers {
         pose(c.art, from, yaw, c.kind, 0);
     }
 
+    static void shatter(PaintedCreation body) {
+        Player painter = body.painter();
+        Creation c = painter == null ? null : creations.get(painter.getUUID());
+        if (c == null || c.body != body) {
+            body.discard();
+            return;
+        }
+        Vec3 center = body.getBoundingBox().getCenter();
+        int[] counts = new int[BrushDrawing.COLORS.length];
+        for (byte pixel : c.drawing.pixels()) if (pixel > 0) counts[pixel]++;
+        int colors = 0;
+        for (int count : counts) if (count > 0) colors++;
+        for (int ink = 1; ink < counts.length; ink++) {
+            if (counts[ink] == 0) continue;
+            int count = Math.max(4, 40 / colors);
+            c.level.sendParticles(new DustParticleOptions(BrushDrawing.COLORS[ink], 1.4f),
+                center.x, center.y, center.z, count, .45, Math.min(1.25, body.getBbHeight() * .3), .45, .15);
+        }
+        c.level.sendParticles(net.minecraft.core.particles.ParticleTypes.SQUID_INK,
+            center.x, center.y, center.z, 12, .3, .25, .3, .12);
+        finish(c);
+    }
+
     private static void finish(Creation creation) {
         creations.remove(creation.player.getUUID(), creation);
         if (creation.board != null) {
@@ -419,6 +514,7 @@ public final class BrushPowers {
             creation.board.discard();
         }
         creation.art.discard();
+        creation.body.discard();
         recover(creation.player);
     }
 

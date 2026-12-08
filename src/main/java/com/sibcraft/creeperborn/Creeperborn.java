@@ -45,6 +45,7 @@ public final class Creeperborn implements ModInitializer {
     @Override public void onInitialize() {
         NationItems.init();
         CombatNetwork.init();
+        PaintedCreation.register();
         BrushNetwork.init();
         ServerLifecycleEvents.SERVER_STARTING.register(BrushBook::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> BrushPowers.clear());

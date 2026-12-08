@@ -75,6 +75,34 @@ final class BrushRegression {
         check(level.getBlockState(new BlockPos(x, y + 2, z + 2)).isAir(), "The ladder never edits the wall or adjacent air");
         check(BrushPowers.summon(owner, 0).contains("put away") && !sibling.onClimbable(), "Reusing the summon binding removes the ladder");
 
+        clock(level, 40);
+        check(BrushPowers.summon(owner, 0).contains("Climbable ladder"), "Resummon the ladder to test damage");
+        PaintedCreation body = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(10))
+            .stream().findFirst().orElseThrow();
+        var zombie = EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        zombie.setNoAi(true);
+        zombie.snapTo(x + 1.5, y, z + 1.5, 0, 0);
+        level.addFreshEntity(zombie);
+        while (level.getGameTime() % 10 != 0) clock(level, 1);
+        BrushPowers.tickPlayer(owner);
+        check(zombie.getTarget() == body && body.isPickable(), "An idle hostile mob targets the physical painting");
+        float originalHealth = body.getHealth();
+        check(body.hurtServer(level, zombie.damageSources().mobAttack(zombie), 3)
+                && body.getHealth() < originalHealth && !body.isRemoved(), "A hostile hit drains the painting's own health");
+        check(!body.hurtServer(level, owner.damageSources().playerAttack(owner), 4),
+            "The painter's own hits leave the creation intact");
+        body.damageCooldownTime = 0;
+        check(body.hurtServer(level, sibling.damageSources().playerAttack(sibling), 100)
+                && body.isRemoved() && !sibling.onClimbable(), "A different player can destroy the painting and remove the ladder");
+        check(BrushBook.get(owner).drawings().size() == 2, "Destroying an active painting keeps the saved sketches");
+        byte[] smallPixels = new byte[BrushDrawing.PIXELS];
+        smallPixels[0] = 1;
+        BrushDrawing smallLadder = new BrushDrawing("Simple ladder", smallPixels);
+        check(BrushPowers.health(ladder(), 1) > BrushPowers.health(smallLadder, 1)
+                && BrushPowers.health(ladder(), 3) > BrushPowers.health(ladder(), 1),
+            "Drawing detail and mastery each raise painting health");
+        zombie.discard();
+
         BrushPowers.grant(owner, 2);
         save(owner, board("Fast fan surfboard", true));
         save(owner, board("Flying rocket surfboard", true));

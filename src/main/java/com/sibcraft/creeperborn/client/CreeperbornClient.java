@@ -40,6 +40,8 @@ public final class CreeperbornClient implements ClientModInitializer {
     private void cancel(){if(holding()||StringVisuals.controlling())send(8,0);java.util.Arrays.fill(held,false);waitingForRelease=true;}
     private void changeSelection(){boolean wasHolding=holding();cancel();waitingForRelease=wasHolding;}
     @Override public void onInitializeClient(){
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
+            com.sibcraft.creeperborn.PaintedCreation.TYPE, PaintedCreationRenderer::new);
         BrushScreen.register();
         ClientPlayNetworking.registerGlobalReceiver(com.sibcraft.creeperborn.EarthLiftPayload.TYPE,
             (payload, context) -> EarthLiftVisuals.start(payload, context.client()));
