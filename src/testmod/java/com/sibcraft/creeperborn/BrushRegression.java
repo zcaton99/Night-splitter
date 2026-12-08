@@ -74,6 +74,19 @@ final class BrushRegression {
         var fireSnake = new BrushDrawing("attacking fire snake", ladder().pixels());
         check(fireSnake.kind() == BrushDrawing.Kind.FIGHTER && fireSnake.effect() == BrushDrawing.Effect.FIRE,
             "Attack behavior and fire effect can be combined");
+        for (String name : List.of("Flying rug", "Fly Rug", "Magic carpet", "Hover mat")) {
+            check(new BrushDrawing(name, ladder().pixels()).kind() == BrushDrawing.Kind.FLIGHT,
+                name + " is recognized as a flying ride");
+        }
+        for (String name : List.of("Fighting snake", "Attack snake", "Fight snake")) {
+            check(new BrushDrawing(name, ladder().pixels()).kind() == BrushDrawing.Kind.FIGHTER,
+                name + " is recognized as an active fighter");
+        }
+        check(new BrushDrawing("Automatic laser gun", ladder().pixels()).automatic()
+                && new BrushDrawing("Auto laser", ladder().pixels()).automatic()
+                && !new BrushDrawing("Semi-automatic laser gun", ladder().pixels()).automatic()
+                && !new BrushDrawing("Semi auto laser", ladder().pixels()).automatic(),
+            "Automatic names repeat, and semi-auto takes precedence over auto");
         check(ladder().detail() > new BrushDrawing("Ladder", new byte[BrushDrawing.PIXELS]).detail(), "Functional strokes earn detail");
         save(owner, ladder());
         save(owner, board("Surfboard", false));
@@ -181,7 +194,7 @@ final class BrushRegression {
         target.setNoAi(true);
         target.snapTo(x + .5, y, z + 2.8, 0, 0);
         level.addFreshEntity(target);
-        BrushPowers.useWeapon(owner);
+        BrushPowers.useWeapon(owner, false);
         check(target.getHealth() < target.getMaxHealth() && target.isOnFire(), "Aimed fire laser hits and ignites the target");
         target.discard();
         String[] effects = {"Venom laser gun", "Frost sword", "Shockwave blaster"};
@@ -196,7 +209,7 @@ final class BrushRegression {
             victim.setNoAi(true);
             victim.snapTo(x + .5, y, z + 2.8, 0, 0);
             level.addFreshEntity(victim);
-            BrushPowers.useWeapon(owner);
+            BrushPowers.useWeapon(owner, false);
             check(victim.getHealth() < victim.getMaxHealth(), effects[i] + " damages the target");
             boolean effectApplied = switch (i) {
                 case 0 -> victim.hasEffect(MobEffects.POISON);
@@ -204,8 +217,36 @@ final class BrushRegression {
                 default -> victim.getDeltaMovement().z > .8;
             };
             check(effectApplied, effects[i] + " applies its named effect on impact");
+            if (i == 1) check(owner.isSwinging(), "A painted sword starts the normal hand swing");
+            if (i == 0) {
+                float afterClick = victim.getHealth();
+                clock(level, 13);
+                victim.damageCooldownTime = 0;
+                BrushPowers.useWeapon(owner, true);
+                check(victim.getHealth() == afterClick, "Semi-auto ignores held-repeat requests");
+            }
             victim.discard();
         }
+        BrushPowers.summon(owner, 2);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Auto laser gun", ladder().pixels())).isEmpty(), "Store an automatic laser");
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 2).contains("Hold left-click"), "Auto laser exposes the hold control");
+        var autoTarget = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        autoTarget.setNoAi(true);
+        autoTarget.snapTo(x + .5, y, z + 2.8, 0, 0);
+        level.addFreshEntity(autoTarget);
+        BrushPowers.useWeapon(owner, false);
+        float firstShot = autoTarget.getHealth();
+        clock(level, 5);
+        autoTarget.damageCooldownTime = 0;
+        BrushPowers.useWeapon(owner, true);
+        check(autoTarget.getHealth() == firstShot, "Auto laser still enforces its fire interval");
+        clock(level, 1);
+        BrushPowers.useWeapon(owner, true);
+        check(autoTarget.getHealth() < firstShot, "Holding attack fires the automatic laser again");
+        autoTarget.discard();
+
         int arenaX = x + 14;
         for (int dx = -4; dx <= 4; dx++) for (int dz = 0; dz <= 21; dz++) {
             level.setBlockAndUpdate(new BlockPos(arenaX + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());

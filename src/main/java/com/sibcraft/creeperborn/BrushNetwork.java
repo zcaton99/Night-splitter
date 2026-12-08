@@ -61,7 +61,7 @@ public final class BrushNetwork {
             ServerPlayer player = ctx.player();
             if (!BrushPowers.canEdit(player) || !CombatNetwork.allow(player)) return;
             String error = BrushBook.save(player, data.revision, data.index, data.drawing);
-            send(player, 0, error.isEmpty() ? "Painting saved." : error);
+            send(player, 0, error.isEmpty() ? "Painting saved. Hold Z to set its summon key." : error);
         });
         ServerPlayNetworking.registerGlobalReceiver(Equip.TYPE, (data, ctx) -> {
             ServerPlayer player = ctx.player();

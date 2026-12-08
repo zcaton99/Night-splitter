@@ -42,7 +42,7 @@ public abstract class BrushScreen extends Screen {
     }
 
     private void receive(BrushNetwork.View view) {
-        boolean saved = view.book().revision() != book.revision() && view.notice().equals("Painting saved.");
+        boolean saved = view.book().revision() != book.revision() && view.notice().startsWith("Painting saved.");
         book = view.book();
         tier = view.tier();
         notice = view.notice();
@@ -153,8 +153,10 @@ public abstract class BrushScreen extends Screen {
             pixels(gui, painting, left, top, cell);
             gui.text(font, "Name or description", right, top + 1, CREAM);
             BrushDrawing draft = current();
+            var kind = draft.kind();
+            String label = kind == BrushDrawing.Kind.BLASTER ? (draft.automatic() ? "Auto laser" : "Semi-auto laser") : kind.label;
             String modifier = draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
-            gui.text(font, font.plainSubstrByWidth(draft.kind().label + modifier + "  •  Detail " + draft.detail() + "/6",
+            gui.text(font, font.plainSubstrByWidth(label + modifier + "  •  Detail " + draft.detail() + "/6",
                 controlWidth), right, top + 34, GOLD);
             for (int i = 1; i < BrushDrawing.colors(tier); i++) {
                 int x = right + ((i - 1) % 7) * swatch, y = paletteY + ((i - 1) / 7) * swatch;
@@ -163,8 +165,10 @@ public abstract class BrushScreen extends Screen {
             }
             String hint = notice.isEmpty() ? "Draw with left click • Erase with right click" : notice;
             int px = mouseX - right, py = mouseY - paletteY;
-            if (notice.isEmpty() && draft.kind() == BrushDrawing.Kind.BOARD)
-                hint = "Rocket or fan boosts on water. Flying takes off.";
+            if (notice.isEmpty() && kind.horizontal()) hint = "Top view • draw the nose at the top";
+            if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && draft.snakeProfile())
+                hint = "Side view • draw the head on the left";
+            if (notice.isEmpty() && kind == BrushDrawing.Kind.SWORD) hint = "Side view • draw the grip at the bottom";
             if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {
                 int hover = 1 + px / swatch + 7 * (py / swatch);
                 if (hover < BrushDrawing.colors(tier)) hint = BrushDrawing.PALETTE_NAMES[hover];

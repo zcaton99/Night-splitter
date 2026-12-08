@@ -88,7 +88,7 @@ public final class CombatNetwork {
             if (!payload.validRequest() || !p.isAlive() || p.isSpectator()&&!DoorSpace.active(p)&&!NaturePowers.phased(p) || !(payload.action()==10&&(CelestialPowers.flying(p)||NaturePowers.flying(p))||payload.action()==12&&CelestialPowers.customMelee(p))&&!allow(p)) return;
             if(NaturePowers.phased(p)){if(payload.action()==5&&(payload.value()&3)==2)Creeperborn.say(p,NaturePowers.exitPhase(p,false)?"Reappeared!":"Find an open place to emerge.");return;}
             if (payload.action() == 12 && BrushPowers.selected(p)) {
-                if ((payload.value() & 1) != 0) BrushPowers.useWeapon(p);
+                if (payload.value() == 1 || payload.value() == 2) BrushPowers.useWeapon(p, payload.value() == 2);
                 return;
             }
             if (payload.action() == 12 && WildPowers.selected(p)) {

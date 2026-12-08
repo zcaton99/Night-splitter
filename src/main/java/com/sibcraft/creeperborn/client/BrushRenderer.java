@@ -48,28 +48,31 @@ public final class BrushRenderer {
         return true;
     }
 
-    private record Attachment(BrushDrawing.Kind kind, UUID owner) {}
+    enum Weapon { SWORD, SEMI_AUTO, AUTO }
+
+    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic) {}
 
     private static Attachment attachment(String descriptor) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return null;
-        String[] parts = descriptor.split("\\|", 5);
-        if (parts.length != 5) return null;
+        String[] parts = descriptor.split("\\|", 6);
+        if (parts.length < 5) return null;
         try {
             var kind = BrushDrawing.Kind.valueOf(parts[1]);
-            return BrushPowers.followsOwner(kind) ? new Attachment(kind, UUID.fromString(parts[4])) : null;
+            return BrushPowers.followsOwner(kind) ? new Attachment(kind, UUID.fromString(parts[4]), parts.length == 6 && parts[5].equals("auto")) : null;
         } catch (IllegalArgumentException ignored) {
             return null;
         }
     }
 
-    static boolean holdingWeapon(Minecraft client) {
-        if (client.player == null || client.level == null || !client.player.getMainHandItem().isEmpty()) return false;
+    static Weapon heldWeapon(Minecraft client) {
+        if (client.player == null || client.level == null || !client.player.getMainHandItem().isEmpty()) return null;
         for (var entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof Display.BlockDisplay) || entity.getCustomName() == null) continue;
             var data = attachment(entity.getCustomName().getString());
-            if (data != null && data.kind.held() && data.owner.equals(client.player.getUUID())) return true;
+            if (data == null || !data.kind.held() || !data.owner.equals(client.player.getUUID())) continue;
+            return data.kind == BrushDrawing.Kind.SWORD ? Weapon.SWORD : data.automatic ? Weapon.AUTO : Weapon.SEMI_AUTO;
         }
-        return false;
+        return null;
     }
 
     public static void followOwner(String descriptor, BlockDisplayEntityRenderState state, float partial) {
@@ -85,11 +88,38 @@ public final class BrushRenderer {
         state.z = at.z;
         float yaw = data.kind.waterRide() ? player.getVehicle().getViewYRot(partial) : player.getViewYRot(partial);
         float pitch = data.kind.held() || data.kind == BrushDrawing.Kind.SHIELD ? player.getViewXRot(partial) : 0;
+        if (data.kind == BrushDrawing.Kind.SWORD) {
+            float progress = player.getSwingAnimation(partial);
+            float swing = (float)Math.sin(Math.sqrt(Math.clamp(progress, 0, 1)) * Math.PI);
+            int side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
+            yaw -= side * 68 * swing;
+            pitch += 56 * swing;
+        }
         var transform = BrushPowers.artTransform(data.kind, yaw, pitch, 0);
         var original = state.renderState;
         state.renderState = new Display.RenderState(Display.GenericInterpolator.constant(transform),
             original.billboardConstraints(), original.brightnessOverride(), original.shadowRadius(),
             original.shadowStrength(), original.glowColorOverride());
+    }
+
+    private record PixelScale(float x, float y) {}
+
+    private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
+        return switch (kind) {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, SWORD, FLIGHT -> {
+                float uniform = 16f / Math.max(bounds.width(), bounds.height());
+                yield new PixelScale(uniform, uniform);
+            }
+            default -> new PixelScale(16f / bounds.width(), 16f / bounds.height());
+        };
+    }
+
+    public static void validateProportions() {
+        var strip = new BrushDrawing.Bounds(3, 10, 15, 11);
+        PixelScale scale = pixelScale(BrushDrawing.Kind.FIGHTER, strip);
+        if (scale.x != scale.y || strip.height() * scale.y > 3) {
+            throw new AssertionError("Two-row snake sketch was stretched vertically");
+        }
     }
 
     private static List<Pigment> bake(String descriptor) {
@@ -103,7 +133,12 @@ public final class BrushRenderer {
         String kind = descriptor.substring(BrushPowers.ART_PREFIX.length(), first);
         boolean horizontal = kind.equals("BOARD") || kind.equals("BOOST_BOARD") || kind.equals("FLIGHT") || kind.equals("TRAMPOLINE");
         BrushDrawing.Bounds b = new BrushDrawing("", pixels).bounds();
-        float xSize = 16f / b.width(), ySize = 16f / b.height();
+        BrushDrawing.Kind drawingKind;
+        try { drawingKind = BrushDrawing.Kind.valueOf(kind); }
+        catch (IllegalArgumentException ignored) { return List.of(); }
+        var scale = pixelScale(drawingKind, b);
+        float xSize = scale.x, ySize = scale.y;
+        float centerX = b.width() * xSize / 2, centerY = b.height() * ySize / 2;
         CubeListBuilder[] colors = new CubeListBuilder[BrushDrawing.COLORS.length];
         for (int y = b.minY(); y <= b.maxY(); y++) {
             for (int x = b.minX(); x <= b.maxX();) {
@@ -112,9 +147,9 @@ public final class BrushRenderer {
                 while (end <= b.maxX() && pixels[y * BrushDrawing.SIZE + end] == ink) end++;
                 if (ink > 0 && ink < colors.length) {
                     if (colors[ink] == null) colors[ink] = CubeListBuilder.create().texOffs(0, 0);
-                    float left = (x - b.minX()) * xSize - 8;
+                    float left = (x - b.minX()) * xSize - centerX;
                     float row = (b.maxY() - y) * ySize;
-                    if (horizontal) colors[ink].addBox(left, 0, row - 8, (end - x) * xSize, 16, ySize);
+                    if (horizontal) colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, 16, ySize);
                     else colors[ink].addBox(left, row, -8, (end - x) * xSize, ySize, 16);
                 }
                 x = end;

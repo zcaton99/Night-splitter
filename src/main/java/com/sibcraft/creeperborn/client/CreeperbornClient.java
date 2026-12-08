@@ -20,10 +20,14 @@ public final class CreeperbornClient implements ClientModInitializer {
     private static int selectedPower = -1;
 
     public static boolean tryFruitClick(Minecraft client) {
-        if (selectedPower == 30 && client.player != null && !client.player.isSpectator()
-                && BrushRenderer.holdingWeapon(client) && ClientPlayNetworking.canSend(ControlPayload.TYPE)) {
-            ClientPlayNetworking.send(new ControlPayload(12, 1));
-            return true;
+        if (selectedPower == 30 && client.player != null && !client.player.isSpectator()) {
+            var weapon = BrushRenderer.heldWeapon(client);
+            if (weapon != null && ClientPlayNetworking.canSend(ControlPayload.TYPE)) {
+                if (weapon == BrushRenderer.Weapon.SWORD) client.player.swing(
+                    net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                ClientPlayNetworking.send(new ControlPayload(12, 1));
+                return true;
+            }
         }
         if ((selectedPower != 13 && selectedPower != 29) || client.player == null || client.player.isSpectator()
             || (selectedPower == 29 ? com.sibcraft.creeperborn.WildPowers.form(client.player) == null : !client.player.getMainHandItem().isEmpty()) || !ClientPlayNetworking.canSend(ControlPayload.TYPE)) return false;
@@ -35,6 +39,18 @@ public final class CreeperbornClient implements ClientModInitializer {
         ClientPlayNetworking.send(new ControlPayload(12, 1));
         return true;
     }
+    public static boolean continueBrushAttack(Minecraft client, boolean held) {
+        if (!held || selectedPower != 30 || client.player == null || client.player.isSpectator()
+                || client.gui.screen() != null || client.isPaused()) return false;
+        var weapon = BrushRenderer.heldWeapon(client);
+        if (weapon == null) return false;
+        if (weapon == BrushRenderer.Weapon.AUTO && (client.player.tickCount & 1) == 0
+                && ClientPlayNetworking.canSend(ControlPayload.TYPE)) {
+            ClientPlayNetworking.send(new ControlPayload(12, 2));
+        }
+        return true;
+    }
+
     private int ticks, lastAirStep=-100;
     private final boolean[] held=new boolean[3];
     private boolean waitingForRelease;

@@ -104,6 +104,16 @@ public record BrushDrawing(String name, byte[] pixels) {
         return false;
     }
 
+    public boolean automatic() {
+        var words = words();
+        if (any(words, "semi", "semiauto", "semiautomatic", "single", "singlefire")) return false;
+        return any(words, "auto", "automatic", "fullauto", "fullyautomatic");
+    }
+
+    public boolean snakeProfile() {
+        return any(words(), "snake", "serpent", "viper", "cobra");
+    }
+
     public Kind kind() {
         Set<String> words = words();
         if (any(words, "disguise", "costume", "mask")) return Kind.DISGUISE;
@@ -116,13 +126,16 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (words.contains("tank")) return Kind.TANK;
         if (any(words, "airplane", "plane", "glider", "jet")) return Kind.FLIGHT;
         if (any(words, "surfboard", "board", "raft", "boat")) {
-            if (any(words, "flying", "fly", "hover")) return Kind.FLIGHT;
+            if (any(words, "flying", "fly", "hover", "flight", "airborne")) return Kind.FLIGHT;
             if (any(words, "fast", "fan", "rocket", "rockets", "boost", "boosted")) return Kind.BOOST_BOARD;
             return Kind.BOARD;
         }
         if (any(words, "sword", "blade", "katana")) return Kind.SWORD;
         if (any(words, "laser", "blaster", "gun")) return Kind.BLASTER;
-        if (any(words, "fighter", "fighting", "attack", "attacking", "companion", "guard")) return Kind.FIGHTER;
+        if (any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
+                "combat", "companion", "guard", "guardian")) return Kind.FIGHTER;
+        if (any(words, "flying", "fly", "hover", "flight", "airborne")
+                || words.contains("magic") && any(words, "rug", "carpet", "mat")) return Kind.FLIGHT;
         return Kind.SCULPTURE;
     }
 
