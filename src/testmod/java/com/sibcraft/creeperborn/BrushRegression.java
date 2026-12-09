@@ -79,6 +79,14 @@ final class BrushRegression {
                 && sniper.kind() == BrushDrawing.Kind.SNIPER && launcher.kind() == BrushDrawing.Kind.LAUNCHER
                 && new BrushDrawing("Bazooka", ladder().pixels()).kind() == BrushDrawing.Kind.LAUNCHER,
             "Gun descriptions recognize pistols, assault rifles, snipers and launchers");
+        var laserAr = new BrushDrawing("Laser AR", ladder().pixels());
+        var semiAr = new BrushDrawing("Semi auto ar", ladder().pixels());
+        check(new BrushDrawing("AR", ladder().pixels()).kind() == BrushDrawing.Kind.ASSAULT
+                && new BrushDrawing("ar", ladder().pixels()).kind() == BrushDrawing.Kind.ASSAULT
+                && laserAr.kind() == BrushDrawing.Kind.ASSAULT && laserAr.laserShot() && laserAr.automatic()
+                && semiAr.kind() == BrushDrawing.Kind.ASSAULT && !semiAr.automatic()
+                && new BrushDrawing("Armor", ladder().pixels()).kind() == BrushDrawing.Kind.SCULPTURE,
+            "AR is a case-insensitive assault rifle cue that works with modifiers and matches whole words");
         check(assault.automatic() && !new BrushDrawing("Semi auto assault rifle", ladder().pixels()).automatic()
                 && sniper.laserShot() && !sniper.automatic() && !launcher.automatic()
                 && sniper.kind().shotRange(3) > assault.kind().shotRange(3)

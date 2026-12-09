@@ -227,7 +227,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "sword", "blade", "katana", "sabre", "saber")) return Kind.SWORD;
         if (any(words, "launcher", "bazooka", "rpg")) return Kind.LAUNCHER;
         if (any(words, "sniper", "marksman")) return Kind.SNIPER;
-        if (any(words, "assault", "carbine", "rifle")) return Kind.ASSAULT;
+        if (any(words, "assault", "carbine", "rifle", "ar")) return Kind.ASSAULT;
         if (words.contains("laser")) return Kind.BLASTER;
         if (any(words, "gun", "blaster", "pistol", "rifle")) return Kind.GUN;
         if (guardWords(words) || any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
