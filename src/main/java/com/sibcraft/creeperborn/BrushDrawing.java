@@ -243,9 +243,27 @@ public record BrushDrawing(String name, byte[] pixels) {
     }
 
     public java.util.List<BrushDrawing> shoePieces() {
-        var pieces = separatedPieces(2, true);
-        if (pieces.size() == 1) return java.util.List.of(this, this);
-        return pieces.stream().sorted(java.util.Comparator.comparingDouble(p -> p.bounds().centerX())).toList();
+        var pieces = separatedPieces(2, true).stream()
+            .sorted(java.util.Comparator.comparingDouble(p -> p.bounds().centerX())).toList();
+        if (pieces.size() == 2 && pieces.getFirst().bounds().maxX() < pieces.getLast().bounds().minX()) return pieces;
+        // Two boot cuffs can be separate even when the toes or exhaust join lower in the sketch.
+        Bounds ink = bounds();
+        int cuffEnd = ink.minY + Math.max(1, ink.height() / 3) - 1;
+        int left = ink.maxX, right = ink.minX;
+        for (int y = ink.minY; y <= cuffEnd; y++) for (int x = ink.minX; x <= ink.maxX; x++) {
+            if (pixels[y * SIZE + x] == 0) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+        }
+        int seam = (int)Math.floor(ink.centerX());
+        if (seam - left < 2 || right - seam < 3) return java.util.List.of(this, this);
+        for (int y = ink.minY; y <= cuffEnd; y++) {
+            if (pixels[y * SIZE + seam] != 0 || pixels[y * SIZE + seam + 1] != 0)
+                return java.util.List.of(this, this);
+        }
+        byte[] leftShoe = new byte[PIXELS], rightShoe = new byte[PIXELS];
+        for (int i = 0; i < PIXELS; i++) (i % SIZE <= seam ? leftShoe : rightShoe)[i] = pixels[i];
+        return java.util.List.of(new BrushDrawing(name, leftShoe), new BrushDrawing(name, rightShoe));
     }
 
     private java.util.List<BrushDrawing> separatedPieces(int limit, boolean keepExtraInk) {
@@ -296,16 +314,25 @@ public record BrushDrawing(String name, byte[] pixels) {
         return java.util.List.copyOf(separated);
     }
 
-    public boolean muzzleLeft() {
+    public record Grip(float x, float y) {}
+
+    public Grip grip() {
         Bounds ink = bounds();
-        double center = ink.centerX();
-        int offset = 0;
+        int count = 0;
+        float left = 0, height = 0;
         for (int y = (ink.minY + ink.maxY) / 2 + 1; y <= ink.maxY; y++) {
             for (int x = ink.minX; x <= ink.maxX; x++) {
-                if (pixels[y * SIZE + x] != 0) offset += (int)(2 * (x - center));
+                if (pixels[y * SIZE + x] == 0) continue;
+                left += x - ink.centerX();
+                height += ink.maxY - y + .5f;
+                count++;
             }
         }
-        return offset > 0;
+        return count == 0 ? new Grip(0, .5f) : new Grip(left / count, height / count);
+    }
+
+    public boolean muzzleLeft() {
+        return grip().x() > 0;
     }
 
     /** Board diagrams face the top of the canvas. A separate color at the tail represents propulsion. */

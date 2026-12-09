@@ -764,9 +764,9 @@ public final class BrushPowers {
     public static Vec3 gunPosition(Kind kind, Player owner, float partial) {
         float yaw = owner.getViewYRot(partial);
         int hand = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
-        return owner.getEyePosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.40 * hand))
-            .add(owner.getViewVector(partial).scale(kind == Kind.GUN || kind == Kind.BLASTER ? .57 : .80))
-            .add(0, -.51, 0);
+        return owner.getEyePosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.42 * hand))
+            .add(owner.getViewVector(partial).scale(kind == Kind.GUN || kind == Kind.BLASTER ? .50 : .54))
+            .add(0, -.41, 0);
     }
 
     public static float footPitch(Player owner, float partial, int side) {
@@ -779,8 +779,8 @@ public final class BrushPowers {
     public static Vec3 footPosition(Player owner, float partial, int side) {
         float yaw = owner.getPreciseBodyRotation(partial);
         double stride = Math.toRadians(footPitch(owner, partial, side));
-        return owner.getPosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.16 * side))
-            .add(Vec3.directionFromRotation(0, yaw).scale(.07 - .72 * Math.sin(stride)))
+        return owner.getPosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.13 * side))
+            .add(Vec3.directionFromRotation(0, yaw).scale(.02 - .72 * Math.sin(stride)))
             .add(0, .72 * (1 - Math.cos(stride)) - .015, 0);
     }
 

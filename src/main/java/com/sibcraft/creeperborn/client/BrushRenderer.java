@@ -104,7 +104,7 @@ public final class BrushRenderer {
         float scale = 1;
         if (data.kind.ranged() && player == client.player && client.options.getCameraType().isFirstPerson()) {
             scale = .80f;
-            state.y -= .02;
+            state.y += .025;
         }
         if (data.kind.melee()) {
             float progress = player.getSwingAnimation(partial);
@@ -158,7 +158,8 @@ public final class BrushRenderer {
         catch (IllegalArgumentException ignored) { return List.of(); }
         String kind = descriptor.substring(BrushPowers.ART_PREFIX.length(), first);
 
-        BrushDrawing.Bounds b = new BrushDrawing("", pixels).bounds();
+        var drawing = new BrushDrawing("", pixels);
+        BrushDrawing.Bounds b = drawing.bounds();
         BrushDrawing.Kind drawingKind;
         try { drawingKind = BrushDrawing.Kind.valueOf(kind); }
         catch (IllegalArgumentException ignored) { return List.of(); }
@@ -167,6 +168,11 @@ public final class BrushRenderer {
         float xSize = scale.x, ySize = scale.y;
         float centerX = b.width() * xSize / 2, centerY = b.height() * ySize / 2;
         CubeListBuilder[] colors = new CubeListBuilder[BrushDrawing.COLORS.length];
+        if (drawingKind.footwear()) {
+            paintShoe(pixels, b, colors);
+            return bakePigments(colors);
+        }
+        var grip = drawingKind.ranged() ? drawing.grip() : new BrushDrawing.Grip(0, 0);
         for (int y = b.minY(); y <= b.maxY(); y++) {
             for (int x = b.minX(); x <= b.maxX();) {
                 int ink = pixels[y * BrushDrawing.SIZE + x];
@@ -174,17 +180,63 @@ public final class BrushRenderer {
                 while (end <= b.maxX() && pixels[y * BrushDrawing.SIZE + end] == ink) end++;
                 if (ink > 0 && ink < colors.length) {
                     if (colors[ink] == null) colors[ink] = CubeListBuilder.create().texOffs(0, 0);
-                    float left = (x - b.minX()) * xSize - centerX;
-                    float row = (b.maxY() - y) * ySize;
-                    if (drawingKind.footwear()) {
-                        float height = row < centerY ? 16 : 9;
-                        colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, height, ySize);
-                    } else if (horizontal) colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, 16, ySize);
+                    float left = (x - b.minX() - grip.x()) * xSize - centerX;
+                    float row = (b.maxY() - y - grip.y()) * ySize;
+                    if (horizontal) colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, 16, ySize);
                     else colors[ink].addBox(left, row, -8, (end - x) * xSize, ySize, 16);
                 }
                 x = end;
             }
         }
+        return bakePigments(colors);
+    }
+
+    private static void paintShoe(byte[] pixels, BrushDrawing.Bounds bounds, CubeListBuilder[] colors) {
+        int[] counts = new int[colors.length];
+        for (byte pixel : pixels) if (pixel > 0 && pixel < counts.length) counts[pixel]++;
+        int base = 1;
+        for (int i = 2; i < counts.length; i++) if (counts[i] > counts[base]) base = i;
+        int sole = bounds.maxY(), longest = 0;
+        for (int y = (bounds.minY() + bounds.maxY()) / 2; y <= bounds.maxY(); y++) {
+            int run = 0;
+            for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
+                run = pixels[y * BrushDrawing.SIZE + x] == base ? run + 1 : 0;
+                if (run > 0 && run >= longest) {
+                    sole = y;
+                    longest = run;
+                }
+            }
+        }
+        float ankleSum = 0;
+        int anklePixels = 0;
+        for (int y = bounds.minY(); y < bounds.minY() + Math.max(1, bounds.height() / 4); y++) {
+            for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
+                if (pixels[y * BrushDrawing.SIZE + x] == 0) continue;
+                ankleSum += x + .5f;
+                anklePixels++;
+            }
+        }
+        float ankle = anklePixels == 0 ? (float)bounds.centerX() + .5f : ankleSum / anklePixels;
+        boolean toeRight = bounds.centerX() + .5 >= ankle;
+        float stepZ = 16f / bounds.width();
+        float stepY = 16f / Math.max(5, sole - bounds.minY() + 1);
+        colors[base] = CubeListBuilder.create().texOffs(0, 0);
+        // Fill the foot and ankle inside the profile, leaving its painted outer rows visible.
+        colors[base].addBox(-7, 0, -5, 14, 9, 11);
+        for (int y = bounds.minY(); y <= bounds.maxY(); y++) {
+            for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
+                int ink = pixels[y * BrushDrawing.SIZE + x];
+                if (ink <= 0 || ink >= colors.length) continue;
+                if (colors[ink] == null) colors[ink] = CubeListBuilder.create().texOffs(0, 0);
+                float z = (toeRight ? x - ankle : ankle - x - 1) * stepZ;
+                float row = Math.max(-12, (sole - y) * stepY);
+                float halfWidth = y > sole ? 4 : 8;
+                colors[ink].addBox(-halfWidth, row, z, halfWidth * 2, stepY, stepZ);
+            }
+        }
+    }
+
+    private static List<Pigment> bakePigments(CubeListBuilder[] colors) {
         var result = new ArrayList<Pigment>();
         for (int ink = 1; ink < colors.length; ink++) if (colors[ink] != null) {
             MeshDefinition definition = new MeshDefinition();

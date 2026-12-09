@@ -515,11 +515,23 @@ final class BrushRegression {
         check(shoes.shoePieces().getFirst().bounds().maxX() == 7
                 && shoes.shoePieces().getLast().bounds().minX() == 15,
             "A two-shoe drawing assigns the distinct left and right silhouettes only once");
+        byte[] joined = boots.clone();
+        for (int col = 7; col <= 15; col++) joined[13 * BrushDrawing.SIZE + col] = 1;
+        var joinedShoes = new BrushDrawing("Flying shoes", joined).shoePieces();
+        check(joinedShoes.getFirst().bounds().maxX() < joinedShoes.getLast().bounds().minX()
+                && joinedShoes.getLast().pixels()[8 * BrushDrawing.SIZE + 17] == 4,
+            "Separate cuffs preserve left and right boot colors when their soles touch");
+        byte[] pistolProfile = new byte[BrushDrawing.PIXELS];
+        for (int col = 2; col <= 14; col++) pistolProfile[5 * BrushDrawing.SIZE + col] = 1;
+        for (int row = 6; row <= 12; row++) pistolProfile[row * BrushDrawing.SIZE + 13] = 1;
+        var rearGrip = new BrushDrawing("Pistol", pistolProfile);
+        check(rearGrip.muzzleLeft() && rearGrip.grip().x() > 0 && rearGrip.grip().y() > 0,
+            "A rear grip anchors the pistol and points its barrel forward");
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, shoes).isEmpty(), "Save flying shoes");
         clock(level, 35);
         check(BrushPowers.summon(owner, 2).contains("Flying shoes") && owner.getAbilities().flying
                 && level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(2)).size() == 2
-                && BrushPowers.footPosition(owner, 1, -1).distanceTo(BrushPowers.footPosition(owner, 1, 1)) > .3,
+                && BrushPowers.footPosition(owner, 1, -1).distanceTo(BrushPowers.footPosition(owner, 1, 1)) > .24,
             "Flying shoes grant flight and appear on two distinct feet");
         owner.snapTo(buildX + 1.5, y + 3, z + 3.5, 0, 0);
         BrushPowers.tickPlayer(owner);
