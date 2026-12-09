@@ -234,6 +234,22 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==MultiplayerProbe.BRUSH_DISGUISE_STAGE&&reports(40)){
     check(BrushPowers.summon(a,3).contains("put away") && ((BrushDisguiseData)a).creeperborn$brushSkin().isEmpty(),
         "Both native clients resolve the copied skin and dismissing clears it");
+    place(a,-3.5,.5);
+    place(b,-1.5,1.5);
+    var book = BrushBook.get(a);
+    check(BrushBook.save(a,book.revision(),0,BrushRegression.board("Flying shoes",true)).isEmpty()
+        && BrushPowers.summon(a,3).contains("Flying shoes") && a.getAbilities().flying,
+        "Native player equips painted flying shoes");
+    command(a,b,MultiplayerProbe.BRUSH_FLIGHT_STAGE);return;
+  }
+  if(stage==MultiplayerProbe.BRUSH_FLIGHT_STAGE&&reports(65)){
+    var shoes=server.overworld().getEntitiesOfClass(PaintedCreation.class,a.getBoundingBox().inflate(1),
+        part->part.painter()==a);
+    check(a.getY()>124 && a.getZ()>3 && shoes.size()==2
+        && shoes.stream().allMatch(shoe->shoe.distanceToSqr(a)<.2),
+        "Both boot hitboxes follow a native player up and away from the takeoff point");
+    check(BrushPowers.summon(a,3).contains("put away") && ((BrushFootwearData)a).creeperborn$leftShoe().isEmpty()
+        && ((BrushFootwearData)a).creeperborn$rightShoe().isEmpty(),"Dismissal clears both tracked boots");
     PlayerReset.apply(a);
     for(int y=121;y<131;y++)server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
     command(a,b,0);return;

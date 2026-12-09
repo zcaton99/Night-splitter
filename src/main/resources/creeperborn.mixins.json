@@ -7,7 +7,7 @@
     "RoomSplitEntityMixin",
     "BrushBoatMixin",
     "BrushArrowMirrorMixin",
-    "BrushDisguiseDataMixin",
+    "BrushPlayerDataMixin",
     "BrushBarrierPathMixin",
     "BrushVehicleDamageMixin",
     "HolyBagItemMixin",

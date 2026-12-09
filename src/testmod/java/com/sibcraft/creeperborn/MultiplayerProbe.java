@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 public record MultiplayerProbe(int action,int stage,int peer,int tick,int celestial,int otherCelestial,int azure,int otherAzure,int nature,int otherNature,int zoan,int otherZoan,int displays,double x,double y,double z) implements CustomPacketPayload {
  public static final int BRUSH_STAGE = 52;
  public static final int BRUSH_DISGUISE_STAGE = 53;
+ public static final int BRUSH_FLIGHT_STAGE = 54;
  public static final Type<MultiplayerProbe> TYPE=new Type<>(Identifier.fromNamespaceAndPath("creeperborn_tests","multiplayer_probe"));
  public static final StreamCodec<RegistryFriendlyByteBuf,MultiplayerProbe> CODEC=new StreamCodec<>(){
   public void encode(RegistryFriendlyByteBuf b,MultiplayerProbe p){for(int v:new int[]{p.action,p.stage,p.peer,p.tick,p.celestial,p.otherCelestial,p.azure,p.otherAzure,p.nature,p.otherNature,p.zoan,p.otherZoan,p.displays})b.writeVarInt(v);b.writeDouble(p.x);b.writeDouble(p.y);b.writeDouble(p.z);}

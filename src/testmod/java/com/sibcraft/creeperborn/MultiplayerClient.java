@@ -174,6 +174,27 @@ public final class MultiplayerClient implements ClientModInitializer {
             || !painter.getSkin().body().texturePath().equals(original.getSkin().body().texturePath()))
       throw new AssertionError("Both clients must see LanBeta's skin on the LanAlpha player");
    }
+   if(stage==MultiplayerProbe.BRUSH_FLIGHT_STAGE){
+    boolean owner=c.player.getName().getString().equals("LanAlpha");
+    if(owner){
+     c.options.setCameraType(tick<59?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.FIRST_PERSON);
+     c.player.setYRot(0);
+     c.player.setXRot(tick<59?0:65);
+     c.options.keyJump.setDown(tick>8&&tick<33);
+     c.options.keyUp.setDown(tick>17&&tick<55);
+    }else if(c.level.getEntity(peer)!=null){
+     var direction=c.level.getEntity(peer).position().add(0,.5,0).subtract(c.player.getEyePosition());
+     c.player.setYRot((float)Math.toDegrees(Math.atan2(-direction.x,direction.z)));
+     c.player.setXRot((float)-Math.toDegrees(Math.atan2(direction.y,direction.horizontalDistance())));
+    }
+    if(tick==50){
+     var wearer=owner?c.player:c.level.getEntity(peer);
+     if(!(wearer instanceof BrushFootwearData boots) || !boots.creeperborn$leftShoe().endsWith("|left")
+            || !boots.creeperborn$rightShoe().endsWith("|right") || wearer.getY()<124)
+      throw new AssertionError("Both clients must keep the two painted boot models on the flying player");
+     net.minecraft.client.Screenshot.grab(c.gameDirectory,"brush-shoes-in-flight.png",c.gameRenderer.mainRenderTarget(),1,message->{});
+    }
+   }
    if(stage==MultiplayerProbe.BRUSH_STAGE){
     boolean owner=c.player.getName().getString().equals("LanAlpha");
     if(owner){

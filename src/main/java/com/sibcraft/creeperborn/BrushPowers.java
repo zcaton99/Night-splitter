@@ -381,6 +381,8 @@ public final class BrushPowers {
         if (existing != null) finish(existing);
         if (kind.flight()) startFlight(player, drawing.detail());
         activate(player, drawing, slot, parts, null, tier);
+        ((BrushFootwearData)player).creeperborn$shoes(parts.getFirst().art.getCustomName().getString(),
+            parts.getLast().art.getCustomName().getString());
         return drawing.name() + " — " + kind.label + (kind.flight() ? ". Space rises, Shift descends." : "!");
     }
 
@@ -493,7 +495,7 @@ public final class BrushPowers {
         var access = (PunchDisplayAccessor) art;
         access.creeperborn$positionDuration(1);
         access.creeperborn$view(4);
-        access.creeperborn$width(4);
+        access.creeperborn$width(kind.footwear() ? 0 : 4);
         access.creeperborn$height(Math.max(3, height + 1));
         float heading = kind == Kind.FIGHTER && painting.snakeProfile() ? yaw - 90 : yaw;
         pose(art, at, heading, kind, height);
@@ -609,6 +611,7 @@ public final class BrushPowers {
 
     static void recover(Player player) {
         ((BrushDisguiseData)player).creeperborn$brushSkin("");
+        ((BrushFootwearData)player).creeperborn$shoes("", "");
         String flight = recoveryTag(player, FLIGHT);
         if (flight != null) {
             String[] data = flight.split("\\|");

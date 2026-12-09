@@ -2,6 +2,7 @@ package com.sibcraft.creeperborn.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sibcraft.creeperborn.BrushDrawing;
+import com.sibcraft.creeperborn.BrushFootwearData;
 import com.sibcraft.creeperborn.BrushPowers;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -9,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -42,6 +46,13 @@ public final class BrushRenderer {
         var client = Minecraft.getInstance();
         if (data != null && data.kind.headwear() && client.player != null
                 && data.owner.equals(client.player.getUUID()) && client.options.getCameraType().isFirstPerson()) return true;
+        if (data != null && data.kind.footwear() && (client.player == null
+                || !data.owner.equals(client.player.getUUID()) || !client.options.getCameraType().isFirstPerson())) return true;
+        submitPainting(descriptor, poses, nodes);
+        return true;
+    }
+
+    private static void submitPainting(String descriptor, PoseStack poses, SubmitNodeCollector nodes) {
         List<Pigment> mesh = MESHES.get(descriptor);
         if (mesh == null) {
             mesh = bake(descriptor);
@@ -50,7 +61,26 @@ public final class BrushRenderer {
         }
         for (Pigment pigment : mesh) nodes.submitModelPart(pigment.model, poses, RenderTypes.entityCutout(TEXTURE),
             0xF000F0, OverlayTexture.NO_OVERLAY, null, pigment.color);
-        return true;
+    }
+
+    public static void submitShoes(AvatarRenderState avatar, PlayerModel model, PoseStack poses, SubmitNodeCollector nodes) {
+        var client = Minecraft.getInstance();
+        if (avatar.isInvisibleToPlayer || avatar.isSpectator || client.level == null
+                || !(client.level.getEntity(avatar.id) instanceof Player player)) return;
+        if (player == client.player && client.options.getCameraType().isFirstPerson()) return;
+        var shoes = (BrushFootwearData)player;
+        submitShoe(shoes.creeperborn$leftShoe(), model.leftLeg, poses, nodes);
+        submitShoe(shoes.creeperborn$rightShoe(), model.rightLeg, poses, nodes);
+    }
+
+    public static void submitShoe(String descriptor, ModelPart leg, PoseStack poses, SubmitNodeCollector nodes) {
+        if (descriptor.isEmpty()) return;
+        poses.pushPose();
+        leg.translateAndRotate(poses);
+        poses.translate(0, 12 / 16.0, 0);
+        poses.scale(.33f, -.34f, -.45f);
+        submitPainting(descriptor, poses, nodes);
+        poses.popPose();
     }
 
     enum Weapon { SWORD, SEMI_AUTO, AUTO }
