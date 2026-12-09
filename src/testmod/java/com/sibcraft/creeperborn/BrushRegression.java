@@ -323,6 +323,9 @@ final class BrushRegression {
         level.addFreshEntity(quarry);
         PaintedCreation hunter = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(8))
             .stream().findFirst().orElseThrow();
+        owner.addTag("cb_unlock_fire");
+        check(Progress.cycle(owner) == Element.FIRE && !BrushPowers.canEdit(owner),
+            "Select an element while a painted fighter is out");
         boolean tracked = false, reachedAroundWall = false;
         for (int step = 0; step < 160 && quarry.getHealth() == quarry.getMaxHealth(); step++) {
             clock(level, 1);
@@ -332,7 +335,10 @@ final class BrushRegression {
             reachedAroundWall |= hunter.getZ() > z + 8;
         }
         check(tracked && reachedAroundWall && quarry.getHealth() < quarry.getMaxHealth() && quarry.isOnFire(),
-            "The painted fighter finds a distant enemy around cover and runs in to land a fire attack");
+            "The painted fighter keeps hunting and landing attacks while the owner uses an element");
+        owner.addTag("cb_mode_fruit");
+        BrushPowers.tickPlayer(owner);
+        check(BrushPowers.selected(owner) && hunter.isAlive(), "Returning to Brush keeps the same summoned fighter");
         quarry.discard();
 
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
@@ -417,6 +423,19 @@ final class BrushRegression {
                 && swarm.stream().map(PaintedCreation::getZ).distinct().count() == 6,
             "Eleven fighters keep the canvas columns and rows with distinct positions");
         BrushPowers.summon(owner, 2);
+        clock(level, 35);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
+                new BrushDrawing("Guard snakes", snakes)).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("11 paint fighters"), "Spawn the guard pack");
+        Progress.cycle(owner);
+        BrushPowers.tickPlayer(owner);
+        check(level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(12)).size() == 11,
+            "The guard pack stays out after switching to an element");
+        clock(level, 1000);
+        BrushPowers.tickPlayer(owner);
+        check(level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(12)).isEmpty(),
+            "Guards still run out of ink while their painter is using an element");
+        owner.addTag("cb_mode_fruit");
 
         owner.snapTo(arenaX + .5, y, z + 4.5, 0, 0);
         var blastWall = new BlockPos(arenaX, y + 1, z + 7);

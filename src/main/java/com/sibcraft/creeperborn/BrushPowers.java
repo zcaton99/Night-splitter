@@ -91,7 +91,11 @@ public final class BrushPowers {
     }
 
     static boolean canEdit(Player player) {
-        return player.level() instanceof ServerLevel && selected(player) && player.isAlive() && !player.isSpectator()
+        return selected(player) && available(player);
+    }
+
+    private static boolean available(Player player) {
+        return player.level() instanceof ServerLevel && player.isAlive() && !player.isSpectator()
             && !Dark.suppressed(player) && !WaterRules.suppressed(player) && !StringFruit.controlled(player)
             && !NaturePowers.rooted(player) && !CelestialPowers.rooted(player) && !ClimatePowers.rooted(player)
             && !PairPowers.rooted(player) && !LuffyPowers.rooted(player) && !Shackles.rooted(player);
@@ -701,7 +705,10 @@ public final class BrushPowers {
         if (press != null && (time > press.expires || !canEdit(player))) cancelInput(player);
         Creation c = creations.get(player.getUUID());
         if (c == null) return;
-        if (c.player != player || player.level() != c.level || !canEdit(player) || time >= c.expires
+        boolean withElement = c.kind == Kind.FIGHTER && !player.entityTags().contains("cb_mode_fruit")
+            && Progress.selected(player) != null && unlocked(player) && Dark.matches(player, "brush");
+        if (c.player != player || player.level() != c.level || !available(player)
+                || !(selected(player) || withElement) || time >= c.expires
                 || c.parts.stream().anyMatch(part -> part.art.isRemoved() || !part.body.isAlive()) || c.board != null && (c.board.isRemoved() || player.getVehicle() != c.board)) {
             finish(c);
             return;
