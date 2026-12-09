@@ -19,6 +19,18 @@ public final class CreeperbornClient implements ClientModInitializer {
     private Element selected;
     private static int selectedPower = -1;
 
+    public static int brushScope(Minecraft client) {
+        if (selectedPower != 30 || client.player == null || !client.player.isAlive() || client.player.isSpectator()
+                || client.gui.screen() != null || !client.options.getCameraType().isFirstPerson()) return 0;
+        return BrushRenderer.heldScope(client);
+    }
+
+    public static float scopeFov(float fov, int scopeLength) {
+        if (scopeLength == 0) return fov;
+        double magnification = 1 + scopeLength / 3.0;
+        return (float)Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(fov) / 2) / magnification));
+    }
+
     public static boolean tryFruitClick(Minecraft client) {
         if (selectedPower == 30 && client.player != null && !client.player.isSpectator()) {
             var weapon = BrushRenderer.heldWeapon(client);

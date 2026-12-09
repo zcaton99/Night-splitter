@@ -170,7 +170,9 @@ public abstract class BrushScreen extends Screen {
             if (notice.isEmpty() && kind.horizontal()) hint = "Top view • draw the nose at the top";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && draft.snakeProfile())
                 hint = "Side view • head left, leave gaps between snakes";
-            if (notice.isEmpty() && kind.ranged()) hint = "Side view • draw the grip below the barrel";
+            if (notice.isEmpty() && kind.ranged()) hint = draft.scopeLength() > 0
+                ? "Scope " + draft.scopeLength() + "/9 • hold right-click to zoom"
+                : "Side view • draw the grip below the barrel";
             if (notice.isEmpty() && kind.melee()) hint = "Side view • draw the grip at the bottom";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.DISGUISE)
                 hint = draft.playerSkinName().isEmpty() && !draft.requestsPlayerSkin()

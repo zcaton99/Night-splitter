@@ -92,6 +92,19 @@ final class BrushRegression {
                 && sniper.kind().shotRange(3) > assault.kind().shotRange(3)
                 && assault.kind().shotRange(3) > pistol.kind().shotRange(3),
             "Rifles differ in range and automatic fire while laser remains a modifier");
+        byte[] scope = new byte[BrushDrawing.PIXELS];
+        for (int col = 3; col <= 16; col++) scope[4 * BrushDrawing.SIZE + col] = (byte)(col == 3 || col == 16 ? 2 : 9);
+        for (int col = 3; col <= 17; col++) scope[8 * BrushDrawing.SIZE + col] = 1;
+        check(new BrushDrawing("Sniper", scope).scopeLength() == 9
+                && new BrushDrawing("AR", scope).scopeLength() == 9
+                && new BrushDrawing("Pistol", scope).scopeLength() == 0,
+            "Marked scope length caps at nine pixels and applies only to rifles");
+        scope[4 * BrushDrawing.SIZE + 16] = 0;
+        scope[4 * BrushDrawing.SIZE + 8] = 2;
+        check(new BrushDrawing("Sniper", scope).scopeLength() == 6,
+            "A shorter marked scope reads its full span including the caps");
+        scope[4 * BrushDrawing.SIZE + 3] = 0;
+        check(new BrushDrawing("Sniper", scope).scopeLength() == 0, "A missing scope cap leaves the rifle unscoped");
         var knife = new BrushDrawing("Poison dagger", ladder().pixels());
         var sword = new BrushDrawing("Frost sword", ladder().pixels());
         var spear = new BrushDrawing("Knockback spear", ladder().pixels());
@@ -302,6 +315,26 @@ final class BrushRegression {
         BrushPowers.useWeapon(owner, true);
         check(autoTarget.getHealth() < firstShot, "Holding attack fires the automatic laser again");
         autoTarget.discard();
+
+        BrushPowers.summon(owner, 2);
+        clock(level, 35);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, pistol).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Held ink pistol"), "Equip a pistol for the headshot check");
+        float[] pistolHits = new float[2];
+        for (int i = 0; i < pistolHits.length; i++) {
+            var dummy = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+            dummy.setNoAi(true);
+            dummy.snapTo(x + .5, y + (i == 0 ? 0 : .75), z + 2.8, 0, 0);
+            level.addFreshEntity(dummy);
+            clock(level, 15);
+            BrushPowers.useWeapon(owner, false);
+            BrushPowers.tickPellets();
+            pistolHits[i] = dummy.getMaxHealth() - dummy.getHealth();
+            dummy.discard();
+        }
+        check(pistolHits[1] > 0 && Math.abs(pistolHits[0] / pistolHits[1] - 1.5) < .01,
+            "A pistol headshot deals 50 percent more damage than a torso shot");
+        BrushPowers.summon(owner, 2);
 
         int arenaX = x + 14;
         for (int dx = -4; dx <= 4; dx++) for (int dz = 0; dz <= 21; dz++) {

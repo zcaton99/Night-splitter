@@ -22,6 +22,9 @@ public final class ClientSmoke implements ClientModInitializer{
             try{
                 verifyRoomSplitMesh();
                 com.sibcraft.creeperborn.client.BrushRenderer.validateProportions();
+                float scopedFov = com.sibcraft.creeperborn.client.CreeperbornClient.scopeFov(90, 9);
+                if (Math.abs(scopedFov - 28.0725f) > .01 || com.sibcraft.creeperborn.client.CreeperbornClient.scopeFov(90, 0) != 90)
+                    throw new AssertionError("Brush scope must give 4x magnification and preserve the unscoped FOV");
                 String longHelp="Holy Bag — G cycles fruits\nRubber tier 3 — Z Red Rocket / hold Kong Gun | X Hammer / hold Octopus | C Balloon / hold Gear 5 | hold attack Gatling | Gear 5 right-click catch + spin throw";
                 for(int width:new int[]{320,426,640})for(var line:com.sibcraft.creeperborn.client.SelectionOverlay.lines(longHelp,width))if(client.font.width(line)>Math.min(520,width-24))throw new AssertionError("Selection HUD clips at GUI width "+width);
                 var modelManager=client.getModelManager();

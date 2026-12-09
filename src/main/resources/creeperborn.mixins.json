@@ -52,6 +52,7 @@
     "PunchDisplayRendererMixin",
     "BrushBoardRendererMixin",
     "BrushDisguiseSkinMixin",
+    "BrushScopeCameraMixin",
     "DoorHudMixin",
     "DoorGhostMixin",
     "PhoenixAvatarMixin",

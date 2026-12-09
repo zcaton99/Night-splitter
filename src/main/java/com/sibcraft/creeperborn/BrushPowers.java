@@ -489,7 +489,8 @@ public final class BrushPowers {
         art.setBlockState(Blocks.STONE.defaultBlockState());
         art.setCustomName(Component.literal(ART_PREFIX + kind.name() + "|" + height + "|" +
             Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels()) + "|" + owner.getUUID()
-            + (kind.ranged() ? "|" + (painting.automatic() ? "auto" : "semi") + (painting.muzzleLeft() ? "-left" : "") : "")));
+            + (kind.ranged() ? "|" + (painting.automatic() ? "auto" : "semi")
+                + (painting.muzzleLeft() ? "-left" : "") + "|" + painting.scopeLength() : "")));
         art.setCustomNameVisible(false);
         art.addTag("cb_temporary_rock");
         var access = (PunchDisplayAccessor) art;
@@ -864,9 +865,26 @@ public final class BrushPowers {
                     c.level.sendParticles(ParticleTypes.SWEEP_ATTACK, from.x + aim.x, from.y - .35, from.z + aim.z,
                         1, 0, 0, 0, 0);
             }
-            if (impact.target != null) strike(c, c.firstPart(), impact.target, weaponDamage(c));
+            if (impact.target != null) weaponImpact(c, impact);
         }
         player.causeFoodExhaustion(.25f);
+    }
+
+    static boolean headshot(LivingEntity target, Vec3 point) {
+        if (target instanceof PaintedCreation) return false;
+        double head = target.getEyeY();
+        double halfHeight = Math.clamp(target.getBbHeight() * .16, .09, .28);
+        return Math.abs(point.y - head) <= halfHeight;
+    }
+
+    private static void weaponImpact(Creation c, Impact impact) {
+        boolean head = c.kind.ranged() && headshot(impact.target, impact.point);
+        if (strike(c, c.firstPart(), impact.target, weaponDamage(c) * (head ? 1.5f : 1)) && head)
+            headshotParticles(c, impact.point);
+    }
+
+    private static void headshotParticles(Creation c, Vec3 point) {
+        c.level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 10, .14, .14, .14, .12);
     }
 
     private static float weaponDamage(Creation c) {
@@ -922,7 +940,7 @@ public final class BrushPowers {
             if (rocket && (impact.target != null || impact.stopped || pellet.left <= step)) {
                 rocketBlast(c, impact, pellet.direction);
             } else if (impact.target != null) {
-                strike(c, c.firstPart(), impact.target, weaponDamage(c));
+                weaponImpact(c, impact);
             } else if (!impact.stopped && pellet.left > step) {
                 pellets.add(new Pellet(c, at, pellet.direction, pellet.left - step));
             }
@@ -944,7 +962,9 @@ public final class BrushPowers {
             if (target != impact.target && (distance > radius || c.level.clip(new ClipContext(center, point,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() != HitResult.Type.MISS)) continue;
             float fraction = target == impact.target ? 1 : (float)(.85 - .60 * distance / radius);
-            if (strike(c, c.firstPart(), target, fraction * weaponDamage(c))) {
+            boolean head = target == impact.target && headshot(target, impact.point);
+            if (strike(c, c.firstPart(), target, fraction * weaponDamage(c) * (head ? 1.5f : 1))) {
+                if (head) headshotParticles(c, impact.point);
                 Vec3 away = center.subtract(point);
                 target.knockback(fraction * .75, away.x, away.z, c.player.damageSources().playerAttack(c.player), 0, true);
             }

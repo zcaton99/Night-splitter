@@ -11,5 +11,5 @@ public abstract class StringClientInteractionMixin {
     @Inject(method="continueAttack",at=@At("HEAD"),cancellable=true)
     private void creeperborn$stringBreak(boolean held,CallbackInfo ci){if(com.sibcraft.creeperborn.client.CreeperbornClient.continueBrushAttack(Minecraft.getInstance(),held)||com.sibcraft.creeperborn.client.LuffyControls.attack(Minecraft.getInstance())){ci.cancel();return;}if(StringVisuals.controlling()){if(held)StringVisuals.attack();ci.cancel();}}
     @Inject(method="startUseItem",at=@At("HEAD"),cancellable=true)
-    private void creeperborn$stringUse(CallbackInfo ci){if(StringVisuals.controlling()||com.sibcraft.creeperborn.client.LuffyControls.use(Minecraft.getInstance()))ci.cancel();}
+    private void creeperborn$stringUse(CallbackInfo ci){if(com.sibcraft.creeperborn.client.CreeperbornClient.brushScope(Minecraft.getInstance())>0||StringVisuals.controlling()||com.sibcraft.creeperborn.client.LuffyControls.use(Minecraft.getInstance()))ci.cancel();}
 }

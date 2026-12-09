@@ -145,6 +145,28 @@ public record BrushDrawing(String name, byte[] pixels) {
         return kind() != Kind.LAUNCHER && words().contains("laser");
     }
 
+    public int scopeLength() {
+        Kind type = kind();
+        if (type != Kind.SNIPER && type != Kind.ASSAULT) return 0;
+        boolean namedScope = words().contains("scope") || words().contains("scoped");
+        Bounds ink = bounds();
+        int longest = 0;
+        for (int y = ink.minY(); y <= ink.centerY(); y++) {
+            for (int x = ink.minX(); x + 2 <= ink.maxX(); x++) {
+                int row = y * SIZE;
+                if (!scopeCap(pixels[row + x])) continue;
+                int purple = pixels[row + x + 1];
+                if (purple == 0 || scopeCap(purple) || !namedScope && purple != 9 && purple != 15) continue;
+                int end = x + 2;
+                while (end <= ink.maxX() && pixels[row + end] == purple) end++;
+                if (end <= ink.maxX() && scopeCap(pixels[row + end])) longest = Math.max(longest, end - x + 1);
+            }
+        }
+        return Math.min(9, longest);
+    }
+
+    private static boolean scopeCap(int color) { return color == 2 || color == 11; }
+
     public boolean snakeProfile() {
         return any(words(), "snake", "snakes", "serpent", "serpents", "viper", "vipers", "cobra", "cobras");
     }

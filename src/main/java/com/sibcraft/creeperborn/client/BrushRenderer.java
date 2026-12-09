@@ -85,30 +85,41 @@ public final class BrushRenderer {
 
     enum Weapon { SWORD, SEMI_AUTO, AUTO }
 
-    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic, int foot, boolean muzzleLeft) {}
+    private record Attachment(BrushDrawing.Kind kind, UUID owner, boolean automatic, int foot, boolean muzzleLeft, int scopeLength) {}
 
     private static Attachment attachment(String descriptor) {
         if (descriptor == null || !descriptor.startsWith(BrushPowers.ART_PREFIX)) return null;
-        String[] parts = descriptor.split("\\|", 6);
+        String[] parts = descriptor.split("\\|", 7);
         if (parts.length < 5) return null;
         try {
             var kind = BrushDrawing.Kind.valueOf(parts[1]);
             if (!BrushPowers.followsOwner(kind)) return null;
-            String option = parts.length == 6 ? parts[5] : "";
+            String option = parts.length >= 6 ? parts[5] : "";
+            int scope = parts.length == 7 ? Math.clamp(Integer.parseInt(parts[6]), 0, 9) : 0;
             return new Attachment(kind, UUID.fromString(parts[4]), option.startsWith("auto"),
-                option.equals("left") ? -1 : option.equals("right") ? 1 : 0, option.endsWith("-left"));
+                option.equals("left") ? -1 : option.equals("right") ? 1 : 0, option.endsWith("-left"), scope);
         } catch (IllegalArgumentException ignored) {
             return null;
         }
     }
 
     static Weapon heldWeapon(Minecraft client) {
+        var data = heldAttachment(client);
+        if (data == null) return null;
+        return data.kind.melee() ? Weapon.SWORD : data.automatic ? Weapon.AUTO : Weapon.SEMI_AUTO;
+    }
+
+    static int heldScope(Minecraft client) {
+        var data = heldAttachment(client);
+        return data == null ? 0 : data.scopeLength;
+    }
+
+    private static Attachment heldAttachment(Minecraft client) {
         if (client.player == null || client.level == null || !client.player.getMainHandItem().isEmpty()) return null;
         for (var entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof Display.BlockDisplay) || entity.getCustomName() == null) continue;
             var data = attachment(entity.getCustomName().getString());
-            if (data == null || !data.kind.held() || !data.owner.equals(client.player.getUUID())) continue;
-            return data.kind.melee() ? Weapon.SWORD : data.automatic ? Weapon.AUTO : Weapon.SEMI_AUTO;
+            if (data != null && data.kind.held() && data.owner.equals(client.player.getUUID())) return data;
         }
         return null;
     }
