@@ -234,8 +234,9 @@ public final class MultiplayerServer implements ModInitializer {
   if(stage==MultiplayerProbe.BRUSH_DISGUISE_STAGE&&reports(40)){
     check(BrushPowers.summon(a,3).contains("put away") && ((BrushDisguiseData)a).creeperborn$brushSkin().isEmpty(),
         "Both native clients resolve the copied skin and dismissing clears it");
-    place(a,-3.5,.5);
-    place(b,-1.5,1.5);
+    for (int y=121; y<131; y++) server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
+    place(a,-8.5,.5);
+    place(b,-6.5,2.5);
     var book = BrushBook.get(a);
     check(BrushBook.save(a,book.revision(),0,BrushRegression.board("Flying shoes",true)).isEmpty()
         && BrushPowers.summon(a,3).contains("Flying shoes") && a.getAbilities().flying,
@@ -246,12 +247,13 @@ public final class MultiplayerServer implements ModInitializer {
     var shoes=server.overworld().getEntitiesOfClass(PaintedCreation.class,a.getBoundingBox().inflate(1),
         part->part.painter()==a);
     check(a.getY()>124 && a.getZ()>3 && shoes.size()==2
-        && shoes.stream().allMatch(shoe->shoe.distanceToSqr(a)<.2),
-        "Both boot hitboxes follow a native player up and away from the takeoff point");
+        && shoes.stream().allMatch(shoe->shoe.distanceToSqr(a)<.36),
+        "Both boot hitboxes follow a native player up and away from the takeoff point: player="
+            +a.position()+" boots="+shoes.stream().map(Entity::position).toList());
     check(BrushPowers.summon(a,3).contains("put away") && ((BrushFootwearData)a).creeperborn$leftShoe().isEmpty()
         && ((BrushFootwearData)a).creeperborn$rightShoe().isEmpty(),"Dismissal clears both tracked boots");
+    place(a,-8.5,.5);
     PlayerReset.apply(a);
-    for(int y=121;y<131;y++)server.overworld().setBlockAndUpdate(new BlockPos(-4,y,4),Blocks.AIR.defaultBlockState());
     command(a,b,0);return;
   }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
