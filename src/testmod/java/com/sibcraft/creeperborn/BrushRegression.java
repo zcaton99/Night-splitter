@@ -71,6 +71,19 @@ final class BrushRegression {
         check(new BrushDrawing("laser gun", ladder().pixels()).kind() == BrushDrawing.Kind.BLASTER
                 && new BrushDrawing("fighting lightning sword", ladder().pixels()).kind() == BrushDrawing.Kind.SWORD,
             "Weapons take precedence over fighter words and use held controls");
+        var pistol = new BrushDrawing("Pistol", ladder().pixels());
+        var assault = new BrushDrawing("Assault rifle", ladder().pixels());
+        var sniper = new BrushDrawing("Laser sniper", ladder().pixels());
+        var launcher = new BrushDrawing("Rocket launcher", ladder().pixels());
+        check(pistol.kind() == BrushDrawing.Kind.GUN && assault.kind() == BrushDrawing.Kind.ASSAULT
+                && sniper.kind() == BrushDrawing.Kind.SNIPER && launcher.kind() == BrushDrawing.Kind.LAUNCHER
+                && new BrushDrawing("Bazooka", ladder().pixels()).kind() == BrushDrawing.Kind.LAUNCHER,
+            "Gun descriptions recognize pistols, assault rifles, snipers and launchers");
+        check(assault.automatic() && !new BrushDrawing("Semi auto assault rifle", ladder().pixels()).automatic()
+                && sniper.laserShot() && !sniper.automatic() && !launcher.automatic()
+                && sniper.kind().shotRange(3) > assault.kind().shotRange(3)
+                && assault.kind().shotRange(3) > pistol.kind().shotRange(3),
+            "Rifles differ in range and automatic fire while laser remains a modifier");
         var knife = new BrushDrawing("Poison dagger", ladder().pixels());
         var sword = new BrushDrawing("Frost sword", ladder().pixels());
         var spear = new BrushDrawing("Knockback spear", ladder().pixels());
@@ -396,6 +409,31 @@ final class BrushRegression {
                 && swarm.stream().map(PaintedCreation::getZ).distinct().count() == 6,
             "Eleven fighters keep the canvas columns and rows with distinct positions");
         BrushPowers.summon(owner, 2);
+
+        owner.snapTo(arenaX + .5, y, z + 4.5, 0, 0);
+        var blastWall = new BlockPos(arenaX, y + 1, z + 7);
+        for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++)
+            level.setBlockAndUpdate(new BlockPos(arenaX + dx, y + dy, z + 7), Blocks.STONE.defaultBlockState());
+        var exposed = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        var behindWall = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        exposed.setNoAi(true);
+        behindWall.setNoAi(true);
+        exposed.snapTo(arenaX + 2.1, y, z + 6.0, 0, 0);
+        behindWall.snapTo(arenaX + .5, y, z + 8.3, 0, 0);
+        level.addFreshEntity(exposed);
+        level.addFreshEntity(behindWall);
+        clock(level, 40);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, launcher).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Held rocket launcher"), "A painted rocket launcher equips");
+        BrushPowers.useWeapon(owner, false);
+        check(exposed.getHealth() == exposed.getMaxHealth(), "The rocket takes time to travel");
+        BrushPowers.tickPellets();
+        BrushPowers.tickPellets();
+        check(exposed.getHealth() < exposed.getMaxHealth() && behindWall.getHealth() == behindWall.getMaxHealth()
+                && level.getBlockState(blastWall).is(Blocks.STONE), "Rocket splash hits nearby enemies with a clear line and preserves blocks");
+        BrushPowers.summon(owner, 2);
+        exposed.discard();
+        behindWall.discard();
 
         int buildX = arenaX + 13;
         for (int dx = -1; dx <= 1; dx++) for (int dz = 0; dz <= 12; dz++) {

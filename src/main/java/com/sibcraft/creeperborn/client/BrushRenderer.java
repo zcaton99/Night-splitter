@@ -104,7 +104,7 @@ public final class BrushRenderer {
         float scale = 1;
         if (data.kind.ranged() && player == client.player && client.options.getCameraType().isFirstPerson()) {
             scale = .80f;
-            state.y -= .07;
+            state.y -= .02;
         }
         if (data.kind.melee()) {
             float progress = player.getSwingAnimation(partial);
@@ -132,7 +132,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SWORD, KNIFE, SPEAR, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA, SHOES, FLYING_SHOES -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }
@@ -176,7 +176,10 @@ public final class BrushRenderer {
                     if (colors[ink] == null) colors[ink] = CubeListBuilder.create().texOffs(0, 0);
                     float left = (x - b.minX()) * xSize - centerX;
                     float row = (b.maxY() - y) * ySize;
-                    if (horizontal) colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, 16, ySize);
+                    if (drawingKind.footwear()) {
+                        float height = row < centerY ? 16 : 9;
+                        colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, height, ySize);
+                    } else if (horizontal) colors[ink].addBox(left, 0, row - centerY, (end - x) * xSize, 16, ySize);
                     else colors[ink].addBox(left, row, -8, (end - x) * xSize, ySize, 16);
                 }
                 x = end;

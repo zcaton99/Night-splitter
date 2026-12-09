@@ -445,7 +445,7 @@ public final class BrushPowers {
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case WALL, FENCE -> 3.6f;
-            case BLASTER, GUN, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
+            case BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
             case LADDER, STAIRS, SHIELD, MIRROR -> .95f;
             default -> 1.15f;
         };
@@ -454,7 +454,7 @@ public final class BrushPowers {
     private static float bodyHeight(Kind kind, int height) {
         return switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT, TRAMPOLINE -> .38f;
-            case BLASTER, GUN, SWORD, KNIFE, SPEAR -> .75f;
+            case BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR -> .75f;
             case HAT, FLYING_HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
@@ -514,10 +514,13 @@ public final class BrushPowers {
             case JETPACK -> { x = .8f; y = .8f; z = .18f; }
             case HAT, FLYING_HAT -> { x = .68f; y = .55f; z = .46f; }
             case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
-            case SHOES, FLYING_SHOES -> { x = .27f; y = .12f; z = .41f; }
+            case SHOES, FLYING_SHOES -> { x = .33f; y = .34f; z = .45f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .55f; y = .49f; z = .08f; }
+            case ASSAULT -> { x = .96f; y = .65f; z = .12f; }
+            case SNIPER -> { x = 1.25f; y = .70f; z = .13f; }
+            case LAUNCHER -> { x = 1.07f; y = .76f; z = .21f; }
             case KNIFE -> { x = .60f; y = .60f; z = .10f; }
             case SWORD -> { x = .95f; y = .95f; z = .10f; }
             case SPEAR -> { x = 1.5f; y = 1.5f; z = .11f; }
@@ -748,7 +751,7 @@ public final class BrushPowers {
         if (kind == Kind.MASK || kind == Kind.SCUBA)
             return owner.getEyePosition(partial).add(owner.getViewVector(partial).scale(.28)).add(0, -.22, 0);
         if (kind.shield()) return feet.add(0, .23, 0).add(owner.getViewVector(partial).scale(.72));
-        if (kind.ranged()) return gunPosition(owner, partial);
+        if (kind.ranged()) return gunPosition(kind, owner, partial);
         if (kind.held()) {
             double side = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
             double angle = Math.toRadians(yaw);
@@ -758,11 +761,12 @@ public final class BrushPowers {
         return feet;
     }
 
-    public static Vec3 gunPosition(Player owner, float partial) {
+    public static Vec3 gunPosition(Kind kind, Player owner, float partial) {
         float yaw = owner.getViewYRot(partial);
         int hand = owner.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
-        return owner.getEyePosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.32 * hand))
-            .add(owner.getViewVector(partial).scale(.68)).add(0, -.60, 0);
+        return owner.getEyePosition(partial).add(Vec3.directionFromRotation(0, yaw + 90).scale(.40 * hand))
+            .add(owner.getViewVector(partial).scale(kind == Kind.GUN || kind == Kind.BLASTER ? .57 : .80))
+            .add(0, -.51, 0);
     }
 
     public static float footPitch(Player owner, float partial, int side) {
@@ -781,7 +785,12 @@ public final class BrushPowers {
     }
 
     private static Vec3 muzzle(Player player, Kind kind) {
-        return attachedPosition(kind, player, 1).add(player.getLookAngle().scale(.25)).add(0, .31, 0);
+        double barrel = switch (kind) {
+            case ASSAULT, LAUNCHER -> .45;
+            case SNIPER -> .58;
+            default -> .25;
+        };
+        return attachedPosition(kind, player, 1).add(player.getLookAngle().scale(barrel)).add(0, .26, 0);
     }
 
     private static boolean onBouncePad(Creation c, Player p) {
@@ -816,19 +825,22 @@ public final class BrushPowers {
             case KNIFE -> 6;
             case SPEAR -> 13;
             case SWORD -> 9;
+            case ASSAULT -> c.automatic ? 4 : 10;
+            case SNIPER -> 24;
+            case LAUNCHER -> 38;
             default -> c.automatic ? 6 : 12;
         };
         storeTime(player, ready, now(player) + recovery);
         Vec3 from = player.getEyePosition();
         Vec3 aim = player.getLookAngle();
-        double range = ranged ? 24 + 4 * tier(player) : c.drawing.meleeReach();
-        if (c.kind == Kind.GUN) {
+        double range = ranged ? c.kind.shotRange(tier(player)) : c.drawing.meleeReach();
+        if (ranged && !c.drawing.laserShot()) {
             pellets.add(new Pellet(c, from, aim, range));
             Vec3 muzzle = muzzle(player, c.kind);
             c.level.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, .06, .06, .06, .03);
         } else {
             Impact impact = trace(c, from, aim, range);
-            if (c.kind == Kind.BLASTER) {
+            if (ranged) {
                 Vec3 muzzle = muzzle(player, c.kind);
                 int steps = Math.clamp((int)(muzzle.distanceTo(impact.point) * 2), 3, 60);
                 var beam = new DustParticleOptions(c.effect.beamColor, .7f);
@@ -848,7 +860,13 @@ public final class BrushPowers {
     }
 
     private static float weaponDamage(Creation c) {
-        return (c.kind.ranged() || c.kind == Kind.KNIFE ? 3 : 5) + tier(c.player) + .6f * c.drawing.detail();
+        int base = switch (c.kind) {
+            case KNIFE, GUN, BLASTER -> 3;
+            case ASSAULT -> 4;
+            case SNIPER, LAUNCHER -> 8;
+            default -> 5;
+        };
+        return base + tier(c.player) + .6f * c.drawing.detail();
     }
 
     private static Impact trace(Creation c, Vec3 from, Vec3 aim, double range) {
@@ -860,9 +878,7 @@ public final class BrushPowers {
         Vec3 point = end;
         double nearest = from.distanceToSqr(end) + .0001;
         for (var candidate : c.level.getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(.6))) {
-            if (candidate == player || !candidate.isAlive() || candidate.isSpectator() || player.isAlliedTo(candidate)
-                    || candidate instanceof Player other && !player.canHarmPlayer(other)
-                    || candidate instanceof PaintedCreation painted && painted.painter() == player) continue;
+            if (!weaponTarget(player, candidate)) continue;
             var box = candidate.getBoundingBox().inflate(.18);
             var impact = box.contains(from) ? java.util.Optional.of(from) : box.clip(from, end);
             if (impact.isPresent() && from.distanceToSqr(impact.get()) < nearest) {
@@ -874,20 +890,54 @@ public final class BrushPowers {
         return new Impact(point, target, wall.getType() != HitResult.Type.MISS);
     }
 
+    private static boolean weaponTarget(Player owner, LivingEntity target) {
+        return target != owner && target.isAlive() && !target.isSpectator() && !owner.isAlliedTo(target)
+            && (!(target instanceof Player player) || owner.canHarmPlayer(player))
+            && (!(target instanceof PaintedCreation painted) || painted.painter() != owner);
+    }
+
     static void tickPellets() {
         var active = List.copyOf(pellets);
         pellets.clear();
         for (Pellet pellet : active) {
             Creation c = pellet.creation;
             if (!canEdit(c.player) || creations.get(c.player.getUUID()) != c) continue;
-            double step = Math.min(2.65, pellet.left);
+            double step = Math.min(c.kind.shotSpeed(), pellet.left);
             Impact impact = trace(c, pellet.at, pellet.direction, step);
             Vec3 at = impact.point;
             if (!c.level.hasChunkAt(BlockPos.containing(at))) continue;
-            c.level.sendParticles(ParticleTypes.SMOKE, at.x, at.y, at.z, 2, .04, .04, .04, .015);
-            if (impact.target != null) strike(c, c.firstPart(), impact.target, weaponDamage(c));
-            else if (!impact.stopped && pellet.left > step)
+            boolean rocket = c.kind == Kind.LAUNCHER;
+            c.level.sendParticles(rocket ? ParticleTypes.FLAME : ParticleTypes.SMOKE, at.x, at.y, at.z,
+                rocket ? 5 : 2, .08, .08, .08, .02);
+            if (rocket && (impact.target != null || impact.stopped || pellet.left <= step)) {
+                rocketBlast(c, impact, pellet.direction);
+            } else if (impact.target != null) {
+                strike(c, c.firstPart(), impact.target, weaponDamage(c));
+            } else if (!impact.stopped && pellet.left > step) {
                 pellets.add(new Pellet(c, at, pellet.direction, pellet.left - step));
+            }
+        }
+    }
+
+    private static void rocketBlast(Creation c, Impact impact, Vec3 direction) {
+        // Start just outside the struck face so nearby targets still need a clear path from the blast.
+        Vec3 center = impact.point.subtract(direction.scale(.08));
+        double radius = 2.25 + .5 * tier(c.player);
+        c.level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 4, .55, .4, .55, .04);
+        c.level.playSound(null, center.x, center.y, center.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+            net.minecraft.sounds.SoundSource.PLAYERS, 1, .9f);
+        var victims = c.level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
+            target -> weaponTarget(c.player, target));
+        for (var target : victims) {
+            Vec3 point = target.getBoundingBox().getCenter();
+            double distance = point.distanceTo(center);
+            if (target != impact.target && (distance > radius || c.level.clip(new ClipContext(center, point,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() != HitResult.Type.MISS)) continue;
+            float fraction = target == impact.target ? 1 : (float)(.85 - .60 * distance / radius);
+            if (strike(c, c.firstPart(), target, fraction * weaponDamage(c))) {
+                Vec3 away = center.subtract(point);
+                target.knockback(fraction * .75, away.x, away.z, c.player.damageSources().playerAttack(c.player), 0, true);
+            }
         }
     }
 

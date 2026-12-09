@@ -155,7 +155,7 @@ public abstract class BrushScreen extends Screen {
             BrushDrawing draft = current();
             var kind = draft.kind();
             String label = kind.ranged() ? (draft.automatic() ? "Auto " : "Semi-auto ")
-                + (kind == BrushDrawing.Kind.BLASTER ? "laser" : "ink gun")
+                + kind.label.substring("Held ".length())
                 : kind == BrushDrawing.Kind.FIGHTER && draft.guarding() ? "Paint guard" : kind.label;
             String modifier = draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
             gui.text(font, font.plainSubstrByWidth(label + modifier + "  •  Detail " + draft.detail() + "/6",

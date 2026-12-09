@@ -31,7 +31,8 @@ public record BrushDrawing(String name, byte[] pixels) {
         WALL("Solid wall"), FENCE("Solid fence"),
         HAT("Worn hat"), FLYING_HAT("Flying hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
         SHOES("Worn shoes"), FLYING_SHOES("Flying shoes"),
-        BLASTER("Held laser"), GUN("Held ink gun"), SWORD("Held sword"), SPEAR("Held spear"), KNIFE("Held knife"), TRAMPOLINE("Bouncing trampoline"),
+        BLASTER("Held laser"), GUN("Held ink pistol"), ASSAULT("Held assault rifle"),
+        SNIPER("Held sniper rifle"), LAUNCHER("Held rocket launcher"), SWORD("Held sword"), SPEAR("Held spear"), KNIFE("Held knife"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
         public boolean hat() { return this == HAT || this == FLYING_HAT; }
@@ -41,7 +42,23 @@ public record BrushDrawing(String name, byte[] pixels) {
         public boolean held() { return ranged() || melee(); }
         public boolean melee() { return this == SWORD || this == KNIFE || this == SPEAR; }
         public boolean shield() { return this == SHIELD || this == MIRROR; }
-        public boolean ranged() { return this == BLASTER || this == GUN; }
+        public boolean ranged() { return this == BLASTER || this == GUN || this == ASSAULT || this == SNIPER || this == LAUNCHER; }
+        public double shotRange(int tier) {
+            return switch (this) {
+                case ASSAULT -> 34 + 6 * tier;
+                case SNIPER -> 52 + 12 * tier;
+                case LAUNCHER -> 24 + 6 * tier;
+                default -> 24 + 4 * tier;
+            };
+        }
+        public double shotSpeed() {
+            return switch (this) {
+                case ASSAULT -> 4;
+                case SNIPER -> 8;
+                case LAUNCHER -> 1.6;
+                default -> 2.65;
+            };
+        }
         public boolean structure() { return this == BRIDGE || this == STAIRS; }
         public boolean waterRide() { return this == BOARD || this == BOOST_BOARD; }
         public boolean flight() { return this == FLIGHT || this == JETPACK || this == FLYING_HAT || this == FLYING_SHOES; }
@@ -119,7 +136,13 @@ public record BrushDrawing(String name, byte[] pixels) {
     public boolean automatic() {
         var words = words();
         if (any(words, "semi", "semiauto", "semiautomatic", "single", "singlefire")) return false;
-        return any(words, "auto", "automatic", "fullauto", "fullyautomatic");
+        Kind kind = kind();
+        if (kind == Kind.SNIPER || kind == Kind.LAUNCHER) return false;
+        return kind == Kind.ASSAULT || any(words, "auto", "automatic", "fullauto", "fullyautomatic");
+    }
+
+    public boolean laserShot() {
+        return kind() != Kind.LAUNCHER && words().contains("laser");
     }
 
     public boolean snakeProfile() {
@@ -202,6 +225,9 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "spear", "lance", "pike", "trident", "javelin")) return Kind.SPEAR;
         if (any(words, "knife", "dagger", "shiv")) return Kind.KNIFE;
         if (any(words, "sword", "blade", "katana", "sabre", "saber")) return Kind.SWORD;
+        if (any(words, "launcher", "bazooka", "rpg")) return Kind.LAUNCHER;
+        if (any(words, "sniper", "marksman")) return Kind.SNIPER;
+        if (any(words, "assault", "carbine", "rifle")) return Kind.ASSAULT;
         if (words.contains("laser")) return Kind.BLASTER;
         if (any(words, "gun", "blaster", "pistol", "rifle")) return Kind.GUN;
         if (guardWords(words) || any(words, "fighter", "fighters", "fight", "fights", "fighting", "attack", "attacker", "attacks", "attacking",
