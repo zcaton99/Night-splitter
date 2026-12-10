@@ -667,7 +667,7 @@ final class BrushRegression {
                 && !((BrushFootwearData)owner).creeperborn$leftShoe().isEmpty()
                 && BrushPowers.barrierBounds(level).size() == 1,
             "Drawing the pistol leaves the guard, fence, and both flying boots active");
-        var loadoutFence = equipped.stream().filter(body -> body.canBeCollidedWith(null)).findFirst().orElseThrow();
+        var loadoutFence = equipped.stream().filter(part -> part.canBeCollidedWith(null)).findFirst().orElseThrow();
         var attacker = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
         check(loadoutFence.hurtServer(level, attacker.damageSources().mobAttack(attacker), 100)
                 && BrushPowers.barrierBounds(level).isEmpty() && owner.getAbilities().flying,
