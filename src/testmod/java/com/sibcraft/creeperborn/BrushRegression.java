@@ -373,6 +373,7 @@ final class BrushRegression {
         BrushPowers.tickPlayer(owner);
         check(BrushPowers.selected(owner) && hunter.isAlive(), "Returning to Brush keeps the same summoned fighter");
         quarry.discard();
+        check(BrushPowers.summon(owner, 0).contains("put away"), "Dismiss the hunter before the fence fixture");
 
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
                 new BrushDrawing("Ink fence", ladder().pixels())).isEmpty(), "Save a stationary fence");
@@ -645,8 +646,53 @@ final class BrushRegression {
         check(BrushPowers.reflectArrow(arrow, owner) == null, "An arrow from behind passes the mirror");
         mirrorZombie.discard();
         arrow.discard();
+        BrushPowers.summon(owner, 2);
+        owner.snapTo(arenaX + .5, y, z + 9.5, 0, 0);
+        var loadout = List.of(new BrushDrawing("Guard cat", ladder().pixels()), new BrushDrawing("Ink fence", ladder().pixels()),
+            new BrushDrawing("Flying shoes", ladder().pixels()), pistol);
+        for (int i = 0; i < loadout.size(); i++) {
+            check(BrushBook.save(owner, BrushBook.get(owner).revision(), 4 + i, loadout.get(i)).isEmpty()
+                    && BrushBook.equip(owner, BrushBook.get(owner).revision(), i, 4 + i).isEmpty(),
+                "Equip " + loadout.get(i).name() + " on its own summon binding");
+        }
+        clock(level, 35);
+        check(BrushPowers.summon(owner, 0).contains("Paint fighter")
+                && BrushPowers.summon(owner, 1).contains("Solid fence")
+                && BrushPowers.summon(owner, 2).contains("Flying shoes")
+                && BrushPowers.summon(owner, 3).contains("Held ink pistol"),
+            "Guard, barrier, flight gear and weapon can all be summoned in the same tick");
+        BrushPowers.tickPlayer(owner);
+        var equipped = level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(6));
+        check(equipped.size() == 5 && owner.getAbilities().flying
+                && !((BrushFootwearData)owner).creeperborn$leftShoe().isEmpty()
+                && BrushPowers.barrierBounds(level).size() == 1,
+            "Drawing the pistol leaves the guard, fence, and both flying boots active");
+        var loadoutFence = equipped.stream().filter(body -> body.canBeCollidedWith(null)).findFirst().orElseThrow();
+        var attacker = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.TRIGGERED);
+        check(loadoutFence.hurtServer(level, attacker.damageSources().mobAttack(attacker), 100)
+                && BrushPowers.barrierBounds(level).isEmpty() && owner.getAbilities().flying,
+            "A broken barrier is removed independently of the player's flight gear");
+        check(BrushPowers.summon(owner, 3).contains("put away") && owner.getAbilities().flying
+                && !((BrushFootwearData)owner).creeperborn$leftShoe().isEmpty(),
+            "Putting the weapon away keeps the flying boots equipped");
+        check(BrushPowers.summon(owner, 2).contains("put away") && !owner.getAbilities().flying,
+            "Putting the boots away restores flight independently");
+        clock(level, 35);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 6, new BrushDrawing("Jetpack", ladder().pixels())).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Worn jetpack")
+                && BrushPowers.summon(owner, 3).contains("Held ink pistol") && owner.getAbilities().flying,
+            "Drawing the pistol while wearing a jetpack preserves flight");
+        attacker.setNoAi(true);
+        attacker.snapTo(arenaX + .5, y, z + 12, 0, 0);
+        level.addFreshEntity(attacker);
+        BrushPowers.useWeapon(owner, false);
+        BrushPowers.tickPellets();
+        check(attacker.getHealth() < attacker.getMaxHealth(), "A gun can still fire with a guard and flight gear active");
+        attacker.discard();
         PlayerReset.apply(owner);
-        check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null, "Testing reset releases Brush and clears its sketchbook");
+        check(BrushBook.get(owner) == BrushBook.EMPTY && FruitClaims.owner("brush") == null
+                && level.getEntitiesOfClass(PaintedCreation.class, owner.getBoundingBox().inflate(8)).isEmpty()
+                && !owner.getAbilities().flying, "Testing reset releases Brush and clears its whole loadout");
         owner.discard();
         sibling.discard();
     }

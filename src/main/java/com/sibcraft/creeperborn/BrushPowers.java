@@ -50,7 +50,7 @@ public final class BrushPowers {
     private static final String BOUNCE = "cb_brush_bounce_";
     private static final String LANDING = "cb_brush_landing_";
     private static final Map<UUID, Press> presses = new HashMap<>();
-    private static final Map<UUID, Creation> creations = new HashMap<>();
+    private static final Map<UUID, Map<PaintingGroup, Creation>> creations = new HashMap<>();
     private static final ThreadLocal<Boolean> reflecting = new ThreadLocal<>();
     private static final List<Pellet> pellets = new java.util.ArrayList<>();
     private record Pellet(Creation creation, Vec3 at, Vec3 direction, double left) {}
@@ -61,6 +61,40 @@ public final class BrushPowers {
         final long time;
         long expires;
         Press(int key, long time) { this.key = key; this.time = time; expires = time + 15; }
+    }
+
+    private enum PaintingGroup {
+        WEAPON, FIGHTER, BARRIER, FLIGHT, OTHER;
+
+        static PaintingGroup of(Kind kind) {
+            if (kind.held()) return WEAPON;
+            if (kind == Kind.FIGHTER) return FIGHTER;
+            if (kind.barrier()) return BARRIER;
+            if (kind.flight()) return FLIGHT;
+            return OTHER;
+        }
+
+        boolean conflicts(PaintingGroup other) {
+            return this == other || this == OTHER || other == OTHER;
+        }
+
+        String readyTag() {
+            return this == OTHER ? "cb_brush_ready_" : "cb_brush_" + name().toLowerCase(java.util.Locale.ROOT) + "_summon_ready_";
+        }
+    }
+
+    private static Map<PaintingGroup, Creation> activePaintings(Player player) {
+        return creations.getOrDefault(player.getUUID(), Map.of());
+    }
+
+    private static Creation active(Player player, PaintingGroup group) {
+        return activePaintings(player).get(group);
+    }
+
+    private static void replaceConflicts(Player player, Kind kind) {
+        PaintingGroup group = PaintingGroup.of(kind);
+        for (Creation creation : List.copyOf(activePaintings(player).values()))
+            if (group.conflicts(PaintingGroup.of(creation.kind))) finish(creation);
     }
 
     private record Part(BrushDrawing drawing, Display.BlockDisplay art, PaintedCreation body) {
@@ -84,7 +118,7 @@ public final class BrushPowers {
     }
 
     static boolean scuba(Player player) {
-        Creation c = creations.get(player.getUUID());
+        Creation c = active(player, PaintingGroup.OTHER);
         return c != null && c.kind == Kind.SCUBA && c.player == player && c.level == player.level()
             && selected(player) && player.isAlive() && !player.isSpectator() && !Dark.suppressed(player)
             && now(player) < c.expires && c.body().isAlive();
@@ -147,8 +181,8 @@ public final class BrushPowers {
 
     static String summon(Player player, int slot) {
         if (!canEdit(player) || slot < 0 || slot >= 4) return "Brush powers unavailable.";
-        Creation existing = creations.get(player.getUUID());
-        if (existing != null && existing.slot == slot) {
+        for (Creation existing : activePaintings(player).values()) {
+            if (existing.slot != slot) continue;
             finish(existing);
             return "Painting put away.";
         }
@@ -157,25 +191,26 @@ public final class BrushPowers {
         if (index < 0 || index >= book.drawings().size() || index >= BrushDrawing.capacity(tier))
             return "Hold Z to equip a drawing on " + BrushBook.KEYS.get(slot) + ".";
         if (player.getFoodData().getFoodLevel() <= 6) return "Eat before bringing a painting to life.";
-        if (now(player) < savedTime(player, "cb_brush_ready_")) return "Your brush is recovering.";
         BrushDrawing drawing = book.drawings().get(index);
         if (!drawing.valid(tier)) return "That drawing needs more Brush mastery.";
         ServerLevel level = (ServerLevel) player.level();
         Kind kind = drawing.kind();
+        if (now(player) < savedTime(player, PaintingGroup.of(kind).readyTag())) return "Your brush is recovering.";
         ServerPlayer skinTarget = kind == Kind.DISGUISE ? skinTarget(level, drawing) : null;
         if (kind == Kind.DISGUISE && drawing.requestsPlayerSkin() && skinTarget == null)
             return "Use Hide as player <username> with a player who is online.";
         boolean water = kind.waterRide();
         boolean climb = kind == Kind.LADDER;
-        if (player.isPassenger() && (existing == null || player.getVehicle() != existing.board))
+        Creation ride = active(player, PaintingGroup.OTHER);
+        if (player.isPassenger() && (ride == null || player.getVehicle() != ride.board))
             return "Get off your current ride first.";
-        if (kind.structure()) return summonStructure(player, drawing, slot, tier, existing);
-        if (kind.footwear()) return summonShoes(player, drawing, slot, tier, existing);
+        if (kind.structure()) return summonStructure(player, drawing, slot, tier);
+        if (kind.footwear()) return summonShoes(player, drawing, slot, tier);
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
         Vec3 at = player.position().add(forward.scale(kind.barrier() ? 2.6 : 1.6));
         float yaw = player.getYRot();
         var pieces = drawing.fighterPieces();
-        if (pieces.size() > 1) return summonGroup(player, drawing, pieces, slot, tier, existing, at, yaw);
+        if (pieces.size() > 1) return summonGroup(player, drawing, pieces, slot, tier, at, yaw);
         int height = 0;
         if (water) {
             BlockHitResult hit = ray(player, 7, ClipContext.Fluid.ANY);
@@ -249,11 +284,12 @@ public final class BrushPowers {
             hitHeight = Math.max(.40f, 1.6f * bounds.height() / Math.max(bounds.width(), bounds.height()));
         }
         body.configure(player, width(kind), hitHeight, health);
+        Creation oldBarrier = active(player, PaintingGroup.BARRIER);
         if (kind.barrier()) body.enableBarrier(Math.abs(yaw % 180) < 1);
         placeBody(body, kind, art.position());
         if (kind.barrier() && (!level.noBlockCollision(body, body.getBoundingBox())
                 || !level.getEntitiesOfClass(LivingEntity.class, body.getBoundingBox(), candidate ->
-                    candidate.isAlive() && !candidate.isSpectator() && (existing == null || candidate != existing.body())).isEmpty())) {
+                    candidate.isAlive() && !candidate.isSpectator() && (oldBarrier == null || candidate != oldBarrier.body())).isEmpty())) {
             art.discard();
             body.discard();
             return "Give the barrier clear space.";
@@ -265,7 +301,7 @@ public final class BrushPowers {
             return "The painting could not take shape.";
         }
 
-        if (existing != null) finish(existing);
+        replaceConflicts(player, kind);
         if (board != null && !player.startRiding(board, true, true)) {
             board.discard();
             art.discard();
@@ -306,16 +342,18 @@ public final class BrushPowers {
             case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE, HAT, MASK, SHOES -> 25 + 10 * tier;
             default -> 10 + 5 * tier + drawing.detail();
         };
-        creations.put(player.getUUID(), new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
+        PaintingGroup group = PaintingGroup.of(kind);
+        creations.computeIfAbsent(player.getUUID(), ignored -> new java.util.EnumMap<>(PaintingGroup.class))
+            .put(group, new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
             kind.ranged() && drawing.automatic(), kind == Kind.FIGHTER && drawing.guarding(), slot, new java.util.ArrayList<>(parts), board, now(player) + 20 * seconds));
         player.causeFoodExhaustion(1);
-        storeTime(player, "cb_brush_ready_", now(player) + 30);
+        storeTime(player, group.readyTag(), now(player) + 30);
         Mastery.set(player, "cb_brush_uses_", Mastery.get(player, "cb_brush_uses_") + 1);
         Mastery.set(player, "cb_brush_time_", Mastery.get(player, "cb_brush_time_") + 45 + 5 * drawing.detail());
     }
 
     private static String summonGroup(Player player, BrushDrawing drawing, List<BrushDrawing> figures,
-                                      int slot, int tier, Creation existing, Vec3 center, float yaw) {
+                                      int slot, int tier, Vec3 center, float yaw) {
         ServerLevel level = (ServerLevel)player.level();
         Vec3 right = Vec3.directionFromRotation(0, yaw + 90);
         Vec3 forward = Vec3.directionFromRotation(0, yaw);
@@ -333,7 +371,7 @@ public final class BrushPowers {
             }
             parts.add(part);
         }
-        if (existing != null) finish(existing);
+        replaceConflicts(player, drawing.kind());
         activate(player, drawing, slot, parts, null, tier);
         return drawing.name() + " — " + parts.size() + " paint fighters!";
     }
@@ -357,7 +395,7 @@ public final class BrushPowers {
         return null;
     }
 
-    private static String summonShoes(Player player, BrushDrawing drawing, int slot, int tier, Creation existing) {
+    private static String summonShoes(Player player, BrushDrawing drawing, int slot, int tier) {
         ServerLevel level = (ServerLevel)player.level();
         Kind kind = drawing.kind();
         var parts = new java.util.ArrayList<Part>();
@@ -378,7 +416,7 @@ public final class BrushPowers {
             art.setCustomName(Component.literal(art.getCustomName().getString() + (side < 0 ? "|left" : "|right")));
             parts.add(new Part(shoe, art, body));
         }
-        if (existing != null) finish(existing);
+        replaceConflicts(player, drawing.kind());
         if (kind.flight()) startFlight(player, drawing.detail());
         activate(player, drawing, slot, parts, null, tier);
         ((BrushFootwearData)player).creeperborn$shoes(parts.getFirst().art.getCustomName().getString(),
@@ -386,7 +424,7 @@ public final class BrushPowers {
         return drawing.name() + " — " + kind.label + (kind.flight() ? ". Space rises, Shift descends." : "!");
     }
 
-    private static String summonStructure(Player player, BrushDrawing drawing, int slot, int tier, Creation existing) {
+    private static String summonStructure(Player player, BrushDrawing drawing, int slot, int tier) {
         ServerLevel level = (ServerLevel)player.level();
         var plan = BrushStructures.plan(level, player, drawing.kind(), tier);
         String hint = drawing.kind() == Kind.BRIDGE ? "Face a gap with a clear landing at the same height."
@@ -401,7 +439,7 @@ public final class BrushPowers {
             }
             parts.add(part);
         }
-        if (existing != null) finish(existing);
+        replaceConflicts(player, drawing.kind());
         activate(player, drawing, slot, parts, null, tier);
         return drawing.name() + " — " + drawing.kind().label + "!";
     }
@@ -479,7 +517,7 @@ public final class BrushPowers {
 
     public static boolean damageBoard(AbstractBoat boat, DamageSource source, float amount) {
         if (!(boat.getFirstPassenger() instanceof Player rider)) return false;
-        Creation c = creations.get(rider.getUUID());
+        Creation c = active(rider, PaintingGroup.OTHER);
         return c != null && c.board == boat && c.body().hurtServer(c.level, source, amount);
     }
 
@@ -611,8 +649,12 @@ public final class BrushPowers {
     }
 
     static void recover(Player player) {
-        ((BrushDisguiseData)player).creeperborn$brushSkin("");
+        restoreDisguise(player);
         ((BrushFootwearData)player).creeperborn$shoes("", "");
+        restoreFlight(player);
+    }
+
+    private static void restoreFlight(Player player) {
         String flight = recoveryTag(player, FLIGHT);
         if (flight != null) {
             String[] data = flight.split("\\|");
@@ -628,6 +670,10 @@ public final class BrushPowers {
             player.resetFallDistance();
             storeTime(player, LANDING, now(player) + 80);
         }
+    }
+
+    private static void restoreDisguise(Player player) {
+        ((BrushDisguiseData)player).creeperborn$brushSkin("");
         String disguise = recoveryTag(player, DISGUISE);
         if (disguise != null) {
             player.setInvisible(Boolean.parseBoolean(disguise));
@@ -639,8 +685,9 @@ public final class BrushPowers {
         if (damage.is(net.minecraft.tags.DamageTypeTags.IS_FALL) && savedTime(player, LANDING) > now(player)
                 && !Phoenix.bypass(damage)) return 0;
         if (damage.is(net.minecraft.tags.DamageTypeTags.IS_FALL) && !player.isCrouching() && !Phoenix.bypass(damage)) {
-            for (Creation pad : creations.values()) {
-                if (pad.kind == Kind.TRAMPOLINE && pad.level == player.level() && pad.body().isAlive()
+            for (Map<PaintingGroup, Creation> group : creations.values()) {
+                Creation pad = group.get(PaintingGroup.OTHER);
+                if (pad != null && pad.kind == Kind.TRAMPOLINE && pad.level == player.level() && pad.body().isAlive()
                         && now(player) < pad.expires && onBouncePad(pad, player)) return 0;
             }
         }
@@ -665,7 +712,7 @@ public final class BrushPowers {
     }
 
     private static Creation activeShield(Player player) {
-        Creation c = creations.get(player.getUUID());
+        Creation c = active(player, PaintingGroup.OTHER);
         return c != null && c.kind.shield() && c.player == player && c.level == player.level()
             && c.body().isAlive() && now(player) < c.expires && canEdit(player) ? c : null;
     }
@@ -707,8 +754,10 @@ public final class BrushPowers {
         long time = now(player);
         Press press = presses.get(player.getUUID());
         if (press != null && (time > press.expires || !canEdit(player))) cancelInput(player);
-        Creation c = creations.get(player.getUUID());
-        if (c == null) return;
+        for (Creation creation : List.copyOf(activePaintings(player).values())) tickCreation(player, creation, time);
+    }
+
+    private static void tickCreation(Player player, Creation c, long time) {
         boolean withElement = c.kind == Kind.FIGHTER && !player.entityTags().contains("cb_mode_fruit")
             && Progress.selected(player) != null && unlocked(player) && Dark.matches(player, "brush");
         if (c.player != player || player.level() != c.level || !available(player)
@@ -826,7 +875,7 @@ public final class BrushPowers {
     }
 
     static void useWeapon(Player player, boolean repeat) {
-        Creation c = creations.get(player.getUUID());
+        Creation c = active(player, PaintingGroup.WEAPON);
         if (c == null || !canEdit(player) || !c.kind.held() || !player.getMainHandItem().isEmpty()
                 || repeat && !c.automatic) return;
         String ready = "cb_brush_weapon_ready_";
@@ -929,7 +978,7 @@ public final class BrushPowers {
         pellets.clear();
         for (Pellet pellet : active) {
             Creation c = pellet.creation;
-            if (!canEdit(c.player) || creations.get(c.player.getUUID()) != c) continue;
+            if (!canEdit(c.player) || active(c.player, PaintingGroup.WEAPON) != c) continue;
             double step = Math.min(c.kind.shotSpeed(), pellet.left);
             Impact impact = trace(c, pellet.at, pellet.direction, step);
             Vec3 at = impact.point;
@@ -1073,14 +1122,15 @@ public final class BrushPowers {
 
     public static List<AABB> barrierBounds(ServerLevel level) {
         if (creations.isEmpty()) return List.of();
-        return creations.values().stream()
-            .filter(c -> c.level == level && c.kind.barrier() && c.body().isAlive())
+        return creations.values().stream().map(paintings -> paintings.get(PaintingGroup.BARRIER))
+            .filter(c -> c != null && c.level == level && c.body().isAlive())
             .map(c -> c.body().getBoundingBox()).toList();
     }
 
     static void shatter(PaintedCreation body) {
         Player painter = body.painter();
-        Creation c = painter == null ? null : creations.get(painter.getUUID());
+        Creation c = painter == null ? null : activePaintings(painter).values().stream()
+            .filter(creation -> creation.parts.stream().anyMatch(part -> part.body == body)).findFirst().orElse(null);
         Part hit = c == null ? null : c.parts.stream().filter(part -> part.body == body).findFirst().orElse(null);
         if (hit == null) {
             body.discard();
@@ -1106,29 +1156,33 @@ public final class BrushPowers {
     }
 
     private static void finish(Creation creation) {
-        creations.remove(creation.player.getUUID(), creation);
+        Map<PaintingGroup, Creation> paintings = creations.get(creation.player.getUUID());
+        if (paintings == null || !paintings.remove(PaintingGroup.of(creation.kind), creation)) return;
+        if (paintings.isEmpty()) creations.remove(creation.player.getUUID());
         if (creation.board != null) {
             if (creation.player.getVehicle() == creation.board) creation.player.stopRiding();
             creation.board.discard();
         }
         creation.parts.forEach(Part::discard);
-        recover(creation.player);
+        if (creation.kind.footwear()) ((BrushFootwearData)creation.player).creeperborn$shoes("", "");
+        if (creation.kind.flight()) restoreFlight(creation.player);
+        if (creation.kind == Kind.DISGUISE) restoreDisguise(creation.player);
     }
 
     static void dismissDrawing(Player player, BrushDrawing drawing) {
-        Creation current = creations.get(player.getUUID());
-        if (current != null && current.drawing == drawing) finish(current);
+        for (Creation current : List.copyOf(activePaintings(player).values()))
+            if (current.drawing == drawing) finish(current);
     }
 
     static void forget(Player player) {
         cancelInput(player);
-        Creation creation = creations.get(player.getUUID());
-        if (creation != null) finish(creation);
-        else recover(player);
+        for (Creation creation : List.copyOf(activePaintings(player).values())) finish(creation);
+        recover(player);
     }
 
     static void clear() {
-        for (Creation c : List.copyOf(creations.values())) finish(c);
+        for (Map<PaintingGroup, Creation> paintings : List.copyOf(creations.values()))
+            for (Creation c : List.copyOf(paintings.values())) finish(c);
         presses.clear();
         pellets.clear();
     }
