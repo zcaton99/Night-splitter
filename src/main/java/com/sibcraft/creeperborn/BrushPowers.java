@@ -79,7 +79,7 @@ public final class BrushPowers {
         }
 
         String readyTag() {
-            return this == OTHER ? "cb_brush_ready_" : "cb_brush_" + name().toLowerCase(java.util.Locale.ROOT) + "_summon_ready_";
+            return this == OTHER ? "cb_brush_ready_" : "cb_brush_summon_" + name().toLowerCase(java.util.Locale.ROOT) + "_ready_";
         }
     }
 
