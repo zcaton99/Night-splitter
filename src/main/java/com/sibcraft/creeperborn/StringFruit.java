@@ -10,7 +10,6 @@ import net.minecraft.server.level.*;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -52,7 +51,7 @@ public final class StringFruit {
     public static int knightTicks(Player p){return (int)Math.round((tier(p)>=3?1200:600)*bonus(p));}
     public static double cageRadius(Player p){return (tier(p)>=3?100:50)*bonus(p);}
     public static double range(Player p){return (tier(p)>=3?40:tier(p)==2?30:20)*bonus(p);}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!isKnight(e)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return !isKnight(e)&&PowerTargets.hostile(p,e);}
     private static boolean fuel(Player p,int n){if(p.getFoodData().getFoodLevel()<=6||p.getFoodData().getFoodLevel()<n)return false;p.getFoodData().setFoodLevel(p.getFoodData().getFoodLevel()-n);return true;}
     private static void credit(Player p){State s=state(p);if(now(p)-s.recent>=20)Mastery.set(p,"cb_string_uses_",Mastery.get(p,"cb_string_uses_")+1);s.recent=now(p);}
     private static void hit(Player p,LivingEntity e,float n){if(enemy(p,e)&&ZoanPowers.poweredHit(p,e,"string",p.damageSources().playerAttack(p),(float)(n*bonus(p))))credit(p);}

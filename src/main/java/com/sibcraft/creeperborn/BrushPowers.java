@@ -722,8 +722,7 @@ public final class BrushPowers {
     }
 
     private static boolean canReflect(Player player, LivingEntity attacker) {
-        return attacker != player && attacker.isAlive() && !player.isAlliedTo(attacker)
-            && (!(attacker instanceof Player other) || player.canHarmPlayer(other));
+        return PowerTargets.allowed(player, attacker);
     }
 
     public static Player reflectArrow(Projectile projectile, net.minecraft.world.entity.Entity hit) {
@@ -968,8 +967,7 @@ public final class BrushPowers {
     }
 
     private static boolean weaponTarget(Player owner, LivingEntity target) {
-        return target != owner && target.isAlive() && !target.isSpectator() && !owner.isAlliedTo(target)
-            && (!(target instanceof Player player) || owner.canHarmPlayer(player))
+        return PowerTargets.allowed(owner, target)
             && (!(target instanceof PaintedCreation painted) || painted.painter() != owner);
     }
 
@@ -1105,13 +1103,14 @@ public final class BrushPowers {
     }
 
     private static boolean canPursue(Creation c, LivingEntity enemy, double leash) {
-        return enemy instanceof Enemy && enemy.isAlive() && !c.player.isAlliedTo(enemy)
-            && enemy.level() == c.level && c.player.distanceToSqr(enemy) <= leash * leash;
+        if (!PowerTargets.hostile(c.player, enemy) || c.player.distanceToSqr(enemy) > leash * leash) return false;
+        return !c.guarding || !(enemy instanceof Player)
+            || (c.player.getLastHurtByMob() == enemy && c.player.tickCount - c.player.getLastHurtByMobTimestamp() <= 200);
     }
 
     private static LivingEntity nearestEnemy(Creation c, PaintedCreation body, double radius, double leash) {
         var order = java.util.Comparator.<LivingEntity, Boolean>comparing(e ->
-            c.guarding && (!(e instanceof Mob mob) || mob.getTarget() != c.player)).thenComparing(e -> c.parts.stream()
+            c.guarding && e != c.player.getLastHurtByMob() && (!(e instanceof Mob mob) || mob.getTarget() != c.player)).thenComparing(e -> c.parts.stream()
             .anyMatch(part -> part.body != body && part.body.getTarget() == e)).thenComparingDouble(body::distanceToSqr);
         return c.level.getEntitiesOfClass(LivingEntity.class, body.getBoundingBox().inflate(radius, 8, radius))
             .stream().filter(e -> canPursue(c, e, leash) && body.distanceToSqr(e) <= radius * radius)

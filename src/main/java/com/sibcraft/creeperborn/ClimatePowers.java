@@ -10,7 +10,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -55,7 +54,7 @@ public final class ClimatePowers {
     private static long saved(Player p,String prefix){for(String t:p.entityTags())if(t.startsWith(prefix))try{return Long.parseLong(t.substring(prefix.length()));}catch(NumberFormatException ignored){}return 0;}
     private static void saved(Player p,String prefix,long value){for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(prefix))p.removeTag(t);p.addTag(prefix+value);}
     private static void credit(Player p,String f){State s=state(p,f);if(now(p)-s.recent>=20)Mastery.set(p,"cb_"+f+"_uses_",Mastery.get(p,"cb_"+f+"_uses_")+1);s.recent=now(p);}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!StringFruit.isKnight(e)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return !StringFruit.isKnight(e)&&PowerTargets.hostile(p,e);}
     private static boolean hit(Player player, LivingEntity target, float damage, boolean burn) {
         return enemy(player, target) && player.hasLineOfSight(target) && applyHit(player, target, damage, burn);
     }

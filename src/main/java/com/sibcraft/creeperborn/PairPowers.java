@@ -9,7 +9,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -47,7 +46,7 @@ public final class PairPowers {
     private static long saved(Player p,String key){for(String t:p.entityTags())if(t.startsWith(key))try{return Long.parseLong(t.substring(key.length()));}catch(NumberFormatException ignored){}return 0;}
     private static void saved(Player p,String key,long value){for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(key))p.removeTag(t);p.addTag(key+value);}
     private static State state(Player p,String f){State s=states.get(p.getUUID());if(s!=null&&(!s.fruit.equals(f)||s.level!=p.level())){forget(p);s=null;}if(s==null){s=new State();s.owner=p;s.level=(ServerLevel)p.level();s.fruit=f;states.put(p.getUUID(),s);}return s;}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!StringFruit.isKnight(e)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return !StringFruit.isKnight(e)&&PowerTargets.hostile(p,e);}
     private static boolean hit(Player p,LivingEntity e,float damage){return enemy(p,e)&&p.hasLineOfSight(e)&&ZoanPowers.poweredHit(p,e,ZoanPowers.activeFruit(p,"love","sand"),p.damageSources().playerAttack(p),damage*bonus(p));}
     private static Vec3 aim(Player p,double range){Vec3 a=p.getEyePosition(),b=a.add(p.getLookAngle().scale(range));var h=p.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return h.getType()==HitResult.Type.MISS?b:h.getLocation();}
     private static LivingEntity target(Player p,double range){Vec3 a=p.getEyePosition(),b=aim(p,range);LivingEntity found=null;double nearest=range;for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.6))){if(!enemy(p,e))continue;var h=e.getBoundingBox().inflate(.4).clip(a,b);if(h.isPresent()&&a.distanceTo(h.get())<nearest){nearest=a.distanceTo(h.get());found=e;}}return found;}

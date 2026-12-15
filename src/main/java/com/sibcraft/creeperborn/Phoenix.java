@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.damagesource.*;
@@ -212,15 +211,19 @@ public final class Phoenix {
         ServerLevel level=(ServerLevel)p.level();Vec3 eye=p.getEyePosition(),look=p.getLookAngle();
         int range=talonRange(p);LivingEntity best=null;double distance=range+1;
         for(LivingEntity e:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(range))){
-            if(!(e instanceof Enemy)||!e.isAlive()||!p.hasLineOfSight(e))continue;
+            if(!PowerTargets.hostile(p,e)||!p.hasLineOfSight(e))continue;
             Vec3 delta=e.getEyePosition().subtract(eye);double d=delta.length();
             if(d<=range&&d<distance&&delta.normalize().dot(look)>.55){best=e;distance=d;}
         }
         if(best!=null)hit(p,best,(float)(6*strength(p)));particles(p,12);
     }
     private static void hit(Player p,LivingEntity e,float damage){
-        if(ZoanPowers.poweredHit(p,e,"phoenix",p.damageSources().playerAttack(p),damage))credit(p);
-        if(e.isAlive()){Vec3 push=e.position().subtract(p.position()).normalize();e.setDeltaMovement(e.getDeltaMovement().add(push.x*.35,.15,push.z*.35));}
+        boolean hit = ZoanPowers.poweredHit(p,e,"phoenix",p.damageSources().playerAttack(p),damage);
+        if (hit) credit(p);
+        if (!e.isAlive() || (e instanceof Player && !hit)) return;
+        Vec3 push = e.position().subtract(p.position()).normalize();
+        if (e instanceof Player player) Rubber.impulse(player, e.getDeltaMovement().add(push.x * .35, .15, push.z * .35));
+        else e.setDeltaMovement(e.getDeltaMovement().add(push.x * .35, .15, push.z * .35));
     }
     private static void dive(Player p,State s){
         ServerLevel level=(ServerLevel)p.level();Vec3 from=p.getEyePosition(),end=from.add(s.diveDirection.scale(1.8));
@@ -228,14 +231,14 @@ public final class Phoenix {
         Vec3 limit=wall.getType()==HitResult.Type.MISS?end:wall.getLocation();
         LivingEntity first=null;double nearest=from.distanceTo(limit);
         for(LivingEntity e:level.getEntitiesOfClass(LivingEntity.class,new AABB(from,limit).inflate(.65))){
-            if(!(e instanceof Enemy)||!e.isAlive()||!p.hasLineOfSight(e))continue;
+            if(!PowerTargets.hostile(p,e)||!p.hasLineOfSight(e))continue;
             var cross=e.getBoundingBox().inflate(.4).clip(from,limit);
             if(cross.isPresent()&&cross.get().distanceTo(from)<=nearest){nearest=cross.get().distanceTo(from);first=e;}
         }
         if(first!=null){
             hit(p,first,(float)(10*strength(p)));
             for(LivingEntity e:level.getEntitiesOfClass(LivingEntity.class,first.getBoundingBox().inflate(2)))
-                if(e!=first&&e instanceof Enemy&&e.isAlive()&&p.hasLineOfSight(e))hit(p,e,(float)(4*strength(p)));
+                if(e!=first&&PowerTargets.hostile(p,e)&&p.hasLineOfSight(e))hit(p,e,(float)(4*strength(p)));
             s.diveTicks=0;p.setDeltaMovement(Vec3.ZERO);particles(p,25);
         }else if(wall.getType()!=HitResult.Type.MISS||--s.diveTicks<=0){s.diveTicks=0;p.setDeltaMovement(Vec3.ZERO);}
         else Rubber.impulse(p,s.diveDirection.scale(1.8));

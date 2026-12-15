@@ -10,7 +10,6 @@ import net.minecraft.server.level.*;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -34,7 +33,7 @@ public final class LuffyPowers {
  private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.p=p;s.level=(ServerLevel)p.level();return s;}
  private static boolean valid(State s){return Rubber.unlocked(s.p)&&s.p.isAlive()&&!s.p.isRemoved()&&!s.p.isSpectator()&&s.p.level()==s.level&&!Dark.suppressed(s.p)&&!WaterRules.suppressed(s.p)&&Dark.matches(s.p,"rubber");}
  public static boolean ownedPuppet(LivingEntity e,Player p){State s=states.get(p.getUUID());return s!=null&&s.puppet==e;}
- private static boolean enemy(Player p,LivingEntity e){return !ownedPuppet(e,p)&&e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!NaturePowers.proxy(e)&&!CelestialPowers.ownedProxy(e,p)&&!Azure.ownedProxy(e,p)&&(e instanceof Enemy||e instanceof Player);}
+ private static boolean enemy(Player p,LivingEntity e){return !ownedPuppet(e,p)&&!NaturePowers.proxy(e)&&!CelestialPowers.ownedProxy(e,p)&&!Azure.ownedProxy(e,p)&&PowerTargets.hostile(p,e);}
  public static void clientState(UUID id,int flags){if(flags==0)clientFlags.remove(id);else clientFlags.put(id,flags);}
  public static void clearClient(){clientFlags.clear();clientSelected=false;}
  public static void clientSelected(boolean selected){clientSelected=selected;}

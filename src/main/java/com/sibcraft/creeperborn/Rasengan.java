@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
@@ -44,7 +43,7 @@ public final class Rasengan {
         Vec3 from=anchor(p,tier,fraction,1);var d=ZoanPowers.effect(p,from,kind(tier,mask),16,size(tier,fraction),0);if(d!=null)strikes.put(p.getUUID(),new Strike(p,level,d,from,end,level.getGameTime(),tier,mask,damage(tier,mask,fraction),radius(tier,mask)));
         return tier==1?"Rasengan!":tier==2?"Giant Rasengan!":mask==15?"Harmony Planetary Rasengan!":"Planetary Rasengan!";
     }
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player)&&!NaturePowers.proxy(e)&&!Azure.ownedProxy(e,p)&&!CelestialPowers.ownedProxy(e,p);}
+    private static boolean enemy(Player p,LivingEntity e){return PowerTargets.hostile(p,e)&&!NaturePowers.proxy(e)&&!Azure.ownedProxy(e,p)&&!CelestialPowers.ownedProxy(e,p);}
     private static boolean valid(Strike s){return s.owner.isAlive()&&!s.owner.isRemoved()&&s.owner.level()==s.level&&ZoanPowers.unlocked(s.owner,"fox")&&!Dark.suppressed(s.owner)&&!WaterRules.suppressed(s.owner);}
     public static void tick(){for(Strike s:List.copyOf(strikes.values())){if(!valid(s)){forget(s.owner);continue;}float t=Math.min(1,(s.level.getGameTime()-s.start)/8f);Vec3 at=s.from.lerp(s.end,t*t*(3-2*t));s.display.snapTo(at.x,at.y,at.z);if(t<1)continue;
         for(var e:s.level.getEntitiesOfClass(LivingEntity.class,new AABB(s.end,s.end).inflate(s.radius+1)))if(enemy(s.owner,e)&&e.getBoundingBox().getCenter().distanceTo(s.end)<=s.radius+e.getBbWidth()*.5&&s.owner.hasLineOfSight(e)&&s.level.clip(new ClipContext(s.end,e.getBoundingBox().getCenter(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,s.owner)).getType()==HitResult.Type.MISS){

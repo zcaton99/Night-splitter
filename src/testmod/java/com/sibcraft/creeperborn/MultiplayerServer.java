@@ -255,6 +255,7 @@ public final class MultiplayerServer implements ModInitializer {
     place(a,-8.5,.5);
     PlayerReset.apply(a);
     verifyElementPvP(a,b);
+    verifyFruitPvP(a,b);
     command(a,b,0);return;
   }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
@@ -288,6 +289,30 @@ public final class MultiplayerServer implements ModInitializer {
       && !Abilities.strike(server.overworld(), caster, target, Element.FIRE, 6, 1)
       && target.getHealth() == target.getMaxHealth() && !target.isOnFire(),
       "Elemental attacks leave Creative players unharmed");
+  place(target, -6.5, 2.5);
+  PlayerReset.apply(caster);
+ }
+ private void verifyFruitPvP(ServerPlayer caster, ServerPlayer target) {
+  place(caster, -8.5, .5);
+  place(target, -8.5, 3);
+  target.damageCooldownTime = 0;
+  check(Phoenix.consume(caster, Relics.phoenixFruit()), "Native player equips Phoenix for the PvP test");
+  check(Phoenix.cast(caster, 0, 0).contains("Phoenix Talon") && target.getHealth() < target.getMaxHealth(),
+      "Phoenix Talon damages a connected Survival player");
+
+  target.setHealth(target.getMaxHealth());
+  target.damageCooldownTime = 0;
+  var scoreboard = server.overworld().getScoreboard();
+  var team = scoreboard.addPlayerTeam("fruit_pvp_test");
+  team.setAllowFriendlyFire(false);
+  scoreboard.addPlayerToTeam(caster.getScoreboardName(), team);
+  scoreboard.addPlayerToTeam(target.getScoreboardName(), team);
+  check(!PowerTargets.hostile(caster, target)
+      && !ZoanPowers.poweredHit(caster, target, "phoenix", caster.damageSources().playerAttack(caster), 6)
+      && target.getHealth() == target.getMaxHealth(), "Fruit targeting and damage respect disabled friendly fire");
+  team.setAllowFriendlyFire(true);
+  check(PowerTargets.hostile(caster, target), "Fruit targeting respects enabled friendly fire");
+  scoreboard.removePlayerTeam(team);
   place(target, -6.5, 2.5);
   PlayerReset.apply(caster);
  }

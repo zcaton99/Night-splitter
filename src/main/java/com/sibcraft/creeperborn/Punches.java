@@ -7,7 +7,6 @@ import org.joml.Vector3f;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -76,7 +75,7 @@ public final class Punches {
             Vec3 end=wall.getType()==HitResult.Type.MISS?next:wall.getLocation();
             LivingEntity victim=null;Vec3 hit=null;double nearest=p.tip.distanceTo(end);double radius=p.charged?.22:.12;
             for(LivingEntity target:p.level.getEntitiesOfClass(LivingEntity.class,new AABB(p.tip,end).inflate(radius+.5))){
-                if(!(target instanceof Enemy||target instanceof Player)||target==p.owner||p.owner.isAlliedTo(target)||LuffyPowers.ownedPuppet(target,p.owner)||!target.isAlive()||target.isSpectator()||!p.owner.hasLineOfSight(target))continue;
+                if(!PowerTargets.hostile(p.owner,target)||LuffyPowers.ownedPuppet(target,p.owner)||!p.owner.hasLineOfSight(target))continue;
                 var intersection=target.getBoundingBox().inflate(radius).clip(p.tip,end);
                 if(intersection.isPresent()&&p.tip.distanceTo(intersection.get())<=nearest){
                     victim=target;hit=intersection.get();nearest=p.tip.distanceTo(hit);

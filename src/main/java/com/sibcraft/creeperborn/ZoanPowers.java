@@ -16,7 +16,6 @@ import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.animal.fish.AbstractFish;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
@@ -124,12 +123,14 @@ public final class ZoanPowers {
     }
     private static float scaled(Player p,String f,int a,int b,int c){int t=tier(p,f);return t>=3?c:t==2?b:a;}
     public static Vec3 dashDirection(Player p,int keys,boolean giant){Vec3 forward=p.getLookAngle();if(giant){Vec3 flat=new Vec3(forward.x,0,forward.z).normalize();return flat.lengthSqr()<.01?new Vec3(0,0,1):flat;}double yaw=Math.toRadians(p.getYRot());Vec3 right=new Vec3(Math.cos(yaw),0,Math.sin(yaw));Vec3 d=forward.scale((keys&2)!=0?-1:1);if((keys&4)!=0)d=right.scale(-1);if((keys&8)!=0)d=right;return d.normalize();}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&!NaturePowers.proxy(e)&&!Azure.ownedProxy(e,p)&&!CelestialPowers.ownedProxy(e,p)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return !NaturePowers.proxy(e)&&!Azure.ownedProxy(e,p)&&!CelestialPowers.ownedProxy(e,p)&&PowerTargets.hostile(p,e);}
     private static LivingEntity target(Player p,double range,boolean hostile){Vec3 from=p.getEyePosition(),end=aim(p,from,p.getLookAngle(),range);LivingEntity best=null;double near=from.distanceTo(end)+.01;for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(.6))){if(e==p||!e.isAlive()||e.isSpectator()||hostile&&!enemy(p,e))continue;var cross=e.getBoundingBox().inflate(.35).clip(from,end);if(cross.isPresent()&&cross.get().distanceTo(from)<near){near=cross.get().distanceTo(from);best=e;}}return best;}
     private static Vec3 aim(Player p,Vec3 from,Vec3 dir,double length){var hit=p.level().clip(new ClipContext(from,from.add(dir.scale(length)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return hit.getType()==HitResult.Type.MISS?from.add(dir.scale(length)):hit.getLocation();}
     public static String power(LivingEntity target){if(target instanceof Player p){String extra=Dark.unlocked(p)?Dark.choice(p):"";if(!extra.isEmpty()&&Dark.fruitTier(p,extra)>0)return extra;if(p.entityTags().contains("cb_mode_fruit"))for(String f:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(f)))return f;Element element=Progress.selected(p);if(element!=null)return element.key();for(String f:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(f)))return f;}Element e=Guardians.element(target);if(e!=null)return e.key();e=ElementalCreepers.element(target);if(e!=null)return e.key();for(String f:Dark.FRUITS)if(target.entityTags().contains("cb_fruitborn_"+f))return f;return "";}
     public static boolean evadePower(Player owner,LivingEntity target,String power){if(!(target instanceof Player victim))return false;if(TimePowers.evadedPower(victim,owner,power))return true;Origin old=origin.get();origin.set(new Origin(owner,power));try{return TimePowers.intercept(victim,owner.damageSources().playerAttack(owner),1);}finally{if(old==null)origin.remove();else origin.set(old);}}
-    public static boolean poweredHit(Player p,LivingEntity e,String power,DamageSource source,float amount){Origin old=origin.get();origin.set(new Origin(p,power));try{if(e instanceof Player victim&&(TimePowers.intercept(victim,source,amount)||LuffyPowers.intercept(victim,source,amount)))return false;return e.hurtServer((ServerLevel)p.level(),source,amount);}finally{if(old==null)origin.remove();else origin.set(old);}}
+    public static boolean poweredHit(Player p,LivingEntity e,String power,DamageSource source,float amount){
+        if (e instanceof Player && !PowerTargets.allowed(p,e)) return false;
+        Origin old=origin.get();origin.set(new Origin(p,power));try{if(e instanceof Player victim&&(TimePowers.intercept(victim,source,amount)||LuffyPowers.intercept(victim,source,amount)))return false;return e.hurtServer((ServerLevel)p.level(),source,amount);}finally{if(old==null)origin.remove();else origin.set(old);}}
     public static void beginElement(LivingEntity p,Element e){origin.set(new Origin(p,e.key()));}
     public static void endElement(){origin.remove();}
     public static String damagePower(Entity p){Origin o=origin.get();return o!=null&&o.p==p?o.power:"";}

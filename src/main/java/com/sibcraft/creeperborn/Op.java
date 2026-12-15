@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -151,7 +150,7 @@ public final class Op {
         cancelInput(p);Creeperborn.say(p,cast(p,move,held));
     }
     private static boolean valid(Player p){return selected(p)&&p.isAlive()&&!p.isSpectator()&&!Dark.suppressed(p)&&!WaterRules.suppressed(p)&&inside(p,p);}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return PowerTargets.hostile(p,e);}
     private record Aim(LivingEntity target, Vec3 point) {}
     private static Aim aim(Player p, double range) {
         Vec3 from = p.getEyePosition(), end = from.add(p.getLookAngle().scale(range));
@@ -230,8 +229,11 @@ public final class Op {
             line((ServerLevel)p.level(), LightningBolts.hand(p), local ? t.getEyePosition() : hit.point());
             // Two damage types preserve the armor-bypassing portion of the original strike.
             boolean physicalHit = hurt(p, t, 5);
-            t.damageCooldownTime = 0;
-            boolean magicHit = t.hurtServer((ServerLevel)p.level(), p.damageSources().magic(), (float)(5 * Mastery.multiplier(p)));
+            boolean magicHit = false;
+            if (!(t instanceof Player) || physicalHit) {
+                t.damageCooldownTime = 0;
+                magicHit = t.hurtServer((ServerLevel)p.level(), p.damageSources().magic(), (float)(5 * Mastery.multiplier(p)));
+            }
             boolean canSplit = physicalHit || !(t instanceof Player) && magicHit;
             if (hit != null && canSplit && t.isAlive()) split(p, t, hit.point());
             credit(p);value(p,"cb_op_ready_0_false_",now(p)+20);return "Gamma Knife!";

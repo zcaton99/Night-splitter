@@ -21,7 +21,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -261,8 +260,7 @@ public final class WildPowers {
         LivingEntity first = null;
         double nearest = Double.POSITIVE_INFINITY;
         for (var target : s.level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, end).inflate(sweep ? 2 : .6))) {
-            if (target == p || !target.isAlive() || target.isSpectator() || p.isAlliedTo(target)
-                || !(target instanceof Enemy || target instanceof Player) || !p.hasLineOfSight(target)) continue;
+            if (!PowerTargets.hostile(p, target) || !p.hasLineOfSight(target)) continue;
             var center = target.getBoundingBox().getCenter();
             if (sweep) {
                 var delta = center.subtract(origin);

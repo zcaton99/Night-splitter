@@ -9,7 +9,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
@@ -47,8 +46,8 @@ public final class CelestialPowers {
  private static long saved(Player p,String key){for(String tag:p.entityTags())if(tag.startsWith(key))try{return Long.parseLong(tag.substring(key.length()));}catch(NumberFormatException ignored){}return 0;}
  private static void saved(Player p,String key,long value){for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(key))p.removeTag(t);p.addTag(key+value);}
  private static boolean targetable(Player p,LivingEntity e){return (e instanceof Mob||e instanceof Player)&&e!=p&&e.isAlive()&&!e.isSpectator()&&!Azure.proxy(e)&&!NaturePowers.proxy(e)&&!proxy(e)&&!StringFruit.isKnight(e);}
- private static boolean enemy(Player p,LivingEntity e){return targetable(p,e)&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player);}
- private static LivingEntity target(Player p,double range,boolean any){Vec3 start=p.getEyePosition(),end=aim(p,start,p.getLookAngle(),range);LivingEntity best=null;double near=start.distanceTo(end);for(var e:((ServerLevel)p.level()).getEntitiesOfClass(LivingEntity.class,new AABB(start,end).inflate(1)))if((any?targetable(p,e):enemy(p,e))){var hit=e.getBoundingBox().inflate(.35).clip(start,end);if(hit.isPresent()&&start.distanceTo(hit.get())<near){near=start.distanceTo(hit.get());best=e;}}return best;}
+ private static boolean enemy(Player p,LivingEntity e){return targetable(p,e)&&PowerTargets.hostile(p,e);}
+ private static LivingEntity target(Player p,double range,boolean any){Vec3 start=p.getEyePosition(),end=aim(p,start,p.getLookAngle(),range);LivingEntity best=null;double near=start.distanceTo(end);for(var e:((ServerLevel)p.level()).getEntitiesOfClass(LivingEntity.class,new AABB(start,end).inflate(1)))if((any?targetable(p,e)&&(!(e instanceof Player)||PowerTargets.allowed(p,e)):enemy(p,e))){var hit=e.getBoundingBox().inflate(.35).clip(start,end);if(hit.isPresent()&&start.distanceTo(hit.get())<near){near=start.distanceTo(hit.get());best=e;}}return best;}
  private static Vec3 aim(Player p,Vec3 start,Vec3 dir,double range){var hit=p.level().clip(new ClipContext(start,start.add(dir.scale(range)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return hit.getType()==HitResult.Type.MISS?start.add(dir.scale(range)):hit.getLocation();}
  private static boolean hurt(Player p,LivingEntity e,float damage){return enemy(p,e)&&ZoanPowers.poweredHit(p,e,ZoanPowers.activeFruit(p,"glint","straw","flame","buddha"),p.damageSources().playerAttack(p),damage*(float)Mastery.multiplier(p));}
  private static void push(LivingEntity e,Vec3 v){if(e instanceof Player p)Rubber.impulse(p,v);else e.setDeltaMovement(v);}
@@ -172,7 +171,7 @@ public final class CelestialPowers {
  private static void clearBody(State s){for(Mob m:s.body){copies.remove(m.getUUID());m.discard();}s.body.clear();}
  private static void body(State s){if(!s.form||!(s.fruit.equals("straw")||s.fruit.equals("buddha"))){clearBody(s);return;}if(s.body.isEmpty())for(int i=0;i<(s.fruit.equals("buddha")?4:3);i++){var m=EntityTypes.SLIME.create(s.level,EntitySpawnReason.TRIGGERED);if(m==null)continue;m.setSize(s.fruit.equals("buddha")?5:3,true);m.setNoAi(true);m.setNoGravity(true);m.noPhysics=true;m.setInvisible(true);m.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,Integer.MAX_VALUE,0,false,false,false));m.setCustomName(Component.literal("cb_celestial_copy:"+s.p.getUUID()));m.setCustomNameVisible(false);m.addTag("cb_temporary_rock");m.setSilent(true);m.snapTo(s.p.getX(),s.p.getY()+i*(s.fruit.equals("buddha")?1.4:1.25),s.p.getZ());if(s.level.addFreshEntity(m)){s.body.add(m);copies.put(m.getUUID(),s);}}for(int i=0;i<s.body.size();i++){Mob m=s.body.get(i);m.snapTo(s.p.getX(),s.p.getY()+i*(s.fruit.equals("buddha")?1.4:1.25),s.p.getZ());m.setDeltaMovement(Vec3.ZERO);}}
  private static void clearCopies(State s){for(Copy c:s.copies){copies.remove(c.proxy.getUUID());c.proxy.discard();if(c.visual!=null){c.visual.discard();visuals.remove(c.visual.getUUID());}}s.copies.clear();}
- private static void prune(State s){double range=scale(s.p,"straw",32,48,64);s.links.entrySet().removeIf(e->{LivingEntity t=e.getValue().target;return !t.isAlive()||t.isSpectator()||t.isRemoved()||t.level()!=s.level||now(s.p)>=e.getValue().ends||s.p.distanceToSqr(t)>range*range;});}
+ private static void prune(State s){double range=scale(s.p,"straw",32,48,64);s.links.entrySet().removeIf(e->{LivingEntity t=e.getValue().target;return !t.isAlive()||t.isSpectator()||t.isRemoved()||t.level()!=s.level||t instanceof Player&&!PowerTargets.allowed(s.p,t)||now(s.p)>=e.getValue().ends||s.p.distanceToSqr(t)>range*range;});}
  private static void endForm(State s){if(s.fruit.equals("buddha"))clearBuddha(s.p);clearBody(s);s.form=false;s.keys=0;s.p.setDeltaMovement(Vec3.ZERO);s.p.resetFallDistance();landing.put(s.p.getUUID(),now(s.p)+100);sync(s);}
  public static void input(Player p,int keys){State s=states.get(p.getUUID());if(s!=null&&keys>=0&&keys<=127){s.keys=keys;s.inputUntil=now(p)+5;}}
  public static void clientState(UUID id,int flags){client=id;clientFlags=flags;}

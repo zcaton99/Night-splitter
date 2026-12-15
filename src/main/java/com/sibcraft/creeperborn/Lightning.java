@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -130,7 +129,7 @@ public final class Lightning {
         return last;
     }
     private static boolean enemy(Player p,LivingEntity e){
-        return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player);
+        return PowerTargets.hostile(p,e);
     }
     private static LivingEntity aimed(Player p,Vec3 from,Vec3 end){
         LivingEntity best=null;double distance=from.distanceTo(end)+.01;

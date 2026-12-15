@@ -10,7 +10,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +51,7 @@ public final class Gravity{
     private static void credit(Player p){if(!unlocked(p)||!p.isAlive())return;State s=state(p);if(now(p)-s.recent>=20)Mastery.set(p,"cb_gravity_uses_",uses(p)+1);s.recent=now(p);}
     private static boolean fuel(Player p,int cost){int food=p.getFoodData().getFoodLevel();if(food<=6||food<cost)return false;p.getFoodData().setFoodLevel(food-cost);return true;}
     private static boolean usable(Player p){return selected(p)&&p.isAlive()&&!p.isSpectator()&&!Dark.suppressed(p)&&!WaterRules.suppressed(p);}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player);}
+    private static boolean enemy(Player p,LivingEntity e){return PowerTargets.hostile(p,e);}
     private static int scale(Player p,int first,int second,int third){return tier(p)>=3?third:tier(p)==2?second:first;}
     public static int range(Player p){return (int)Math.round(scale(p,32,48,64)*(Mastery.harmony(p)?1.25:1));}
     public static int pinTicks(Player p){return scale(p,60,100,160);}

@@ -11,7 +11,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.*;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -81,7 +80,7 @@ public final class GasPowers {
     }
     private static boolean safe(Player p,Vec3 at){ServerLevel l=(ServerLevel)p.level();return at.y>=l.getMinY()&&at.y+p.getBbHeight()<l.getMaxY()&&l.hasChunkAt(BlockPos.containing(at))&&l.getWorldBorder().isWithinBounds(BlockPos.containing(at))&&!StringFruit.blocked(p,at)&&l.noCollision(p,p.getBoundingBox().expandTowards(at.subtract(p.position())));}
     private static Vec3 aim(Player p,double range){Vec3 from=p.getEyePosition(),to=from.add(p.getLookAngle().scale(range));var hit=p.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));return hit.getType()==HitResult.Type.MISS?to:hit.getLocation();}
-    private static boolean enemy(Player p,LivingEntity e){return e!=p&&e.isAlive()&&!e.isSpectator()&&!p.isAlliedTo(e)&&(e instanceof Enemy||e instanceof Player)&&!(e instanceof Player other&&poisonImmune(other));}
+    private static boolean enemy(Player p,LivingEntity e){return PowerTargets.hostile(p,e)&&!(e instanceof Player other&&poisonImmune(other));}
     private static boolean hit(Player p,LivingEntity e,float damage){return enemy(p,e)&&ZoanPowers.poweredHit(p,e,"gas",p.damageSources().playerAttack(p),damage);}
     private static void expose(Player p,LivingEntity e,boolean dense){
         if(!enemy(p,e)||!p.hasLineOfSight(e)||ZoanPowers.evadePower(p,e,"gas"))return;
