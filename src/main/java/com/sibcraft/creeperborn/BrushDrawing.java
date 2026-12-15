@@ -31,7 +31,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         WALL("Solid wall"), FENCE("Solid fence"),
         HAT("Worn hat"), FLYING_HAT("Flying hat"), MASK("Worn mask"), SCUBA("Scuba mask"),
         SHOES("Worn shoes"), FLYING_SHOES("Flying shoes"),
-        BLASTER("Held laser"), GUN("Held ink pistol"), ASSAULT("Held assault rifle"),
+        BLASTER("Held laser"), GUN("Held ink pistol"), SHOTGUN("Held ink shotgun"), ASSAULT("Held assault rifle"),
         SNIPER("Held sniper rifle"), LAUNCHER("Held rocket launcher"), SWORD("Held sword"), SPEAR("Held spear"), KNIFE("Held knife"), TRAMPOLINE("Bouncing trampoline"),
         SCULPTURE("Living sculpture");
 
@@ -42,9 +42,10 @@ public record BrushDrawing(String name, byte[] pixels) {
         public boolean held() { return ranged() || melee(); }
         public boolean melee() { return this == SWORD || this == KNIFE || this == SPEAR; }
         public boolean shield() { return this == SHIELD || this == MIRROR; }
-        public boolean ranged() { return this == BLASTER || this == GUN || this == ASSAULT || this == SNIPER || this == LAUNCHER; }
+        public boolean ranged() { return this == BLASTER || this == GUN || this == SHOTGUN || this == ASSAULT || this == SNIPER || this == LAUNCHER; }
         public double shotRange(int tier) {
             return switch (this) {
+                case SHOTGUN -> 12 + 2 * tier;
                 case ASSAULT -> 34 + 6 * tier;
                 case SNIPER -> 52 + 12 * tier;
                 case LAUNCHER -> 24 + 6 * tier;
@@ -142,7 +143,7 @@ public record BrushDrawing(String name, byte[] pixels) {
     }
 
     public boolean laserShot() {
-        return kind() != Kind.LAUNCHER && words().contains("laser");
+        return kind() != Kind.LAUNCHER && kind() != Kind.SHOTGUN && words().contains("laser");
     }
 
     public int scopeLength() {
@@ -248,6 +249,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         if (any(words, "knife", "dagger", "shiv")) return Kind.KNIFE;
         if (any(words, "sword", "blade", "katana", "sabre", "saber")) return Kind.SWORD;
         if (any(words, "launcher", "bazooka", "rpg")) return Kind.LAUNCHER;
+        if (words.contains("shotgun") || words.contains("shot") && words.contains("gun")) return Kind.SHOTGUN;
         if (any(words, "sniper", "marksman")) return Kind.SNIPER;
         if (any(words, "assault", "carbine", "rifle", "ar")) return Kind.ASSAULT;
         if (words.contains("laser")) return Kind.BLASTER;

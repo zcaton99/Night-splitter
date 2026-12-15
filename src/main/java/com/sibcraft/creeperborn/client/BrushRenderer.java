@@ -173,7 +173,7 @@ public final class BrushRenderer {
 
     private static PixelScale pixelScale(BrushDrawing.Kind kind, BrushDrawing.Bounds bounds) {
         return switch (kind) {
-            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA -> {
+            case FIGHTER, SCULPTURE, DISGUISE, BLASTER, GUN, SHOTGUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, FLIGHT, JETPACK, HAT, FLYING_HAT, MASK, SCUBA -> {
                 float uniform = 16f / Math.max(bounds.width(), bounds.height());
                 yield new PixelScale(uniform, uniform);
             }

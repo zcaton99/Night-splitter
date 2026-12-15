@@ -489,7 +489,7 @@ public final class BrushPowers {
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
             case WALL, FENCE -> 3.6f;
-            case BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
+            case BLASTER, GUN, SHOTGUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
             case LADDER, STAIRS, SHIELD, MIRROR -> .95f;
             default -> 1.15f;
         };
@@ -498,7 +498,7 @@ public final class BrushPowers {
     private static float bodyHeight(Kind kind, int height) {
         return switch (kind) {
             case BOARD, BOOST_BOARD, FLIGHT, TRAMPOLINE -> .38f;
-            case BLASTER, GUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR -> .75f;
+            case BLASTER, GUN, SHOTGUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR -> .75f;
             case HAT, FLYING_HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
@@ -563,6 +563,7 @@ public final class BrushPowers {
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .55f; y = .49f; z = .08f; }
+            case SHOTGUN -> { x = .92f; y = .61f; z = .15f; }
             case ASSAULT -> { x = .96f; y = .65f; z = .12f; }
             case SNIPER -> { x = 1.25f; y = .70f; z = .13f; }
             case LAUNCHER -> { x = 1.07f; y = .76f; z = .21f; }
@@ -845,7 +846,7 @@ public final class BrushPowers {
 
     private static Vec3 muzzle(Player player, Kind kind) {
         double barrel = switch (kind) {
-            case ASSAULT, LAUNCHER -> .45;
+            case SHOTGUN, ASSAULT, LAUNCHER -> .45;
             case SNIPER -> .58;
             default -> .25;
         };
@@ -884,6 +885,7 @@ public final class BrushPowers {
             case KNIFE -> 6;
             case SPEAR -> 13;
             case SWORD -> 9;
+            case SHOTGUN -> c.automatic ? 10 : 18;
             case ASSAULT -> c.automatic ? 4 : 10;
             case SNIPER -> 24;
             case LAUNCHER -> 38;
@@ -895,6 +897,17 @@ public final class BrushPowers {
         double range = ranged ? c.kind.shotRange(tier(player)) : c.drawing.meleeReach();
         if (ranged && !c.drawing.laserShot()) {
             pellets.add(new Pellet(c, from, aim, range));
+            if (c.kind == Kind.SHOTGUN) {
+                Vec3 right = Vec3.directionFromRotation(0, player.getYRot() + 90);
+                Vec3 up = aim.cross(right);
+                double spread = .18;
+                for (int pellet = 0; pellet < 6; pellet++) {
+                    double angle = Math.PI * pellet / 3;
+                    Vec3 direction = aim.add(right.scale(spread * Math.cos(angle)))
+                        .add(up.scale(spread * Math.sin(angle))).normalize();
+                    pellets.add(new Pellet(c, from, direction, range));
+                }
+            }
             Vec3 muzzle = muzzle(player, c.kind);
             c.level.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, .06, .06, .06, .03);
         } else {
@@ -982,8 +995,13 @@ public final class BrushPowers {
             Vec3 at = impact.point;
             if (!c.level.hasChunkAt(BlockPos.containing(at))) continue;
             boolean rocket = c.kind == Kind.LAUNCHER;
-            c.level.sendParticles(rocket ? ParticleTypes.FLAME : ParticleTypes.SMOKE, at.x, at.y, at.z,
-                rocket ? 5 : 2, .08, .08, .08, .02);
+            if (c.kind == Kind.SHOTGUN) {
+                c.level.sendParticles(new DustParticleOptions(c.effect.beamColor, .7f),
+                    at.x, at.y, at.z, 2, .04, .04, .04, .01);
+            } else {
+                c.level.sendParticles(rocket ? ParticleTypes.FLAME : ParticleTypes.SMOKE, at.x, at.y, at.z,
+                    rocket ? 5 : 2, .08, .08, .08, .02);
+            }
             if (rocket && (impact.target != null || impact.stopped || pellet.left <= step)) {
                 rocketBlast(c, impact, pellet.direction);
             } else if (impact.target != null) {

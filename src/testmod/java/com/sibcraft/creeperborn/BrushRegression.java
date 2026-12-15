@@ -92,6 +92,13 @@ final class BrushRegression {
                 && sniper.kind().shotRange(3) > assault.kind().shotRange(3)
                 && assault.kind().shotRange(3) > pistol.kind().shotRange(3),
             "Rifles differ in range and automatic fire while laser remains a modifier");
+        var shotgun = new BrushDrawing("Frost auto shotgun", ladder().pixels());
+        check(shotgun.kind() == BrushDrawing.Kind.SHOTGUN && shotgun.automatic() && !shotgun.laserShot()
+                && new BrushDrawing("Shot gun", ladder().pixels()).kind() == BrushDrawing.Kind.SHOTGUN
+                && !new BrushDrawing("Shotgun", ladder().pixels()).automatic()
+                && !new BrushDrawing("Semi auto shotgun", ladder().pixels()).automatic()
+                && shotgun.kind().shotRange(3) < pistol.kind().shotRange(3),
+            "Shotgun recognizes its aliases and modifiers and stays shorter-ranged than a pistol");
         byte[] scope = new byte[BrushDrawing.PIXELS];
         for (int col = 3; col <= 16; col++) scope[4 * BrushDrawing.SIZE + col] = (byte)(col == 3 || col == 16 ? 2 : 9);
         for (int col = 3; col <= 17; col++) scope[8 * BrushDrawing.SIZE + col] = 1;
@@ -315,6 +322,32 @@ final class BrushRegression {
         BrushPowers.useWeapon(owner, true);
         check(autoTarget.getHealth() < firstShot, "Holding attack fires the automatic laser again");
         autoTarget.discard();
+
+        BrushPowers.summon(owner, 2);
+        clock(level, 35);
+        check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, shotgun).isEmpty()
+                && BrushPowers.summon(owner, 2).contains("Hold left-click"), "Equip an automatic ink shotgun");
+        var left = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        var right = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        for (var dummy : List.of(left, right)) {
+            dummy.setNoAi(true);
+            double side = dummy == left ? -1 : 1;
+            dummy.snapTo(x + .5 + side * 1.1, y, z + 6.5, 0, 0);
+            level.addFreshEntity(dummy);
+        }
+        BrushPowers.useWeapon(owner, false);
+        for (int tick = 0; tick < 3; tick++) BrushPowers.tickPellets();
+        check(left.getHealth() < left.getMaxHealth() && right.getHealth() < right.getMaxHealth()
+                && left.hasEffect(MobEffects.SLOWNESS) && right.hasEffect(MobEffects.SLOWNESS),
+            "One shotgun spread hits targets on both sides of the crosshair and applies Frost");
+        float afterShotgun = left.getHealth();
+        left.damageCooldownTime = 0;
+        clock(level, 10);
+        BrushPowers.useWeapon(owner, true);
+        for (int tick = 0; tick < 3; tick++) BrushPowers.tickPellets();
+        check(left.getHealth() < afterShotgun, "Holding attack fires the automatic shotgun again");
+        left.discard();
+        right.discard();
 
         BrushPowers.summon(owner, 2);
         clock(level, 35);
