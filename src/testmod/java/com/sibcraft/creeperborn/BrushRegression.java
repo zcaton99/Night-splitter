@@ -327,12 +327,14 @@ final class BrushRegression {
         clock(level, 35);
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7, shotgun).isEmpty()
                 && BrushPowers.summon(owner, 2).contains("Hold left-click"), "Equip an automatic ink shotgun");
+        // Put the spread targets beyond the earlier ladder fixture.
+        owner.snapTo(x + .5, y, z + 4.5, 0, 0);
         var left = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         var right = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         for (var dummy : List.of(left, right)) {
             dummy.setNoAi(true);
             double side = dummy == left ? -1 : 1;
-            dummy.snapTo(x + .5 + side * 1.1, y, z + 6.5, 0, 0);
+            dummy.snapTo(x + .5 + side * 1.1, y, z + 10.5, 0, 0);
             level.addFreshEntity(dummy);
         }
         BrushPowers.useWeapon(owner, false);
@@ -348,6 +350,7 @@ final class BrushRegression {
         check(left.getHealth() < afterShotgun, "Holding attack fires the automatic shotgun again");
         left.discard();
         right.discard();
+        owner.snapTo(x + .5, y, z + .5, 0, 0);
 
         BrushPowers.summon(owner, 2);
         clock(level, 35);
