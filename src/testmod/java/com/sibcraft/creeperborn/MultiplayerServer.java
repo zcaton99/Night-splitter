@@ -254,9 +254,42 @@ public final class MultiplayerServer implements ModInitializer {
         && ((BrushFootwearData)a).creeperborn$rightShoe().isEmpty(),"Dismissal clears both tracked boots");
     place(a,-8.5,.5);
     PlayerReset.apply(a);
+    verifyElementPvP(a,b);
     command(a,b,0);return;
   }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}
+ }
+ private void verifyElementPvP(ServerPlayer caster, ServerPlayer target) {
+  place(caster, -8.5, .5);
+  place(target, -8.5, 3);
+  target.damageCooldownTime = 0;
+  Mastery.grant(caster, Element.FIRE, 3);
+  check(Progress.select(caster, Element.FIRE), "Native player selects Fire for the PvP test");
+  var abilities = Creeperborn.ABILITIES;
+  abilities.move(caster, 0);
+  abilities.cast(caster);
+  check(target.getHealth() < target.getMaxHealth() && target.isOnFire(),
+      "Fire Lance damages and ignites a connected Survival player");
+
+  target.clearFire();
+  target.setHealth(target.getMaxHealth());
+  target.damageCooldownTime = 0;
+  abilities.move(caster, 1);
+  abilities.cast(caster);
+  check(target.getHealth() < target.getMaxHealth() && abilities.pushRemaining(target) > 0,
+      "Flame Ring damages and pushes a connected Survival player");
+
+  abilities.forget(target);
+  target.clearFire();
+  target.setHealth(target.getMaxHealth());
+  target.damageCooldownTime = 0;
+  target.setGameMode(GameType.CREATIVE);
+  check(!Abilities.canTarget(caster, target)
+      && !Abilities.strike(server.overworld(), caster, target, Element.FIRE, 6, 1)
+      && target.getHealth() == target.getMaxHealth() && !target.isOnFire(),
+      "Elemental attacks leave Creative players unharmed");
+  place(target, -6.5, 2.5);
+  PlayerReset.apply(caster);
  }
  private void nextWild(ServerPlayer a,ServerPlayer b,int next){
    WildForm form=WildForm.values()[next-43];

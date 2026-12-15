@@ -25,8 +25,13 @@ public final class Abilities {
     public final Vortices vortices = new Vortices();
     private final AirGustTrail gustTrail = new AirGustTrail();
     private static final class Push {
-        LivingEntity target; Vec3 direction, previous; double remaining; int ticks = 35;
-        Push(LivingEntity target, Vec3 direction, double distance) {
+        final LivingEntity caster, target;
+        final Vec3 direction;
+        Vec3 previous;
+        double remaining;
+        int ticks = 35;
+        Push(LivingEntity caster, LivingEntity target, Vec3 direction, double distance) {
+            this.caster = caster;
             this.target = target; this.direction = direction; this.remaining = distance; this.previous = target.position();
         }
     }
@@ -40,6 +45,10 @@ public final class Abilities {
         Iterator<Push> iterator = pushes.values().iterator();
         while (iterator.hasNext()) {
             Push push = iterator.next(); LivingEntity t = push.target;
+            if (t instanceof Player && (t.level() != push.caster.level() || !canTarget(push.caster, t))) {
+                iterator.remove();
+                continue;
+            }
             Vec3 delta = t.position().subtract(push.previous);
             push.remaining -= Math.max(0, delta.x * push.direction.x + delta.z * push.direction.z);
             push.previous = t.position();
@@ -86,7 +95,7 @@ public final class Abilities {
                     double radius = mastered ? 15 : 10;
                     int duration = (int)Math.round((mastered ? 180 : 80) * Mastery.collectionBonus(p));
                     for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius))) {
-                        if (target instanceof Enemy && target.isAlive() && target.distanceToSqr(p) <= radius * radius
+                        if (canTarget(p, target) && target.distanceToSqr(p) <= radius * radius
                                 && p.hasLineOfSight(target)) {
                             Shackles.bind(p, target, duration);
                         }
@@ -153,7 +162,7 @@ public final class Abilities {
         double range = block.getType() == HitResult.Type.MISS ? maximum : origin.distanceTo(block.getLocation());
         LivingEntity best = null; double closest = range;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(maximum+1))) {
-            if (Azure.ownedProxy(target,p) || !(target instanceof Enemy) || !target.isAlive() || !p.hasLineOfSight(target)) continue;
+            if (!canTarget(p, target) || !p.hasLineOfSight(target)) continue;
             var intersection = target.getBoundingBox().inflate(0.35).clip(origin, origin.add(direction.scale(range)));
             if (intersection.isPresent()) {
                 double d = origin.distanceTo(intersection.get());
@@ -167,39 +176,57 @@ public final class Abilities {
     }
     private void pulse(ServerLevel level, LivingEntity caster, Element e, double radius, float damage, double distance) {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(radius))) {
-            if (Azure.ownedProxy(target,caster) || !(target instanceof Enemy) || !target.isAlive() || target.distanceToSqr(caster) > radius * radius || !caster.hasLineOfSight(target)) continue;
-            strike(level, caster, target, e, damage, 0);
+            if (!canTarget(caster, target) || target.distanceToSqr(caster) > radius * radius || !caster.hasLineOfSight(target)) continue;
+            if (!strike(level, caster, target, e, damage, 0)) continue;
             Vec3 delta = target.position().subtract(caster.position());
             Vec3 direction = new Vec3(delta.x, 0, delta.z).normalize();
-            pushes.put(target.getUUID(), new Push(target, direction, distance));
+            pushes.put(target.getUUID(), new Push(caster, target, direction, distance));
             target.setDeltaMovement(direction.x * .8, .15, direction.z * .8);
         }
     }
     private static void area(ServerLevel level, LivingEntity caster, Element e, double radius, float damage, double push) {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(radius))) {
-            if (!Azure.ownedProxy(target,caster) && target instanceof Enemy && target.isAlive() && target.distanceToSqr(caster) <= radius * radius
+            if (canTarget(caster, target) && target.distanceToSqr(caster) <= radius * radius
                     && caster.hasLineOfSight(target)) strike(level, caster, target, e, damage, push);
         }
     }
-    public static void strike(ServerLevel level, LivingEntity caster, LivingEntity target, Element e, float damage, double push) {
-        if(Azure.ownedProxy(target,caster))return;
+    static boolean canTarget(LivingEntity caster, LivingEntity target) {
+        if (caster == target || !target.isAlive() || Azure.ownedProxy(target, caster)) return false;
+        if (target instanceof Player victim) {
+            return caster instanceof Player attacker && !victim.isCreative() && !victim.isSpectator()
+                    && attacker.canHarmPlayer(victim);
+        }
+        return target instanceof Enemy;
+    }
+
+    public static boolean strike(ServerLevel level, LivingEntity caster, LivingEntity target, Element e, float damage, double push) {
+        if (Azure.ownedProxy(target, caster)) return false;
+        boolean playerCombat = caster instanceof Player && target instanceof Player;
+        if (playerCombat && !canTarget(caster, target)) return false;
         if (caster instanceof Player p && target instanceof Enemy && target.isAlive()) Mastery.credit(p, e);
         if (caster instanceof Player p) damage *= (float)Mastery.multiplier(p);
         if(caster instanceof Player p&&e==Element.FIRE)damage*=(float)CelestialPowers.fireBonus(p);
         if (damage > 0) {
             Rubber.fireBending(e == Element.FIRE);if(caster instanceof Player player){ClimatePowers.beginElement(player,e);NaturePowers.beginElement(player,e);CelestialPowers.beginElement(player,e);}ZoanPowers.beginElement(caster,e);
             var elementalSource=caster instanceof Player p ? caster.damageSources().playerAttack(p) : caster.damageSources().mobAttack(caster);
-            try { if(!(target instanceof Player victim&&(TimePowers.intercept(victim,elementalSource,damage)||LuffyPowers.intercept(victim,elementalSource,damage))))target.hurtServer(level,elementalSource,damage); }
+            boolean damaged = false;
+            try {
+                if (!(target instanceof Player victim && (TimePowers.intercept(victim, elementalSource, damage)
+                        || LuffyPowers.intercept(victim, elementalSource, damage)))) {
+                    damaged = target.hurtServer(level, elementalSource, damage);
+                }
+            }
             finally { Rubber.fireBending(false);ClimatePowers.endElement();NaturePowers.endElement();CelestialPowers.endElement();ZoanPowers.endElement(); }
-            if(ZoanPowers.absorbed(target,elementalSource))return;
+            if (ZoanPowers.absorbed(target, elementalSource) || (playerCombat && !damaged)) return false;
         }
-        if (!target.isAlive()) return;
+        if (!target.isAlive()) return false;
         if (e == Element.WATER || e == Element.EARTH) effect(target, MobEffects.SLOWNESS, 50, 0);
         if (e == Element.FIRE) target.setRemainingFireTicks(40);
         Vec3 delta = target.position().subtract(caster.position());
         Vec3 horizontal = new Vec3(delta.x, 0, delta.z).normalize().scale(push);
         target.setDeltaMovement(target.getDeltaMovement().add(horizontal.x, 0.15, horizontal.z));
         particles(level, e, target.position().add(0, 0.7, 0), 8);
+        return true;
     }
     private static void effect(LivingEntity p, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect, int duration, int amp) {
         p.addEffect(new MobEffectInstance(effect, duration, amp));

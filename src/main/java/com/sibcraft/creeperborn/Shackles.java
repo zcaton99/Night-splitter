@@ -29,7 +29,7 @@ public final class Shackles {
     private Shackles() {}
 
     private static boolean valid(Binding b) {
-        return b.target().isAlive() && !b.target().isRemoved() && b.caster().isAlive() && !b.caster().isRemoved()
+        return Abilities.canTarget(b.caster(), b.target()) && !b.target().isRemoved() && b.caster().isAlive() && !b.caster().isRemoved()
             && b.target().level() == b.level() && b.caster().level() == b.level() && b.level().getGameTime() < b.expires();
     }
 
@@ -50,7 +50,7 @@ public final class Shackles {
     }
 
     public static void bind(Player caster, LivingEntity target, int ticks) {
-        if (Azure.ownedProxy(target, caster) || !(target instanceof Enemy) || !target.isAlive()
+        if (!Abilities.canTarget(caster, target)
                 || !(caster.level() instanceof ServerLevel level) || target.level() != level) return;
         double floor = anchorFloor(target);
         if (Double.isNaN(floor)) return;
@@ -68,7 +68,7 @@ public final class Shackles {
         bindings.put(target.getUUID(), binding);
         pin(target);
         position(binding, floor);
-        Mastery.credit(caster, Element.EARTH);
+        if (target instanceof Enemy) Mastery.credit(caster, Element.EARTH);
     }
 
     private static void pin(LivingEntity target) {

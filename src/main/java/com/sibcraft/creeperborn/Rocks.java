@@ -13,7 +13,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.ClipContext;
@@ -176,7 +175,7 @@ public final class Rocks {
             Vec3 end = wall.getType() == HitResult.Type.MISS ? next : wall.getLocation();
             LivingEntity victim = null; double closest = b.position.distanceTo(end);
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(b.position, end).inflate(.8))) {
-                if (Azure.ownedProxy(target,b.caster) || !(target instanceof Enemy) || !target.isAlive() || !b.caster.hasLineOfSight(target)) continue;
+                if (!Abilities.canTarget(b.caster, target) || !b.caster.hasLineOfSight(target)) continue;
                 var hit = target.getBoundingBox().inflate(.65).clip(b.position, end);
                 if (hit.isPresent() && b.position.distanceTo(hit.get()) <= closest) {
                     closest = b.position.distanceTo(hit.get()); victim = target;
