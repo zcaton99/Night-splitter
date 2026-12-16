@@ -1,6 +1,7 @@
 package com.sibcraft.creeperborn;
 
 import java.util.*;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
@@ -34,8 +35,20 @@ public final class WaterAnimations {
     }
     public static void tick(){for(Effect e:List.copyOf(active.values())){
         long now=e.level.getGameTime();if(!valid(e)||e.display.isRemoved()||now>=e.ends){remove(e);continue;}
-        position(e);if(e.impact!=null&&now-e.starts>=GUARD_WINDUP){Runnable impact=e.impact;e.impact=null;impact.run();}
+        position(e);
+        if (e.kind == 1 && (now - e.starts) % 2 == 0 && now - e.starts < 15) trail(e, now - e.starts);
+        if(e.impact!=null&&now-e.starts>=GUARD_WINDUP){Runnable impact=e.impact;e.impact=null;impact.run();}
     }}
+    private static void trail(Effect effect, long age) {
+        Vec3 hand = LightningBolts.hand(effect.owner);
+        Vec3 tip = hand.lerp(effect.end, Math.min(1, .15 + age / 6.0));
+        int samples = Math.clamp((int)Math.ceil(hand.distanceTo(tip)), 1, 32);
+        for (int i = 0; i <= samples; i++) {
+            Vec3 point = hand.lerp(tip, (double)i / samples);
+            effect.level.sendParticles(ParticleTypes.SPLASH, point.x, point.y, point.z, 2, .10, .08, .10, .015);
+        }
+    }
+
     private static void remove(Effect e){e.display.discard();active.remove(e.display.getUUID());}
     public static void forget(Player p){for(Effect e:List.copyOf(active.values()))if(e.owner==p)remove(e);}
     public static void clear(){for(Effect e:List.copyOf(active.values()))remove(e);}

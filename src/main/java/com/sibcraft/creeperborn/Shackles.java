@@ -34,14 +34,17 @@ public final class Shackles {
     }
 
     public static boolean rooted(LivingEntity target) {
-        if (Dark.rooted(target) || Op.rooted(target) || Gravity.rooted(target)) return true;
+        return bound(target) || Dark.rooted(target) || Op.rooted(target) || Gravity.rooted(target);
+    }
+
+    public static boolean bound(LivingEntity target) {
         Binding b = bindings.get(target.getUUID());
-        return b != null && valid(b);
+        return b != null && b.target() == target && valid(b);
     }
 
     public static long remaining(LivingEntity target) {
         Binding b = bindings.get(target.getUUID());
-        return b == null || !valid(b) ? 0 : b.expires() - b.level().getGameTime();
+        return b == null || b.target() != target || !valid(b) ? 0 : b.expires() - b.level().getGameTime();
     }
 
     private static double anchorFloor(LivingEntity target) {

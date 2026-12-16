@@ -110,7 +110,7 @@ public final class FruitClaims {
     private static boolean room(Player p,String fruit){
         if(HolyBag.unlocked(p))return true;
         long count=ownedCount(p);
-        return count==0&&!hasFruit(p)||count==1&&(fruit.equals("dark")&&!ownsDark(p)||Dark.unlocked(p)&&!fruit.equals("dark"));
+        return count==0||count==1&&(fruit.equals("dark")&&!ownsDark(p)||Dark.unlocked(p)&&!fruit.equals("dark"));
     }
     public static boolean claimItem(Player p,net.minecraft.world.item.ItemStack item,String fruit){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!Dark.FRUITS.contains(fruit)||!room(p,fruit))return false;
@@ -120,7 +120,11 @@ public final class FruitClaims {
         }else{
             try{if(!UUID.fromString(token).equals(owner(fruit)))return false;}catch(IllegalArgumentException error){return false;}
         }
-        HolyBag.beforeConsume(p);setOwner(fruit,p.getUUID());return true;
+        HolyBag.beforeConsume(p);
+        for (String other : Dark.FRUITS) {
+            if (!p.getUUID().equals(owner(other))) HolyBag.removeTags(p, other);
+        }
+        setOwner(fruit,p.getUUID());return true;
     }
     public static boolean eatCapture(Player p,String fruit,UUID token){
         if(!Dark.unlocked(p)||ownedCount(p)!=1||fruit.equals("dark")||!token.equals(owner(fruit))||!p.isAlive()||p.isSpectator())return false;
@@ -147,7 +151,9 @@ public final class FruitClaims {
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!phoenixAvailable()||hasFruit(p))return false;
         save(rubberOwner,doorOwner,p.getUUID());return true;
     }
-    public static boolean hasFruit(Player p){return p.getUUID().equals(brushOwner)||p.entityTags().contains("cb_fruit_brush")||p.getUUID().equals(wildOwner)||p.entityTags().contains("cb_fruit_wild")||p.getUUID().equals(gasOwner)||p.entityTags().contains("cb_fruit_gas")||p.getUUID().equals(timeOwner)||p.entityTags().contains("cb_fruit_time")||p.getUUID().equals(foxOwner)||p.getUUID().equals(axolotlOwner)||p.entityTags().contains("cb_fruit_fox")||p.entityTags().contains("cb_fruit_axolotl")||p.getUUID().equals(flameOwner)||p.getUUID().equals(buddhaOwner)||p.entityTags().contains("cb_fruit_flame")||p.entityTags().contains("cb_fruit_buddha")||p.getUUID().equals(glintOwner)||p.getUUID().equals(strawOwner)||p.entityTags().contains("cb_fruit_glint")||p.entityTags().contains("cb_fruit_straw")||p.getUUID().equals(treeOwner)||p.getUUID().equals(petalOwner)||p.entityTags().contains("cb_fruit_tree")||p.entityTags().contains("cb_fruit_petal")||p.getUUID().equals(azureOwner)||p.entityTags().contains("cb_fruit_azure")||p.getUUID().equals(iceOwner)||p.getUUID().equals(magmaOwner)||p.entityTags().contains("cb_fruit_ice")||p.entityTags().contains("cb_fruit_magma")||p.getUUID().equals(loveOwner)||p.getUUID().equals(sandOwner)||p.entityTags().contains("cb_fruit_love")||p.entityTags().contains("cb_fruit_sand")||p.getUUID().equals(tremorOwner)||p.entityTags().contains("cb_fruit_tremor")||p.getUUID().equals(pawOwner)||p.entityTags().contains("cb_fruit_paw")|| p.getUUID().equals(stringOwner)||p.entityTags().contains("cb_fruit_string")||p.getUUID().equals(gravityOwner)||p.entityTags().contains("cb_fruit_gravity")|| p.getUUID().equals(opOwner)||p.entityTags().contains("cb_fruit_op")|| ownsDark(p)||p.entityTags().contains("cb_fruit_dark")||ownsLightning(p)||p.entityTags().contains("cb_fruit_lightning")||ownsPhoenix(p)||p.entityTags().contains("cb_fruit_phoenix")||owns(p)||ownsDoor(p)||p.entityTags().contains("cb_fruit_rubber")||p.entityTags().contains("cb_fruit_door");}
+    public static boolean hasFruit(Player p) {
+        return ownedCount(p) > 0;
+    }
     public static boolean claimDoor(Player p){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!doorAvailable()||hasFruit(p))return false;
         save(rubberOwner,p.getUUID());return true;
@@ -159,6 +165,11 @@ public final class FruitClaims {
     /** Upgrade old alpha saves on join. Disconnects and dimension changes never release a claim. */
     public static void reconcile(Player p){
         if(HolyBag.unlocked(p))return;
+        if (ownedCount(p) == 1) {
+            for (String fruit : Dark.FRUITS) {
+                if (p.getUUID().equals(owner(fruit))) p.addTag("cb_fruit_" + fruit);
+            }
+        }
         for(String f:java.util.List.of("tree","petal","glint","straw","flame","buddha","fox","axolotl","time","gas","wild","brush"))if(p.entityTags().contains("cb_fruit_"+f)){if(owner(f)==null)setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
 
         if(p.entityTags().contains("cb_fruit_azure")){if(azureOwner==null)setOwner("azure",p.getUUID());else if(!p.getUUID().equals(azureOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_azure")||t.startsWith("cb_azure_"))p.removeTag(t);}

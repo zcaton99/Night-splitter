@@ -20,6 +20,9 @@ public final class MultiplayerServer implements ModInitializer {
  private net.minecraft.world.entity.monster.zombie.Zombie distantHoundTarget;
  private net.minecraft.world.entity.Entity luffyBoat;private float dragonOpeningHealth;private int resetXp;
  private boolean brushAuditStarted,wildAuditStarted,luffyChestOpened,luffyFurnaceOpened,chunkAuditStarted,gasAuditStarted,gasExposureChecked,gasIgnited,gasBlastChecked;
+ private Vec3 shackleStart;
+ private boolean sawPuppetJump;
+ private ServerPlayer deadFruitOwner;
  private final Set<UUID> completed=new HashSet<>();
  private final Map<UUID,MultiplayerProbe> samples=new HashMap<>();private final List<String> passed=new ArrayList<>();private final List<Double> durations=new ArrayList<>();private int hammerLockedTicks;private double hammerDrift;private double flightError,dragonError,hammerRootZ,timeReturnHealth;
  public void onInitialize(){if(!Boolean.getBoolean("creeperborn.multiplayer"))return;PayloadTypeRegistry.clientboundPlay().register(MultiplayerProbe.TYPE,MultiplayerProbe.CODEC);PayloadTypeRegistry.serverboundPlay().register(MultiplayerProbe.TYPE,MultiplayerProbe.CODEC);
@@ -256,6 +259,57 @@ public final class MultiplayerServer implements ModInitializer {
     PlayerReset.apply(a);
     verifyElementPvP(a,b);
     verifyFruitPvP(a,b);
+    place(a,-8.5,.5);
+    place(b,-8.5,5.5);
+    Mastery.grant(a, Element.WATER, 3);
+    Mastery.grant(a, Element.EARTH, 3);
+    check(Progress.select(a, Element.WATER), "Select Water to test Water Whip on both clients");
+    Creeperborn.ABILITIES.move(a, 0);
+    Creeperborn.ABILITIES.cast(a);
+    b.setDeltaMovement(Vec3.ZERO);
+    shackleStart = b.position();
+    check(Progress.select(a, Element.EARTH), "Select Earth for the connected Shackle test");
+    Creeperborn.ABILITIES.move(a, 2);
+    Creeperborn.ABILITIES.cast(a);
+    check(Shackles.bound(b), "Earth Shackles bind a connected Survival player");
+    command(a,b,MultiplayerProbe.SHACKLES_STAGE);return;
+  }
+  if (stage == MultiplayerProbe.SHACKLES_STAGE && reports(35)) {
+    check(samples.values().stream().allMatch(sample -> sample.otherZoan() == 1),
+        "Both clients track the Water Whip display");
+    check(b.position().distanceTo(shackleStart) < .10 && error(b) < .4,
+        "Earth Shackles hold the connected player's position while they try to move");
+    Shackles.forget(b);
+    PlayerReset.apply(a);
+    place(a,-8.5,.5);
+    place(b,-8.5,5.5);
+    check(StringFruit.consume(a, Relics.stringFruit()), "Native player equips String");
+    StringFruit.grant(a, 3);
+    check(StringFruit.cast(a,1,20).contains("attached") && StringFruit.controlled(b),
+        "Strong Parasite attaches to a connected player");
+    command(a,b,MultiplayerProbe.PARASITE_JUMP_STAGE);return;
+  }
+  if (stage == MultiplayerProbe.PARASITE_JUMP_STAGE) {
+    if (b.getY() > 121.75) sawPuppetJump = true;
+    if (reports(55)) {
+      check(sawPuppetJump && Math.abs(b.getY() - 121) < .15,
+          "Strong Parasite makes a connected player jump and land");
+      StringFruit.cancelInput(a);
+      check(Phoenix.consume(b, Relics.phoenixFruit()), "Connected victim eats a fruit before dying");
+      deadFruitOwner = b;
+      command(a,b,MultiplayerProbe.FRUIT_RESPAWN_STAGE);
+      b.hurtServer(server.overworld(), b.damageSources().fellOutOfWorld(), 1000);
+      check(!b.isAlive(), "Native fruit owner dies through Minecraft damage");
+      return;
+    }
+  }
+  if (stage == MultiplayerProbe.FRUIT_RESPAWN_STAGE && b != deadFruitOwner && b.isAlive()) {
+    check(!FruitClaims.hasFruit(b) && !b.entityTags().contains("cb_fruit_phoenix"),
+        "Respawn releases the old fruit ownership and clears its flag");
+    check(Phoenix.consume(b, Relics.phoenixFruit()) && Phoenix.unlocked(b),
+        "A connected player can eat the same fruit again after respawning");
+    PlayerReset.apply(a);
+    PlayerReset.apply(b);
     command(a,b,0);return;
   }
   if(stage==41&&reports(260)){check(a.getZ()>100&&b.getZ()>200,"Magma flight and Ice Slide travel beyond the original chunk view: magma="+a.position()+" ice="+b.position()+" cloak="+ClimatePowers.cloaked(a)+" slide="+ClimatePowers.sliding(b));check(!ClimatePowers.sliding(b)&&Math.abs(b.getY()-116)<.2,"Ice Slide rider falls off a sharp ledge onto the lower path: "+b.position());check(error(a)<2&&error(b)<2,"Magma and Ice settle within two blocks of their native clients after chunk streaming");PlayerReset.apply(a);PlayerReset.apply(b);command(a,b,0);return;}

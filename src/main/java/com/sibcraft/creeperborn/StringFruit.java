@@ -21,6 +21,7 @@ public final class StringFruit {
     private static final class State {
         Player owner; ServerLevel level; int held=-1;long press,heartbeat,recent=-1000,lastDamage,heal,guard,cloneEnds,glideEnds,landing,controlEnds,inputUntil,attackReady,inputAt=-1;
         final long[] ready=new long[6]; boolean gliding; Vec3 last,anchor,route; Zombie knight; Display.BlockDisplay knightVisual,web; LivingEntity puppet; boolean oldNoAi,attackQueued;Vec3 chargeAim;final List<ChargeThread> charge=new ArrayList<>();
+        double puppetVelocity;
         int flags;float yaw,pitch; final List<Display.BlockDisplay> strings=new ArrayList<>();
     }
     private static final class Cage {Player owner;ServerLevel level;Vec3 center;double radius;long closing;Display.BlockDisplay visual,rising;final Map<UUID,Entity> occupants=new HashMap<>();}
@@ -184,7 +185,7 @@ public final class StringFruit {
     public static boolean locked(LivingEntity e){return LuffyPowers.locked(e)||!moving.contains(e.getUUID())&&(controlled(e)||e instanceof Player p&&controlling(p));}
     public static boolean possess(Player p,LivingEntity target,long ticks){
         if(ClimatePowers.rooted(target)||PairPowers.rooted(target)||controlled(target)||target==p||target.isSpectator()||!target.isAlive()||target.level()!=p.level())return false;
-        if(ZoanPowers.evadePower(p,target,"string"))return false;State s=state(p);releaseControl(s);endGlide(s);target.stopRiding();target.ejectPassengers();s.puppet=target;s.controlEnds=now(p)+ticks;s.inputUntil=now(p)+20;s.yaw=target.getYRot();s.pitch=target.getXRot();s.level=(ServerLevel)p.level();
+        if(ZoanPowers.evadePower(p,target,"string"))return false;State s=state(p);releaseControl(s);endGlide(s);target.stopRiding();target.ejectPassengers();s.puppet=target;s.puppetVelocity=0;s.controlEnds=now(p)+ticks;s.inputUntil=now(p)+20;s.yaw=target.getYRot();s.pitch=target.getXRot();s.level=(ServerLevel)p.level();
         if(target instanceof Mob mob){s.oldNoAi=mob.isNoAi();mob.setNoAi(true);mob.getNavigation().stop();}
         for(int i=0;i<3;i++)s.strings.add(beam(s.level,p.getEyePosition(),target.getEyePosition().add((i-1)*.25,0,0),.035f,isKnight(target)?2:1));
         if(target instanceof Player victim)victim.sendSystemMessage(Component.literal("Parasite: your movement is being controlled for a limited time."));
@@ -203,13 +204,27 @@ public final class StringFruit {
         t.setYRot(s.yaw);t.setYHeadRot(s.yaw);t.setYBodyRot(s.yaw);t.setXRot(s.pitch);float forward=((s.flags&1)!=0?1:0)-((s.flags&2)!=0?1:0),side=((s.flags&8)!=0?1:0)-((s.flags&4)!=0?1:0);
         Vec3 velocity=controlDirection(s.yaw,forward,side);
         if(velocity.lengthSqr()>0)velocity=velocity.normalize().scale(.24);
-        double vy=t.onGround()?((s.flags&16)!=0?.42:0):Math.max(-.8,t.getDeltaMovement().y-.08);
-        moving.add(t.getUUID());try{t.setDeltaMovement(velocity.add(0,vy,0));t.move(MoverType.SELF,t.getDeltaMovement());if(t instanceof ServerPlayer sp)sp.teleportTo((ServerLevel)t.level(),t.getX(),t.getY(),t.getZ(),Set.of(),s.yaw,s.pitch,false);}finally{moving.remove(t.getUUID());}
+        boolean grounded = s.puppetVelocity <= 0
+            && (t.onGround() || !s.level.noCollision(t, t.getBoundingBox().move(0, -.05, 0)));
+        s.puppetVelocity = grounded ? ((s.flags & 16) != 0 ? .42 : -.08)
+            : Math.max(-.8, (s.puppetVelocity - .08) * .98);
+        moving.add(t.getUUID());
+        try {
+            double startY = t.getY();
+            t.move(MoverType.SELF, velocity.add(0, s.puppetVelocity, 0));
+            if (Math.abs(t.getY() - startY - s.puppetVelocity) > .001) s.puppetVelocity = 0;
+            t.setDeltaMovement(Vec3.ZERO);
+            if (t instanceof ServerPlayer sp) {
+                sp.connection.teleport(t.getX(), t.getY(), t.getZ(), s.yaw, s.pitch);
+            }
+        } finally {
+            moving.remove(t.getUUID());
+        }
         if((s.attackQueued||(s.flags&32)!=0)&&now(p)>=s.attackReady){s.attackQueued=false;s.attackReady=now(p)+15;Vec3 from=t.getEyePosition(),end=from.add(t.getLookAngle().scale(t==s.knight?12:3));LivingEntity victim=null;double nearest=Double.MAX_VALUE;
             for(var e:t.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(.7))){if(!enemy(p,e)||e==t||!t.hasLineOfSight(e))continue;var h=e.getBoundingBox().inflate(.4).clip(from,end);if(h.isPresent()&&h.get().distanceTo(from)<nearest){victim=e;nearest=h.get().distanceTo(from);}}
             if(victim!=null){t.swing(net.minecraft.world.InteractionHand.MAIN_HAND,net.minecraft.world.item.component.SwingAnimation.DEFAULT,true);hit(p,victim,t==s.knight?4:3);flash(s.level,from,victim.getEyePosition(),.035f,t==s.knight?2:1,5);}}
         for(int i=0;i<s.strings.size();i++)positionBeam(s.strings.get(i),p.getEyePosition(),t.getEyePosition().add((i-1)*.25,0,0),.035f);
-        if(now(p)%10==0)Creeperborn.say(p,(t==s.knight?"Black Knight":"Parasite")+" control "+(s.controlEnds-now(p)+19)/20+"s | WASD + attack | X/C: return");
+        if(now(p)%10==0)Creeperborn.say(p,(t==s.knight?"Black Knight":"Parasite")+" control "+(s.controlEnds-now(p)+19)/20+"s | WASD, Space + attack | X/C: return");
     }
     public static boolean insideCage(Entity e){for(Cage c:cages.values())if(c.level==e.level()&&e.position().distanceTo(c.center)<boundary(c))return true;return false;}
     public static boolean crosses(Vec3 a,Vec3 b,Vec3 center,double radius){
