@@ -2026,6 +2026,104 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         System.out.println("CREEPERBORN_WILD_REGRESSION_PASSED");
     }
 
+    private void checkHarmonyMoves(ServerLevel level) {
+        double floor = y + 8;
+        int x = -12, z = 30;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -1; dz <= 11; dz++) {
+            level.setBlockAndUpdate(new BlockPos(x + dx, (int)floor - 1, z + dz), Blocks.STONE.defaultBlockState());
+            for (int dy = 0; dy <= 4; dy++)
+                level.setBlockAndUpdate(new BlockPos(x + dx, (int)floor + dy, z + dz), Blocks.AIR.defaultBlockState());
+        }
+        Player caster = player(level);
+        caster.snapTo(x + .5, floor, z + .5, 0, 0);
+        Zombie target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        target.setNoAi(true);
+        target.snapTo(x + .5, floor, z + 5.5);
+        level.addFreshEntity(target);
+        Mastery.grant(caster, Element.FIRE, 3);
+        Progress.select(caster, Element.FIRE);
+        check(!HarmonyMoves.press(caster, Element.FIRE), "One mastered element cannot unlock Hold Z");
+        for (Element element : Element.values()) Mastery.grant(caster, element, 3);
+
+        float health = target.getHealth();
+        check(CombatNetwork.press(caster, 0).isEmpty() && target.getHealth() == health,
+            "Harmony Z waits to distinguish a tap from a hold");
+        check(HarmonyMoves.release(caster) && target.getHealth() < health, "Harmony tap Z still casts Fire Lance");
+        target.clearFire();
+        target.setHealth(target.getMaxHealth());
+        target.damageCooldownTime = 0;
+
+        Progress.select(caster, Element.EARTH);
+        target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        check(HarmonyMoves.metalDamage(target) == 0, "Leather is safe from Metal Crush");
+        target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        check(HarmonyMoves.metalDamage(target) == .5f, "Only the metal piece counts in mixed armor");
+        HarmonyMoves.press(caster, Element.EARTH);
+        clock(level, level.getGameTime() + 7);
+        HarmonyMoves.tick();
+        health = target.getHealth();
+        check(health < target.getMaxHealth(), "Metal Crush damages an armored target on activation");
+        target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+        target.damageCooldownTime = 0;
+        clock(level, level.getGameTime() + 20);
+        HarmonyMoves.heartbeat(caster);
+        HarmonyMoves.tick();
+        check(target.getHealth() == health, "Taking off the last metal piece stops Metal Crush");
+
+        Progress.select(caster, Element.AIR);
+        target.damageCooldownTime = 0;
+        Vec3 beforeAir = target.position();
+        HarmonyMoves.press(caster, Element.AIR);
+        clock(level, level.getGameTime() + 7);
+        HarmonyMoves.tick();
+        check(target.getHealth() < health && target.position().equals(beforeAir)
+                && !HarmonyMoves.rooted(target), "Vacuum damages a target in place without restraining them");
+        HarmonyMoves.release(caster);
+
+        var overworldClock = level.registryAccess().get(net.minecraft.world.clock.WorldClocks.OVERWORLD).orElseThrow();
+        long savedTime = level.getOverworldClockTime();
+        Progress.select(caster, Element.WATER);
+        level.clockManager().setTotalTicks(overworldClock, 14000 + 24000);
+        HarmonyMoves.press(caster, Element.WATER);
+        clock(level, level.getGameTime() + 7);
+        HarmonyMoves.tick();
+        check(!HarmonyMoves.rooted(target), "Bloodbending stays unavailable outside a full moon");
+        level.clockManager().setTotalTicks(overworldClock, 14000);
+        HarmonyMoves.press(caster, Element.WATER);
+        clock(level, level.getGameTime() + 7);
+        HarmonyMoves.tick();
+        check(HarmonyMoves.rooted(target), "Water Hold Z catches a target on a full-moon night");
+        for (int elapsed = 1; elapsed <= 60; elapsed++) {
+            clock(level, level.getGameTime() + 1);
+            HarmonyMoves.heartbeat(caster);
+            HarmonyMoves.tick();
+            if (elapsed == 59) check(HarmonyMoves.rooted(target), "Bloodbending holds through the last tick");
+        }
+        check(!HarmonyMoves.rooted(target), "Bloodbending expires at three seconds");
+        level.clockManager().setTotalTicks(overworldClock, savedTime);
+
+        Progress.select(caster, Element.FIRE);
+        target.damageCooldownTime = 0;
+        target.setHealth(target.getMaxHealth());
+        var cover = new BlockPos(x, (int)floor + 1, z + 3);
+        level.setBlockAndUpdate(cover, Blocks.STONE.defaultBlockState());
+        HarmonyMoves.press(caster, Element.FIRE);
+        clock(level, level.getGameTime() + 10);
+        HarmonyMoves.release(caster);
+        check(target.getHealth() == target.getMaxHealth(), "Solid cover stops Blue Lightning");
+        level.setBlockAndUpdate(cover, Blocks.AIR.defaultBlockState());
+        clock(level, level.getGameTime() + 500);
+        HarmonyMoves.press(caster, Element.FIRE);
+        clock(level, level.getGameTime() + 10);
+        check(target.getHealth() == target.getMaxHealth(), "Blue Lightning waits for Z release");
+        HarmonyMoves.release(caster);
+        check(target.getHealth() == target.getMaxHealth() - 10, "Blue Lightning deals five hearts on a clear hit");
+        LightningBolts.cancel(caster);
+        Creeperborn.ABILITIES.forget(caster);
+        caster.discard();
+        target.discard();
+    }
+
     private void run(ServerLevel level) {
         try { Class.forName("net.minecraft.server.network.ServerGamePacketListenerImpl"); }
         catch (ClassNotFoundException error) { throw new AssertionError(error); }
@@ -2052,6 +2150,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkShackleArea(level);
         checkAirborneShackle(level);
         checkElementCooldowns(level);
+        checkHarmonyMoves(level);
         checkAirSteps(level);
         for (int x = -5; x <= 5; x++) for (int z = -5; z <= 12; z++) {
             level.setBlockAndUpdate(new BlockPos(x, (int)y - 1, z), Blocks.STONE.defaultBlockState());

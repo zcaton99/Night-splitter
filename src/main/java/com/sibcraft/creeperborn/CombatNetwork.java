@@ -58,6 +58,7 @@ public final class CombatNetwork {
         if(Phoenix.selected(p)){Phoenix.press(p,move);return "";}
         if(Rubber.selected(p)){LuffyPowers.press(p,move);return "";}
         if(Progress.selected(p)==null)return "Select an unlocked element with R or Rubber with G.";
+        if (move == 0 && HarmonyMoves.press(p, Progress.selected(p))) return "";
         Creeperborn.ABILITIES.move(p,move);return Creeperborn.ABILITIES.cast(p);
     }
     public static void init() {
@@ -112,15 +113,18 @@ public final class CombatNetwork {
             if(payload.action()==9){Hearts.heartbeat(p,payload.value()==1);return;}
             Element selected = Progress.selected(p);
             if (payload.action() == 1) {
+                HarmonyMoves.interrupt(p);
                 selected = Progress.cycle(p, payload.value());
                 if (selected == null) Creeperborn.say(p, "Consume an elemental heart first.");
-                else SelectionInfo.send(p, selected.title + " — Z/X/C: " + String.join(" / ", selected.moves));
+                else SelectionInfo.send(p, selected.title + " — Z/X/C: " + String.join(" / ", selected.moves)
+                    + (Mastery.harmony(p) ? " | Hold Z: " + HarmonyMoves.name(selected) : ""));
             }
             if (payload.action() == 2 && !BrushPowers.selected(p)&&!WildPowers.selected(p)&&!GasPowers.selected(p)&&!TimePowers.selected(p)&&ZoanPowers.current(p).isEmpty()&&CelestialPowers.current(p).isEmpty()&&NaturePowers.current(p).isEmpty()&&!Azure.selected(p)&& !Rubber.selected(p)&&!DoorFruit.selected(p)&&!Phoenix.selected(p)&&!Lightning.selected(p)&&!Dark.selected(p)&&!Op.selected(p)&&!Gravity.selected(p)&&!StringFruit.selected(p)&&!Paw.selected(p)&&!Tremor.selected(p)&&PairPowers.current(p).isEmpty()&&ClimatePowers.current(p).isEmpty()) {
                 if (selected == null) Creeperborn.say(p, "Consume an elemental heart first.");
                 else { Creeperborn.ABILITIES.move(p, payload.value()); Creeperborn.say(p, Creeperborn.ABILITIES.cast(p)); }
             }
             if (payload.action() == 4) {
+                HarmonyMoves.interrupt(p);
                 BrushPowers.cancelInput(p);WildPowers.cancelInput(p);GasPowers.cancelInput(p);TimePowers.cancelInput(p);ZoanPowers.cancelInput(p);CelestialPowers.cancelInput(p);NaturePowers.cancelInput(p);LuffyPowers.cancelInput(p);Rubber.cancelInput(p);Phoenix.cancelInput(p);Lightning.cancelInput(p);Dark.cancelInput(p);Op.cancelInput(p);Gravity.cancelInput(p);StringFruit.cancelInput(p);Paw.cancelInput(p);Tremor.cancelInput(p);PairPowers.cancelInput(p);ClimatePowers.cancelInput(p);Azure.cancelInput(p);
                 if(HolyBag.unlocked(p)){Creeperborn.say(p,HolyBag.cycle(p,payload.value()));}
                 else if(Dark.unlocked(p)){Creeperborn.say(p,Dark.cycle(p,payload.value()));}
@@ -150,9 +154,9 @@ public final class CombatNetwork {
             }
             if(payload.action()==4)SelectionInfo.send(p,FruitHelp.describe(p));
             if(payload.action()==5){String result=press(p,payload.value());if(!result.isEmpty())Creeperborn.say(p,result);}
-            if(payload.action()==6){if(BrushPowers.selected(p))BrushPowers.release(p,payload.value());else if(WildPowers.selected(p))WildPowers.release(p,payload.value());else if(GasPowers.selected(p))GasPowers.release(p,payload.value());else if(TimePowers.selected(p))TimePowers.release(p,payload.value());else if(!ZoanPowers.current(p).isEmpty())ZoanPowers.release(p,payload.value());else if(!CelestialPowers.current(p).isEmpty())CelestialPowers.release(p,payload.value());else if(!NaturePowers.current(p).isEmpty())NaturePowers.release(p,payload.value());else if(Azure.selected(p))Azure.release(p,payload.value());else if(!ClimatePowers.current(p).isEmpty())ClimatePowers.release(p,payload.value());else if(!PairPowers.current(p).isEmpty())PairPowers.release(p,payload.value());else if(Tremor.selected(p))Tremor.release(p,payload.value());else if(Paw.selected(p))Paw.release(p,payload.value());else if(StringFruit.selected(p))StringFruit.release(p,payload.value());else if(Gravity.selected(p))Gravity.release(p,payload.value());else if(Op.selected(p))Op.release(p,payload.value());else if(Dark.selected(p))Dark.release(p,payload.value());else if(Lightning.selected(p))Lightning.release(p,payload.value());else if(Phoenix.selected(p))Phoenix.release(p,payload.value());else LuffyPowers.release(p,payload.value());}
-            if(payload.action()==7){BrushPowers.heartbeat(p);WildPowers.heartbeat(p);GasPowers.heartbeat(p);TimePowers.heartbeat(p);ZoanPowers.heartbeat(p);CelestialPowers.heartbeat(p);NaturePowers.heartbeat(p);LuffyPowers.heartbeat(p);Rubber.heartbeat(p);Phoenix.heartbeat(p);Lightning.heartbeat(p);Dark.heartbeat(p);Op.heartbeat(p);Gravity.heartbeat(p);StringFruit.heartbeat(p);Paw.heartbeat(p);Tremor.heartbeat(p);PairPowers.heartbeat(p);ClimatePowers.heartbeat(p);Azure.heartbeat(p);}
-            if(payload.action()==8){BrushPowers.cancelInput(p);WildPowers.cancelInput(p);GasPowers.cancelInput(p);TimePowers.cancelInput(p);ZoanPowers.cancelInput(p);CelestialPowers.cancelInput(p);NaturePowers.cancelInput(p);LuffyPowers.cancelInput(p);Rubber.cancelInput(p);Phoenix.cancelInput(p);Lightning.cancelInput(p);Dark.cancelInput(p);Op.cancelInput(p);Gravity.cancelInput(p);StringFruit.cancelInput(p);Paw.cancelInput(p);Tremor.cancelInput(p);PairPowers.cancelInput(p);ClimatePowers.cancelInput(p);Azure.cancelInput(p);}
+            if(payload.action()==6){if (payload.value() == 0 && HarmonyMoves.release(p)) return;if(BrushPowers.selected(p))BrushPowers.release(p,payload.value());else if(WildPowers.selected(p))WildPowers.release(p,payload.value());else if(GasPowers.selected(p))GasPowers.release(p,payload.value());else if(TimePowers.selected(p))TimePowers.release(p,payload.value());else if(!ZoanPowers.current(p).isEmpty())ZoanPowers.release(p,payload.value());else if(!CelestialPowers.current(p).isEmpty())CelestialPowers.release(p,payload.value());else if(!NaturePowers.current(p).isEmpty())NaturePowers.release(p,payload.value());else if(Azure.selected(p))Azure.release(p,payload.value());else if(!ClimatePowers.current(p).isEmpty())ClimatePowers.release(p,payload.value());else if(!PairPowers.current(p).isEmpty())PairPowers.release(p,payload.value());else if(Tremor.selected(p))Tremor.release(p,payload.value());else if(Paw.selected(p))Paw.release(p,payload.value());else if(StringFruit.selected(p))StringFruit.release(p,payload.value());else if(Gravity.selected(p))Gravity.release(p,payload.value());else if(Op.selected(p))Op.release(p,payload.value());else if(Dark.selected(p))Dark.release(p,payload.value());else if(Lightning.selected(p))Lightning.release(p,payload.value());else if(Phoenix.selected(p))Phoenix.release(p,payload.value());else LuffyPowers.release(p,payload.value());}
+            if(payload.action()==7){HarmonyMoves.heartbeat(p);BrushPowers.heartbeat(p);WildPowers.heartbeat(p);GasPowers.heartbeat(p);TimePowers.heartbeat(p);ZoanPowers.heartbeat(p);CelestialPowers.heartbeat(p);NaturePowers.heartbeat(p);LuffyPowers.heartbeat(p);Rubber.heartbeat(p);Phoenix.heartbeat(p);Lightning.heartbeat(p);Dark.heartbeat(p);Op.heartbeat(p);Gravity.heartbeat(p);StringFruit.heartbeat(p);Paw.heartbeat(p);Tremor.heartbeat(p);PairPowers.heartbeat(p);ClimatePowers.heartbeat(p);Azure.heartbeat(p);}
+            if(payload.action()==8){HarmonyMoves.interrupt(p);BrushPowers.cancelInput(p);WildPowers.cancelInput(p);GasPowers.cancelInput(p);TimePowers.cancelInput(p);ZoanPowers.cancelInput(p);CelestialPowers.cancelInput(p);NaturePowers.cancelInput(p);LuffyPowers.cancelInput(p);Rubber.cancelInput(p);Phoenix.cancelInput(p);Lightning.cancelInput(p);Dark.cancelInput(p);Op.cancelInput(p);Gravity.cancelInput(p);StringFruit.cancelInput(p);Paw.cancelInput(p);Tremor.cancelInput(p);PairPowers.cancelInput(p);ClimatePowers.cancelInput(p);Azure.cancelInput(p);}
             ServerPlayNetworking.send(context.player(), new ControlPayload(3, selection(p)));
         });
         ServerPlayNetworking.registerGlobalReceiver(CastPayload.TYPE, (payload, context) -> {

@@ -13,7 +13,7 @@ public abstract class StringConnectionMixin {
     @Shadow public ServerPlayer player;
     @Inject(method="handleMovePlayer",at=@At("HEAD"),cancellable=true)
     private void creeperborn$stringControlMovement(ServerboundMovePlayerPacket packet,CallbackInfo ci){if(!player.level().getServer().isSameThread())return;
-        if (Shackles.bound(player)) {
+        if (Shackles.bound(player) || com.sibcraft.creeperborn.HarmonyMoves.rooted(player)) {
             Vec3 position = player.position();
             double x = packet.getX(position.x);
             double y = packet.getY(position.y);

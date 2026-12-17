@@ -38,10 +38,10 @@ public final class Abilities {
     private final Map<UUID, Push> pushes = new HashMap<>();
     public double pushRemaining(LivingEntity target) { Push p = pushes.get(target.getUUID()); return p == null ? 0 : p.remaining; }
     public static double elementRadius(Player p,Element e,double base){return Mastery.harmony(p)?12.5:Mastery.tier(p,e)>=3?10:base;}
-    public void forget(Player p){lastCasts.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);gustTrail.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
-    public void clear() { FireAnimations.clear(); WaterAnimations.clear(); lastCasts.clear(); moves.clear(); rocks.clear(); gustTrail.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
+    public void forget(Player p){HarmonyMoves.forget(p);lastCasts.remove(p.getUUID());moves.remove(p.getUUID());pushes.remove(p.getUUID());rocks.forget(p);gustTrail.forget(p);Shackles.forget(p);vortices.forget(p);airSteps.forget(p);FireAnimations.forget(p);WaterAnimations.forget(p);}
+    public void clear() { HarmonyMoves.clear(); FireAnimations.clear(); WaterAnimations.clear(); lastCasts.clear(); moves.clear(); rocks.clear(); gustTrail.clear(); pushes.clear(); Shackles.clear(); vortices.clear(); airSteps.clear(); }
     public void tick() {
-        rocks.tick(); gustTrail.tick(); Shackles.tick(); vortices.tick(); WaterAnimations.tick(); FireAnimations.tick();
+        HarmonyMoves.tick(); rocks.tick(); gustTrail.tick(); Shackles.tick(); vortices.tick(); WaterAnimations.tick(); FireAnimations.tick();
         Iterator<Push> iterator = pushes.values().iterator();
         while (iterator.hasNext()) {
             Push push = iterator.next(); LivingEntity t = push.target;
@@ -207,17 +207,9 @@ public final class Abilities {
         if (caster instanceof Player p) damage *= (float)Mastery.multiplier(p);
         if(caster instanceof Player p&&e==Element.FIRE)damage*=(float)CelestialPowers.fireBonus(p);
         if (damage > 0) {
-            Rubber.fireBending(e == Element.FIRE);if(caster instanceof Player player){ClimatePowers.beginElement(player,e);NaturePowers.beginElement(player,e);CelestialPowers.beginElement(player,e);}ZoanPowers.beginElement(caster,e);
-            var elementalSource=caster instanceof Player p ? caster.damageSources().playerAttack(p) : caster.damageSources().mobAttack(caster);
-            boolean damaged = false;
-            try {
-                if (!(target instanceof Player victim && (TimePowers.intercept(victim, elementalSource, damage)
-                        || LuffyPowers.intercept(victim, elementalSource, damage)))) {
-                    damaged = target.hurtServer(level, elementalSource, damage);
-                }
-            }
-            finally { Rubber.fireBending(false);ClimatePowers.endElement();NaturePowers.endElement();CelestialPowers.endElement();ZoanPowers.endElement(); }
-            if (ZoanPowers.absorbed(target, elementalSource) || (playerCombat && !damaged)) return false;
+            var source = caster instanceof Player p ? caster.damageSources().playerAttack(p) : caster.damageSources().mobAttack(caster);
+            boolean damaged = damageElement(level, caster, target, e, source, damage);
+            if (ZoanPowers.absorbed(target, source) || (playerCombat && !damaged)) return false;
         }
         if (!target.isAlive()) return false;
         if (e == Element.WATER || e == Element.EARTH) effect(target, MobEffects.SLOWNESS, 50, 0);
@@ -228,6 +220,28 @@ public final class Abilities {
         particles(level, e, target.position().add(0, 0.7, 0), 8);
         return true;
     }
+    static boolean damageElement(ServerLevel level, LivingEntity caster, LivingEntity target, Element element,
+                                 net.minecraft.world.damagesource.DamageSource source, float damage) {
+        Rubber.fireBending(element == Element.FIRE);
+        if (caster instanceof Player player) {
+            ClimatePowers.beginElement(player, element);
+            NaturePowers.beginElement(player, element);
+            CelestialPowers.beginElement(player, element);
+        }
+        ZoanPowers.beginElement(caster, element);
+        try {
+            if (target instanceof Player victim && (TimePowers.intercept(victim, source, damage)
+                    || LuffyPowers.intercept(victim, source, damage))) return false;
+            return target.hurtServer(level, source, damage);
+        } finally {
+            Rubber.fireBending(false);
+            ClimatePowers.endElement();
+            NaturePowers.endElement();
+            CelestialPowers.endElement();
+            ZoanPowers.endElement();
+        }
+    }
+
     private static void effect(LivingEntity p, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect, int duration, int amp) {
         p.addEffect(new MobEffectInstance(effect, duration, amp));
     }

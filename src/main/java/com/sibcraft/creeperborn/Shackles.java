@@ -34,7 +34,7 @@ public final class Shackles {
     }
 
     public static boolean rooted(LivingEntity target) {
-        return bound(target) || Dark.rooted(target) || Op.rooted(target) || Gravity.rooted(target);
+        return bound(target) || HarmonyMoves.rooted(target) || Dark.rooted(target) || Op.rooted(target) || Gravity.rooted(target);
     }
 
     public static boolean bound(LivingEntity target) {
