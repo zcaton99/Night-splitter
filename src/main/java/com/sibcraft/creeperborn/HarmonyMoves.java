@@ -13,6 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -232,6 +234,8 @@ public final class HarmonyMoves {
                 }
             }
             case EARTH -> {
+                if (elapsed % 3 == 0 && metalDamage(target) > 0)
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 5, 0), cast.caster);
                 if (elapsed % 20 == 0) {
                     Abilities.damageElement(cast.level, cast.caster, target, Element.EARTH,
                         cast.caster.damageSources().playerAttack(cast.caster), metalDamage(target));
@@ -311,7 +315,9 @@ public final class HarmonyMoves {
     }
 
     static void forget(Player player) {
-        casts.values().removeIf(cast -> cast.caster == player || cast.target == player);
+        for (Cast cast : List.copyOf(casts.values())) {
+            if (cast.caster == player || cast.target == player) finish(cast);
+        }
         recovery.remove(player.getUUID());
     }
 

@@ -2105,6 +2105,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         Progress.select(caster, Element.FIRE);
         target.damageCooldownTime = 0;
         target.setHealth(target.getMaxHealth());
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
         var cover = new BlockPos(x, (int)floor + 1, z + 3);
         level.setBlockAndUpdate(cover, Blocks.STONE.defaultBlockState());
         HarmonyMoves.press(caster, Element.FIRE);
@@ -2117,7 +2118,8 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         clock(level, level.getGameTime() + 10);
         check(target.getHealth() == target.getMaxHealth(), "Blue Lightning waits for Z release");
         HarmonyMoves.release(caster);
-        check(target.getHealth() == target.getMaxHealth() - 10, "Blue Lightning deals five hearts on a clear hit");
+        check(target.getHealth() == target.getMaxHealth() - 10,
+            "Blue Lightning deals five hearts on a clear hit to an unarmored target: " + target.getHealth());
         LightningBolts.cancel(caster);
         Creeperborn.ABILITIES.forget(caster);
         caster.discard();
