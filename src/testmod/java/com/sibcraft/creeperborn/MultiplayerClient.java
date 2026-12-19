@@ -180,6 +180,26 @@ public final class MultiplayerClient implements ClientModInitializer {
             || !painter.getSkin().body().texturePath().equals(original.getSkin().body().texturePath()))
       throw new AssertionError("Both clients must see LanBeta's skin on the LanAlpha player");
    }
+   if (stage == 2 && tick == 35 && c.player.getName().getString().equals("LanAlpha")) {
+    net.minecraft.world.entity.Entity hitbox = null;
+    for (var entity : c.level.entitiesForRendering()) {
+     if (CelestialPowers.proxy(entity) && entity.getCustomName().getString().endsWith(c.player.getUUID().toString())) {
+      hitbox = entity;
+      break;
+     }
+    }
+    if (hitbox == null) throw new AssertionError("Buddha hitboxes must be recognized on the client");
+    var oldPosition = hitbox.position();
+    var oldMotion = c.player.getDeltaMovement();
+    // Network interpolation can leave the moving player's copy slightly ahead on the client.
+    hitbox.setPos(c.player.getX(), c.player.getY(), c.player.getZ() + .5);
+    c.player.push(hitbox);
+    hitbox.push(c.player);
+    hitbox.setPos(oldPosition.x, oldPosition.y, oldPosition.z);
+    if (!oldMotion.equals(c.player.getDeltaMovement()))
+     throw new AssertionError("A slightly offset Buddha hitbox must not push the player backward");
+    System.out.println("CREEPERBORN_BUDDHA_CLIENT_NO_PROXY_DRIFT");
+   }
    if (stage == MultiplayerProbe.FRUIT_USE_STAGE && tick == 25
            && c.player.getName().getString().equals("LanBeta")) {
     var chest = new net.minecraft.core.BlockPos(-9,121,3);
