@@ -180,6 +180,17 @@ public final class MultiplayerClient implements ClientModInitializer {
             || !painter.getSkin().body().texturePath().equals(original.getSkin().body().texturePath()))
       throw new AssertionError("Both clients must see LanBeta's skin on the LanAlpha player");
    }
+   if (stage == MultiplayerProbe.FRUIT_USE_STAGE && tick == 25
+           && c.player.getName().getString().equals("LanBeta")) {
+    var chest = new net.minecraft.core.BlockPos(-9,121,3);
+    if (!Relics.kind(c.player.getMainHandItem()).equals("fruit:phoenix"))
+     throw new AssertionError("Fruit was not synchronized to the respawned client");
+    c.hitResult = new net.minecraft.world.phys.BlockHitResult(
+        new net.minecraft.world.phys.Vec3(-8.5,121.5,3), net.minecraft.core.Direction.NORTH, chest, false);
+    var use = net.minecraft.client.Minecraft.class.getDeclaredMethod("startUseItem");
+    use.setAccessible(true);
+    use.invoke(c);
+   }
    if (stage == MultiplayerProbe.SHACKLES_STAGE) {
     for (var entity : c.level.entitiesForRendering()) {
      if (entity.getCustomName() != null && entity.getCustomName().getString().startsWith("cb_water_1|")) sawWaterWhip = true;

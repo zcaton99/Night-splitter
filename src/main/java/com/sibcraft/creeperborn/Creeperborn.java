@@ -104,6 +104,8 @@ public final class Creeperborn implements ModInitializer {
             WaterRules.forget(newPlayer); CombatNetwork.forget(newPlayer);
         });
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player,level,hand,hit)->{
+            InteractionResult fruit = useFruit(player, hand);
+            if (fruit != InteractionResult.PASS) return fruit;
             ItemStack cube=player.getItemInHand(hand);
             if(Relics.kind(cube).equals("dragon_covenant")||Relics.kind(cube).equals("holy_bag")){if(level instanceof ServerLevel)say(player,Relics.kind(cube).equals("dragon_covenant")?ThreeHeadedDragon.summon(player,cube):HolyBag.consume(player,cube)?"Holy Bag unlocked permanently! G cycles your collection.":"Holy Bag already unlocked.");return InteractionResult.SUCCESS;}
             if(!Relics.kind(cube).equals("op:heart"))return InteractionResult.PASS;
@@ -113,6 +115,8 @@ public final class Creeperborn implements ModInitializer {
         });
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player,level,hand,hit)->{if(!CelestialPowers.spears(player))return InteractionResult.PASS;if(level instanceof ServerLevel)CelestialPowers.basicButtons(player,2);return InteractionResult.SUCCESS;});
         UseItemCallback.EVENT.register((player, level, hand) -> {
+            InteractionResult fruit = useFruit(player, hand);
+            if (fruit != InteractionResult.PASS) return fruit;
             if(CelestialPowers.spears(player)){if(level instanceof ServerLevel)CelestialPowers.basicButtons(player,2);return InteractionResult.SUCCESS;} ItemStack stack = player.getItemInHand(hand); if(CelestialPowers.lightSword(stack)){if(level instanceof ServerLevel)say(player,CelestialPowers.throwSword(player));return InteractionResult.SUCCESS;} if(Azure.kanabo(stack)){if(level instanceof ServerLevel)say(player,Azure.kanaboSlash(player));return InteractionResult.SUCCESS;} String kind = Relics.kind(stack);
             if (kind.isEmpty()) return InteractionResult.PASS;
             if (player.isSpectator()) return InteractionResult.FAIL;
@@ -121,31 +125,6 @@ public final class Creeperborn implements ModInitializer {
             if(kind.equals("holy_bag")){say(player,HolyBag.consume(player,stack)?"Holy Bag consumed! Fruit collection and mastery now survive death. G cycles collected fruits.":"You already have the Holy Bag unlock.");
             }else if(kind.equals("dragon_covenant")){say(player,ThreeHeadedDragon.summon(player,stack));
             }else if(kind.equals("op:heart")){say(player,Hearts.use(player,stack));
-            }else if(kind.equals("fruit:brush")){say(player,BrushPowers.consume(player,stack)?BrushPowers.status(player):"Fruit slot full, or Brush-Brush already claimed.");
-            }else if(kind.equals("fruit:wild")){say(player,WildPowers.consume(player,stack)?WildPowers.status(player):"Fruit slot full, or Wild-Wild already claimed.");
-            }else if(kind.equals("fruit:gas")){say(player,GasPowers.consume(player,stack)?GasPowers.status(player):"Fruit slot full, or Gas-Gas already claimed.");
-            }else if(kind.equals("fruit:time")){say(player,TimePowers.consume(player,stack)?TimePowers.status(player):"Fruit slot full, or Time-Time already claimed.");
-            }else if(kind.equals("fruit:fox")||kind.equals("fruit:axolotl")){String f=kind.substring(6);say(player,ZoanPowers.consume(player,stack,f)?ZoanPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
-            }else if(kind.equals("fruit:glint")||kind.equals("fruit:straw")||kind.equals("fruit:flame")||kind.equals("fruit:buddha")){String f=kind.substring(6);say(player,CelestialPowers.consume(player,stack,f)?CelestialPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
-            }else if(kind.equals("fruit:tree")||kind.equals("fruit:petal")){String f=kind.substring(6);say(player,NaturePowers.consume(player,stack,f)?NaturePowers.status(player,f):"Fruit slot full, or fruit already claimed.");
-            }else if(kind.equals("fruit:azure")){say(player,Azure.consume(player,stack)?Azure.status(player):"Fruit slot full, or Azure already claimed.");
-            }else if(kind.equals("fruit:ice")||kind.equals("fruit:magma")){String f=kind.substring(6);say(player,ClimatePowers.consume(player,stack,f)?ClimatePowers.status(player,f):"Fruit slot full, or fruit already claimed.");
-            }else if(kind.equals("fruit:love")||kind.equals("fruit:sand")){String f=kind.substring(6);say(player,PairPowers.consume(player,stack,f)?PairPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
-            }else if(kind.equals("fruit:tremor")){say(player,Tremor.consume(player,stack)?Tremor.status(player):"Fruit slot full, or Tremor already claimed.");
-            }else if(kind.equals("fruit:paw")){say(player,Paw.consume(player,stack)?"Paw-Paw unlocked! G selects fruit; Z Cannon/Shock, X Step/Launch, C Guard/Pain Bubble.":"Fruit slot full, or Paw is already claimed.");
-            }else if(kind.equals("fruit:string")){say(player,StringFruit.consume(player,stack)?"String unlocked! G selects fruit; Z Slash/Whip, X Glide/Parasite, C Knight/Birdcage.":"Fruit slot full, or String is already claimed.");
-            }else if(kind.equals("fruit:gravity")){say(player,Gravity.consume(player,stack)?"Gravity unlocked! G selects fruit; Z Press/Wave, X Levitate/Rock Ride, C Guard/Meteor.":"Fruit slot full, or Gravity is already claimed.");
-            }else if(kind.equals("fruit:op")){say(player,Op.consume(player,stack)?"Op-Op unlocked! G selects fruit; Z Gamma Knife/ROOM; X Shock/Heart; C Shambles/Takt.":"Fruit slot full, or Op-Op is already claimed.");
-            }else if(kind.equals("fruit:dark")){
-                say(player,Dark.consume(player,stack)?"Dark unlocked! G selects fruit; Z Vortex/Grasp; X Mantle/Liberation; C Surge/Void Collapse.":"Dark may already be claimed, or both fruit slots are full.");
-            }else if(kind.equals("fruit:lightning")){
-                say(player,Lightning.consume(player,stack)?"Lightning unlocked! G selects fruit; tap Z bolt, hold Z eight seconds Judgment; X electric movement, C Storm Form.":"Fruit slot full, or Lightning is already claimed.");
-            }else if(kind.equals("fruit:phoenix")){
-                say(player,Phoenix.consume(player,stack)?"Phoenix unlocked! G selects fruit; Z attacks, X wings, hold X form, tap C healing circle; hold C ally blessing.":"Fruit slot full, or Phoenix is already claimed.");
-            }else if(kind.equals("fruit:door")){
-                say(player,DoorFruit.consume(player,stack)?"Door-Door unlocked! G selects fruit, Z opens a passage.":"Fruit slot full, or this fruit is already claimed.");
-            } else if (kind.equals("fruit:rubber")) {
-                say(player, Rubber.consume(player,stack) ? LuffyPowers.status(player) : "Fruit slot full, or Rubber is already claimed.");
             } else if (kind.startsWith("heart:")) {
                 say(player, Progress.consume(player, stack) ? "Element unlocked! "+Mastery.elements(player)+"/4 | elemental strength "+Mastery.elementalPercent(player)+"% — R changes elements; Z/X/C moves."
                     : "You already know this element. Keep the heart for a friend.");
@@ -158,6 +137,8 @@ public final class Creeperborn implements ModInitializer {
             return InteractionResult.SUCCESS;
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            InteractionResult fruit = useFruit(player, hand);
+            if (fruit != InteractionResult.PASS) return fruit;
             InteractionResult caught=ZoanPowers.catchFish(player,hand,entity);if(caught!=InteractionResult.PASS)return caught;
             if(CelestialPowers.spears(player)){if(level instanceof ServerLevel)CelestialPowers.basicButtons(player,2);return InteractionResult.SUCCESS;}
             if(Relics.kind(player.getItemInHand(hand)).equals("op:heart")&&player.isShiftKeyDown()&&entity instanceof net.minecraft.world.entity.LivingEntity target){
@@ -455,6 +436,49 @@ public final class Creeperborn implements ModInitializer {
             .min(Comparator.comparingDouble(p::distanceToSqr)).orElse(null);
     }
     private static void chat(Player p,String message){p.sendSystemMessage(Component.literal(message));}
+    private static InteractionResult useFruit(Player player, net.minecraft.world.InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        String kind = Relics.kind(stack);
+        if (!kind.startsWith("fruit:")) return InteractionResult.PASS;
+        if (player.isSpectator()) return InteractionResult.FAIL;
+        if (!(player.level() instanceof ServerLevel)) return InteractionResult.SUCCESS;
+        if (StringFruit.locked(player)) return InteractionResult.FAIL;
+
+        String problem = FruitClaims.claimProblem(player, stack, kind.substring(6));
+        if (!problem.isEmpty()) {
+            say(player, problem);
+            return InteractionResult.SUCCESS;
+        }
+
+        if(kind.equals("fruit:brush")){say(player,BrushPowers.consume(player,stack)?BrushPowers.status(player):"Fruit slot full, or Brush-Brush already claimed.");
+        }else if(kind.equals("fruit:wild")){say(player,WildPowers.consume(player,stack)?WildPowers.status(player):"Fruit slot full, or Wild-Wild already claimed.");
+        }else if(kind.equals("fruit:gas")){say(player,GasPowers.consume(player,stack)?GasPowers.status(player):"Fruit slot full, or Gas-Gas already claimed.");
+        }else if(kind.equals("fruit:time")){say(player,TimePowers.consume(player,stack)?TimePowers.status(player):"Fruit slot full, or Time-Time already claimed.");
+        }else if(kind.equals("fruit:fox")||kind.equals("fruit:axolotl")){String f=kind.substring(6);say(player,ZoanPowers.consume(player,stack,f)?ZoanPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
+        }else if(kind.equals("fruit:glint")||kind.equals("fruit:straw")||kind.equals("fruit:flame")||kind.equals("fruit:buddha")){String f=kind.substring(6);say(player,CelestialPowers.consume(player,stack,f)?CelestialPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
+        }else if(kind.equals("fruit:tree")||kind.equals("fruit:petal")){String f=kind.substring(6);say(player,NaturePowers.consume(player,stack,f)?NaturePowers.status(player,f):"Fruit slot full, or fruit already claimed.");
+        }else if(kind.equals("fruit:azure")){say(player,Azure.consume(player,stack)?Azure.status(player):"Fruit slot full, or Azure already claimed.");
+        }else if(kind.equals("fruit:ice")||kind.equals("fruit:magma")){String f=kind.substring(6);say(player,ClimatePowers.consume(player,stack,f)?ClimatePowers.status(player,f):"Fruit slot full, or fruit already claimed.");
+        }else if(kind.equals("fruit:love")||kind.equals("fruit:sand")){String f=kind.substring(6);say(player,PairPowers.consume(player,stack,f)?PairPowers.status(player,f):"Fruit slot full, or fruit already claimed.");
+        }else if(kind.equals("fruit:tremor")){say(player,Tremor.consume(player,stack)?Tremor.status(player):"Fruit slot full, or Tremor already claimed.");
+        }else if(kind.equals("fruit:paw")){say(player,Paw.consume(player,stack)?"Paw-Paw unlocked! G selects fruit; Z Cannon/Shock, X Step/Launch, C Guard/Pain Bubble.":"Fruit slot full, or Paw is already claimed.");
+        }else if(kind.equals("fruit:string")){say(player,StringFruit.consume(player,stack)?"String unlocked! G selects fruit; Z Slash/Whip, X Glide/Parasite, C Knight/Birdcage.":"Fruit slot full, or String is already claimed.");
+        }else if(kind.equals("fruit:gravity")){say(player,Gravity.consume(player,stack)?"Gravity unlocked! G selects fruit; Z Press/Wave, X Levitate/Rock Ride, C Guard/Meteor.":"Fruit slot full, or Gravity is already claimed.");
+        }else if(kind.equals("fruit:op")){say(player,Op.consume(player,stack)?"Op-Op unlocked! G selects fruit; Z Gamma Knife/ROOM; X Shock/Heart; C Shambles/Takt.":"Fruit slot full, or Op-Op is already claimed.");
+        }else if(kind.equals("fruit:dark")){
+            say(player,Dark.consume(player,stack)?"Dark unlocked! G selects fruit; Z Vortex/Grasp; X Mantle/Liberation; C Surge/Void Collapse.":"Dark may already be claimed, or both fruit slots are full.");
+        }else if(kind.equals("fruit:lightning")){
+            say(player,Lightning.consume(player,stack)?"Lightning unlocked! G selects fruit; tap Z bolt, hold Z eight seconds Judgment; X electric movement, C Storm Form.":"Fruit slot full, or Lightning is already claimed.");
+        }else if(kind.equals("fruit:phoenix")){
+            say(player,Phoenix.consume(player,stack)?"Phoenix unlocked! G selects fruit; Z attacks, X wings, hold X form, tap C healing circle; hold C ally blessing.":"Fruit slot full, or Phoenix is already claimed.");
+        }else if(kind.equals("fruit:door")){
+            say(player,DoorFruit.consume(player,stack)?"Door-Door unlocked! G selects fruit, Z opens a passage.":"Fruit slot full, or this fruit is already claimed.");
+        } else if (kind.equals("fruit:rubber")) {
+            say(player, Rubber.consume(player,stack) ? LuffyPowers.status(player) : "Fruit slot full, or Rubber is already claimed.");
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     public static void say(Player p, String message) { SelectionInfo.toast(p,message); }
 }
 

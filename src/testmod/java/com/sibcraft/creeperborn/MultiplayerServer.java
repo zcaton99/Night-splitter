@@ -306,8 +306,15 @@ public final class MultiplayerServer implements ModInitializer {
   if (stage == MultiplayerProbe.FRUIT_RESPAWN_STAGE && b != deadFruitOwner && b.isAlive()) {
     check(!FruitClaims.hasFruit(b) && !b.entityTags().contains("cb_fruit_phoenix"),
         "Respawn releases the old fruit ownership and clears its flag");
-    check(Phoenix.consume(b, Relics.phoenixFruit()) && Phoenix.unlocked(b),
-        "A connected player can eat the same fruit again after respawning");
+    place(b, -8.5, .5);
+    server.overworld().setBlockAndUpdate(new BlockPos(-9,121,3), Blocks.CHEST.defaultBlockState());
+    b.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, Relics.phoenixFruit());
+    command(a,b,MultiplayerProbe.FRUIT_USE_STAGE);return;
+  }
+  if (stage == MultiplayerProbe.FRUIT_USE_STAGE && reports(40)) {
+    check(Phoenix.unlocked(b) && b.getMainHandItem().isEmpty() && b.containerMenu == b.inventoryMenu,
+        "A connected player right-clicks a chest while holding fruit after respawn and eats it");
+    server.overworld().setBlockAndUpdate(new BlockPos(-9,121,3), Blocks.AIR.defaultBlockState());
     PlayerReset.apply(a);
     PlayerReset.apply(b);
     command(a,b,0);return;

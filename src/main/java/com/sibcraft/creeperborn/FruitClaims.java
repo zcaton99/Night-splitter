@@ -112,14 +112,27 @@ public final class FruitClaims {
         long count=ownedCount(p);
         return count==0||count==1&&(fruit.equals("dark")&&!ownsDark(p)||Dark.unlocked(p)&&!fruit.equals("dark"));
     }
-    public static boolean claimItem(Player p,net.minecraft.world.item.ItemStack item,String fruit){
-        if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!Dark.FRUITS.contains(fruit)||!room(p,fruit))return false;
-        String token=Relics.captureToken(item);
-        if(token.isEmpty()){
-            if(owner(fruit)!=null)return false;
-        }else{
-            try{if(!UUID.fromString(token).equals(owner(fruit)))return false;}catch(IllegalArgumentException error){return false;}
+    static String claimProblem(Player p, net.minecraft.world.item.ItemStack item, String fruit) {
+        if (!(p.level() instanceof ServerLevel level) || !p.isAlive() || p.isSpectator())
+            return "You can eat a Creeper Fruit while alive and outside Spectator mode.";
+        if (!Dark.FRUITS.contains(fruit)) return "This item is not a recognized Creeper Fruit.";
+        UUID currentOwner = owner(fruit);
+        if (p.getUUID().equals(currentOwner)) return "You already own this Creeper Fruit. Press G to select it.";
+        String token = Relics.captureToken(item);
+        if (!token.isEmpty()) {
+            if (currentOwner == null || !currentOwner.toString().equalsIgnoreCase(token))
+                return "This captured fruit is no longer reserved. Use a fresh copy.";
+        } else if (currentOwner != null) {
+            var ownerPlayer = level.getServer().getPlayerList().getPlayer(currentOwner);
+            return ownerPlayer == null ? "This Creeper Fruit is already claimed in this world."
+                : "This Creeper Fruit is already claimed by " + ownerPlayer.getGameProfile().name() + ".";
         }
+        if (!room(p, fruit)) return "You already have a fruit power. Your Holy Bag can hold additional fruits.";
+        return "";
+    }
+
+    public static boolean claimItem(Player p, net.minecraft.world.item.ItemStack item, String fruit) {
+        if (!claimProblem(p, item, fruit).isEmpty()) return false;
         HolyBag.beforeConsume(p);
         for (String other : Dark.FRUITS) {
             if (!p.getUUID().equals(owner(other))) HolyBag.removeTags(p, other);
