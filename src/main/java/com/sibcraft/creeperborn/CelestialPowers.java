@@ -34,7 +34,7 @@ public final class CelestialPowers {
  private static final net.minecraft.resources.Identifier BUDDHA_STABILITY=net.minecraft.resources.Identifier.fromNamespaceAndPath("creeperborn","buddha_stability");
  private static UUID client;private static int clientFlags,clientKeys;
  private static long now(Entity p){return p.level().getGameTime();}
- public static boolean unlocked(Player p,String f){return (f.equals("glint")||f.equals("straw")||f.equals("flame")||f.equals("buddha"))&&p.entityTags().contains("cb_fruit_"+f)&&p.getUUID().equals(FruitClaims.owner(f));}
+ public static boolean unlocked(Player p,String f){return (f.equals("glint")||f.equals("straw")||f.equals("flame")||f.equals("buddha"))&&p.entityTags().contains("cb_fruit_"+f)&&FruitClaims.owns(p, f);}
  public static boolean selected(Player p,String f){return unlocked(p,f)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,f);}
  public static String current(Player p){return selected(p,"flame")?"flame":selected(p,"buddha")?"buddha":selected(p,"glint")?"glint":selected(p,"straw")?"straw":"";}
  public static int tier(Player p,String f){return unlocked(p,f)?Rubber.progressTier(Mastery.get(p,"cb_"+f+"_uses_"),Mastery.get(p,"cb_"+f+"_time_")):0;}

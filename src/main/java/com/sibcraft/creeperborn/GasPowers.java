@@ -35,7 +35,7 @@ public final class GasPowers {
     private static final Map<UUID,Map<UUID,View>> sent=new HashMap<>();
     private GasPowers(){}
     private static long now(Entity e){return e.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_gas")&&p.getUUID().equals(FruitClaims.owner("gas"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_gas")&&FruitClaims.owns(p, "gas");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"gas");}
     private static boolean usable(Player p){return unlocked(p)&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&!Dark.suppressed(p)&&!WaterRules.suppressed(p)&&!StringFruit.controlled(p)&&!PairPowers.rooted(p)&&!ClimatePowers.rooted(p);}
     private static boolean active(State s){return s!=null&&s.level==s.p.level()&&usable(s.p)&&(selected(s.p)||FormCarry.carries(s.p,"gas")||!s.p.entityTags().contains("cb_mode_fruit"));}

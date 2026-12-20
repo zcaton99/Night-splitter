@@ -35,7 +35,7 @@ public final class Gravity{
     private static final DustParticleOptions PURPLE=new DustParticleOptions(0x9F55FF,1),WHITE=new DustParticleOptions(0xDAD0FF,.6f);
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.owner=p;return s;}
     private static long now(Player p){return p.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_gravity")&&p.getUUID().equals(FruitClaims.owner("gravity"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_gravity")&&FruitClaims.owns(p, "gravity");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"gravity");}
     public static int uses(Player p){return Mastery.get(p,"cb_gravity_uses_");}
     public static int seconds(Player p){return Mastery.get(p,"cb_gravity_time_");}

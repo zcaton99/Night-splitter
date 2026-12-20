@@ -25,7 +25,7 @@ public final class Op {
     private static final DustParticleOptions BLUE=new DustParticleOptions(0x8DDDFF,.9f);
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.owner=p;return s;}
     private static long now(Player p){return p.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_op")&&p.getUUID().equals(FruitClaims.owner("op"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_op")&&FruitClaims.owns(p, "op");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"op");}
     public static int uses(Player p){return Mastery.get(p,"cb_op_uses_");}
     public static int seconds(Player p){return Mastery.get(p,"cb_op_time_");}

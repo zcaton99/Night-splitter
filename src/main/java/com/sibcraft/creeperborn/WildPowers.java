@@ -60,7 +60,7 @@ public final class WildPowers {
     public static int flags(Player p) { return ((WildFormData) p).creeperborn$wildFlags(); }
     public static WildForm form(Player p) { return WildForm.fromFlags(flags(p)); }
     public static boolean unlocked(Player p) {
-        return p.entityTags().contains("cb_fruit_wild") && p.getUUID().equals(FruitClaims.owner("wild"));
+        return p.entityTags().contains("cb_fruit_wild") && FruitClaims.owns(p, "wild");
     }
     public static boolean selected(Player p) { return unlocked(p) && p.entityTags().contains("cb_mode_fruit") && Dark.matches(p, "wild"); }
     public static boolean pacifies(Mob mob, LivingEntity target) {

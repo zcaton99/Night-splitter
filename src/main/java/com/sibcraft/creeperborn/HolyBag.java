@@ -32,7 +32,7 @@ public final class HolyBag {
         if(!unlocked(p))return "";
         String f=collection(p).active;
         if(Dark.FRUITS.contains(f)&&p.entityTags().contains("cb_fruit_"+f))return f;
-        for(String known:Dark.FRUITS)if(p.entityTags().contains("cb_fruit_"+known)&&p.getUUID().equals(FruitClaims.owner(known)))return known;
+        for(String known:Dark.FRUITS)if(p.entityTags().contains("cb_fruit_"+known)&&FruitClaims.owns(p, known))return known;
         return "";
     }
     static void removeTags(Player p,String fruit){for(String t:Set.copyOf(p.entityTags()))if(tag(t,fruit))p.removeTag(t);}
@@ -50,7 +50,7 @@ public final class HolyBag {
         // Preserve both powers if the player previously used Dark's second slot.
         String chosen=Dark.unlocked(p)?Dark.choice(p):"";
         Dark.stopForms(p);
-        for(String f:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(f))&&p.entityTags().contains("cb_fruit_"+f)) {
+        for(String f:Dark.FRUITS)if(FruitClaims.owns(p, f)&&p.entityTags().contains("cb_fruit_"+f)) {
             Set<String> saved=new HashSet<>();for(String t:p.entityTags())if(tag(t,f))saved.add(t);
             c.fruits.put(f,saved);if(chosen.isEmpty())chosen=f;
         }
@@ -66,7 +66,7 @@ public final class HolyBag {
         collection(p).active="";
     }
     public static String select(Player p,String fruit) {
-        if(!unlocked(p)||!collection(p).fruits.containsKey(fruit)||!p.getUUID().equals(FruitClaims.owner(fruit)))return "That fruit is not in your Holy Bag.";
+        if(!unlocked(p)||!collection(p).fruits.containsKey(fruit)||!FruitClaims.owns(p, fruit))return "That fruit is not in your Holy Bag.";
         if(!p.isAlive()||p.isSpectator()||StringFruit.locked(p))return "You cannot switch fruits right now.";
         FormCarry.prepare(p);snapshot(p);
         String pin=FormCarry.held(p);

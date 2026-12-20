@@ -41,7 +41,7 @@ public final class Tremor {
     private static final Set<UUID> moving=new HashSet<>();
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.owner=p;if(s.level==null)s.level=(ServerLevel)p.level();return s;}
     private static long now(Entity e){return e.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_tremor")&&p.getUUID().equals(FruitClaims.owner("tremor"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_tremor")&&FruitClaims.owns(p, "tremor");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"tremor");}
     public static int tier(Player p){return unlocked(p)?Rubber.progressTier(Mastery.get(p,"cb_tremor_uses_"),Mastery.get(p,"cb_tremor_time_")):0;}
     public static void grant(Player p,int tier){Mastery.set(p,"cb_tremor_uses_",tier==3?40:tier==2?10:0);Mastery.set(p,"cb_tremor_time_",tier==3?3600:tier==2?300:0);}

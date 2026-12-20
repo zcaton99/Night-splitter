@@ -110,7 +110,7 @@ public final class BrushPowers {
     private BrushPowers() {}
 
     public static boolean unlocked(Player player) {
-        return player.entityTags().contains("cb_fruit_brush") && player.getUUID().equals(FruitClaims.owner("brush"));
+        return player.entityTags().contains("cb_fruit_brush") && FruitClaims.owns(player, "brush");
     }
 
     public static boolean selected(Player player) {

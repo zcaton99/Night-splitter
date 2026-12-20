@@ -40,7 +40,7 @@ public final class Azure {
     private Azure(){}
     private static long now(Entity e){return e.level().getGameTime();}
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),k->new State());s.owner=p;s.level=(ServerLevel)p.level();if(!FormCarry.held(p).isEmpty()&&!FormCarry.carries(p,"azure")&&s.form==1)s.form=0;return s;}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_azure")&&p.getUUID().equals(FruitClaims.owner("azure"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_azure")&&FruitClaims.owns(p, "azure");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"azure");}
     public static int tier(Player p){return unlocked(p)?Rubber.progressTier(Mastery.get(p,"cb_azure_uses_"),Mastery.get(p,"cb_azure_time_")):0;}
     public static void grant(Player p,int tier){tier=Math.max(1,Math.min(3,tier));Mastery.set(p,"cb_azure_uses_",tier==3?40:tier==2?10:0);Mastery.set(p,"cb_azure_time_",tier==3?3600:tier==2?300:0);}

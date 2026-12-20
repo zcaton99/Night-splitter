@@ -37,7 +37,7 @@ public final class StringFruit {
     private static final DustParticleOptions WHITE=new DustParticleOptions(0xFFFFFF,.7f),PURPLE=new DustParticleOptions(0xA354FF,.85f);
     private static State state(Player p){State s=states.computeIfAbsent(p.getUUID(),id->new State());s.owner=p;return s;}
     private static long now(Player p){return p.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_string")&&p.getUUID().equals(FruitClaims.owner("string"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_string")&&FruitClaims.owns(p, "string");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"string");}
     public static int tier(Player p){return unlocked(p)?Rubber.progressTier(Mastery.get(p,"cb_string_uses_"),Mastery.get(p,"cb_string_time_")):0;}
     public static void grant(Player p,int tier){Mastery.set(p,"cb_string_uses_",tier==3?40:tier==2?10:0);Mastery.set(p,"cb_string_time_",tier==3?3600:tier==2?300:0);}

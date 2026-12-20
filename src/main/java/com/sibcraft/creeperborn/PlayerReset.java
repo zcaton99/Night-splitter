@@ -30,6 +30,7 @@ public final class PlayerReset {
         BrushPowers.forget(p);
         BrushBook.reset(p);
         HolyBag.reset(p);
+        FruitClaims.releaseSharedClaims(p);
         for(String fruit:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(fruit)))FruitClaims.setOwner(fruit,null);
         for(String tag:Set.copyOf(p.entityTags()))if(tag.startsWith("cb_"))p.removeTag(tag);
         for(int i=0;i<p.getInventory().getContainerSize();i++)if(powerItem(p.getInventory().getItem(i)))p.getInventory().setItem(i,ItemStack.EMPTY);

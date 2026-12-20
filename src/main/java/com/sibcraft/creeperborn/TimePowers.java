@@ -33,7 +33,7 @@ public final class TimePowers {
     private static final List<Echo> echoes=new ArrayList<>();
     private static final Map<UUID,Slow> slows=new HashMap<>();
     private static long now(Entity e){return e.level().getGameTime();}
-    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_time")&&p.getUUID().equals(FruitClaims.owner("time"));}
+    public static boolean unlocked(Player p){return p.entityTags().contains("cb_fruit_time")&&FruitClaims.owns(p, "time");}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,"time");}
     public static int tier(Player p){return unlocked(p)?Rubber.progressTier(Mastery.get(p,"cb_chrono_uses_"),Mastery.get(p,"cb_chrono_time_")):0;}
     public static void grant(Player p,int t){Mastery.set(p,"cb_chrono_uses_",t>=3?40:t==2?10:0);Mastery.set(p,"cb_chrono_time_",t>=3?3600:t==2?300:0);}

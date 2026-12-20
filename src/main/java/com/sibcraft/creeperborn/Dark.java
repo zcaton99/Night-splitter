@@ -33,10 +33,10 @@ public final class Dark{
     public static boolean matches(Player p,String fruit){return HolyBag.unlocked(p)?HolyBag.active(p).equals(fruit):!unlocked(p)||choice(p).equals(fruit);}
     public static boolean formMatches(Player p,String fruit){return matches(p,fruit)||FormCarry.carries(p,fruit);}
     public static boolean selected(Player p){return unlocked(p)&&p.entityTags().contains("cb_mode_fruit")&&matches(p,"dark");}
-    public static String extra(Player p){for(String f:FRUITS)if(!f.equals("dark")&&p.entityTags().contains("cb_fruit_"+f)&&p.getUUID().equals(FruitClaims.owner(f)))return f;return null;}
+    public static String extra(Player p){for(String f:FRUITS)if(!f.equals("dark")&&p.entityTags().contains("cb_fruit_"+f)&&FruitClaims.owns(p, f))return f;return null;}
     public static String choice(Player p){
         for(String tag:p.entityTags())if(tag.startsWith("cb_dark_choice_")){
-            String f=tag.substring("cb_dark_choice_".length());if(FRUITS.contains(f)&&p.getUUID().equals(FruitClaims.owner(f)))return f;
+            String f=tag.substring("cb_dark_choice_".length());if(FRUITS.contains(f)&&FruitClaims.owns(p, f))return f;
         }
         return "dark";
     }
@@ -294,7 +294,7 @@ public final class Dark{
     }
     public static String ownedFruit(Player p){
         if(unlocked(p))return choice(p);
-        for(String f:FRUITS)if(p.entityTags().contains("cb_fruit_"+f)&&p.getUUID().equals(FruitClaims.owner(f)))return f;
+        for(String f:FRUITS)if(p.entityTags().contains("cb_fruit_"+f)&&FruitClaims.owns(p, f))return f;
         return null;
     }
     public static void died(LivingEntity entity,DamageSource source){
@@ -304,7 +304,7 @@ public final class Dark{
     }
     static Capture capture(Player killer,Player victim){
         if(HolyBag.unlocked(victim))return null;
-        String fruit=ownedFruit(victim);if(fruit==null||!unlocked(killer))return null;
+        String fruit=ownedFruit(victim);if(fruit==null||!unlocked(killer)||!victim.getUUID().equals(FruitClaims.owner(fruit)))return null;
         int tier=Math.min(2,fruitTier(victim,fruit));UUID token=UUID.randomUUID();
         FruitClaims.setOwner(fruit,token);
         Capture c=new Capture("cb_dark_capture|"+token+"|"+fruit+"|"+tier,token,fruit,tier);killer.addTag(c.tag());show(killer,c);return c;

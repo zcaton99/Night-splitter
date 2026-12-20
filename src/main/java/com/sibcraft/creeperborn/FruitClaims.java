@@ -8,19 +8,24 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.entity.player.Player;
 
-/** One living owner per fruit in this world, including offline owners. Written before claims succeed. */
+/** World fruit claims, including offline owners and additional claims made during shared fruit testing. */
 public final class FruitClaims {
-    private record Data(String rubberOwner,String doorOwner,String phoenixOwner,String lightningOwner,String darkOwner,String opOwner,String gravityOwner,String stringOwner,String pawOwner,String tremorOwner,String loveOwner,String sandOwner,String iceOwner,String magmaOwner,String azureOwner,String treeOwner,String petalOwner,String glintOwner,String strawOwner,String flameOwner,String buddhaOwner,String foxOwner,String axolotlOwner,String timeOwner,String gasOwner,String wildOwner,String brushOwner){}
+    private record Data(String rubberOwner,String doorOwner,String phoenixOwner,String lightningOwner,String darkOwner,String opOwner,String gravityOwner,String stringOwner,String pawOwner,String tremorOwner,String loveOwner,String sandOwner,String iceOwner,String magmaOwner,String azureOwner,String treeOwner,String petalOwner,String glintOwner,String strawOwner,String flameOwner,String buddhaOwner,String foxOwner,String axolotlOwner,String timeOwner,String gasOwner,String wildOwner,String brushOwner,boolean sharedFruitTesting,Map<String,Set<UUID>> sharedOwners){}
     private static UUID rubberOwner,doorOwner,phoenixOwner,lightningOwner,darkOwner,opOwner,gravityOwner,stringOwner,pawOwner,tremorOwner,loveOwner,sandOwner,iceOwner,magmaOwner,azureOwner,treeOwner,petalOwner,glintOwner,strawOwner,flameOwner,buddhaOwner,foxOwner,axolotlOwner,timeOwner,gasOwner,wildOwner,brushOwner;
     private static Path path;
+    private static boolean sharedFruitTesting;
+    private static Map<String, Set<UUID>> sharedOwners = Map.of();
     private FruitClaims(){}
     public static void load(MinecraftServer server){
+        clear();
         path=server.getWorldPath(LevelResource.ROOT).resolve("creeperborn-fruits.json");
         try {
-            rubberOwner=null;doorOwner=null;phoenixOwner=null;lightningOwner=null;darkOwner=null;opOwner=null;gravityOwner=null;stringOwner=null;pawOwner=null;tremorOwner=null;loveOwner=null;sandOwner=null;iceOwner=null;magmaOwner=null;azureOwner=null;treeOwner=null;petalOwner=null;glintOwner=null;strawOwner=null;flameOwner=null;buddhaOwner=null;foxOwner=null;axolotlOwner=null;timeOwner=null;gasOwner=null;wildOwner=null;brushOwner=null;
             if(Files.exists(path)){
                 Data data=new Gson().fromJson(Files.readString(path),Data.class);
-                if(data!=null&&data.rubberOwner()!=null)rubberOwner=UUID.fromString(data.rubberOwner());
+                if (data == null) return;
+                sharedFruitTesting = data.sharedFruitTesting();
+                if (data.sharedOwners() != null) sharedOwners = data.sharedOwners();
+                if(data.rubberOwner()!=null)rubberOwner=UUID.fromString(data.rubberOwner());
                 if(data!=null&&data.doorOwner()!=null)doorOwner=UUID.fromString(data.doorOwner());
                 if(data!=null&&data.phoenixOwner()!=null)phoenixOwner=UUID.fromString(data.phoenixOwner());
                 if(data!=null&&data.lightningOwner()!=null)lightningOwner=UUID.fromString(data.lightningOwner());
@@ -63,14 +68,14 @@ public final class FruitClaims {
         try {
             Files.createDirectories(path.getParent());
             Path temporary=path.resolveSibling(path.getFileName()+".tmp");
-            Files.writeString(temporary,new Gson().toJson(new Data(next==null?null:next.toString(),nextDoor==null?null:nextDoor.toString(),nextPhoenix==null?null:nextPhoenix.toString(),nextLightning==null?null:nextLightning.toString(),nextDark==null?null:nextDark.toString(),nextOp==null?null:nextOp.toString(),nextGravity==null?null:nextGravity.toString(),nextString==null?null:nextString.toString(),nextPaw==null?null:nextPaw.toString(),nextTremor==null?null:nextTremor.toString(),nextLove==null?null:nextLove.toString(),nextSand==null?null:nextSand.toString(),nextIce==null?null:nextIce.toString(),nextMagma==null?null:nextMagma.toString(),nextAzure==null?null:nextAzure.toString(),treeOwner==null?null:treeOwner.toString(),petalOwner==null?null:petalOwner.toString(),glintOwner==null?null:glintOwner.toString(),strawOwner==null?null:strawOwner.toString(),flameOwner==null?null:flameOwner.toString(),buddhaOwner==null?null:buddhaOwner.toString(),foxOwner==null?null:foxOwner.toString(),axolotlOwner==null?null:axolotlOwner.toString(),timeOwner==null?null:timeOwner.toString(),gasOwner==null?null:gasOwner.toString(),wildOwner==null?null:wildOwner.toString(),brushOwner==null?null:brushOwner.toString()))+"\n");
+            Files.writeString(temporary,new Gson().toJson(new Data(next==null?null:next.toString(),nextDoor==null?null:nextDoor.toString(),nextPhoenix==null?null:nextPhoenix.toString(),nextLightning==null?null:nextLightning.toString(),nextDark==null?null:nextDark.toString(),nextOp==null?null:nextOp.toString(),nextGravity==null?null:nextGravity.toString(),nextString==null?null:nextString.toString(),nextPaw==null?null:nextPaw.toString(),nextTremor==null?null:nextTremor.toString(),nextLove==null?null:nextLove.toString(),nextSand==null?null:nextSand.toString(),nextIce==null?null:nextIce.toString(),nextMagma==null?null:nextMagma.toString(),nextAzure==null?null:nextAzure.toString(),treeOwner==null?null:treeOwner.toString(),petalOwner==null?null:petalOwner.toString(),glintOwner==null?null:glintOwner.toString(),strawOwner==null?null:strawOwner.toString(),flameOwner==null?null:flameOwner.toString(),buddhaOwner==null?null:buddhaOwner.toString(),foxOwner==null?null:foxOwner.toString(),axolotlOwner==null?null:axolotlOwner.toString(),timeOwner==null?null:timeOwner.toString(),gasOwner==null?null:gasOwner.toString(),wildOwner==null?null:wildOwner.toString(),brushOwner==null?null:brushOwner.toString(), sharedFruitTesting, sharedOwners))+"\n");
             try{Files.move(temporary,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
             catch(AtomicMoveNotSupportedException ignored){Files.move(temporary,path,StandardCopyOption.REPLACE_EXISTING);}
             rubberOwner=next;doorOwner=nextDoor;phoenixOwner=nextPhoenix;lightningOwner=nextLightning;darkOwner=nextDark;opOwner=nextOp;gravityOwner=nextGravity;stringOwner=nextString;pawOwner=nextPaw;tremorOwner=nextTremor;loveOwner=nextLove;sandOwner=nextSand;iceOwner=nextIce;magmaOwner=nextMagma;azureOwner=nextAzure;
         }catch(Exception error){throw new IllegalStateException("Cannot save Creeperborn fruit ownership",error);}
     }
     public static boolean darkAvailable(){return darkOwner==null;}
-    public static boolean ownsDark(Player p){return p.getUUID().equals(darkOwner);}
+    public static boolean ownsDark(Player p){return owns(p, "dark");}
     public static boolean claimDark(Player p){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!darkAvailable()||hasFruit(p))return false;
         setOwner("dark",p.getUUID());return true;
@@ -106,7 +111,67 @@ public final class FruitClaims {
             default->throw new IllegalArgumentException("Unknown fruit");
         }
     }
-    private static long ownedCount(Player p){return Dark.FRUITS.stream().filter(f->p.getUUID().equals(owner(f))).count();}
+    public static boolean sharedFruitTesting() {
+        return sharedFruitTesting;
+    }
+
+    public static void setSharedFruitTesting(boolean enabled) {
+        if (enabled == sharedFruitTesting) return;
+        sharedFruitTesting = enabled;
+        try {
+            save(rubberOwner);
+        } catch (RuntimeException error) {
+            sharedFruitTesting = !enabled;
+            throw error;
+        }
+    }
+
+    public static boolean owns(Player player, String fruit) {
+        UUID id = player.getUUID();
+        return id.equals(owner(fruit)) || sharedOwners.getOrDefault(fruit, Set.of()).contains(id);
+    }
+
+    private static boolean claimed(String fruit) {
+        return owner(fruit) != null || sharedOwners.containsKey(fruit);
+    }
+
+    public static boolean canOffer(String fruit) {
+        return sharedFruitTesting || !claimed(fruit);
+    }
+
+    private static void saveSharedOwners(Map<String, Set<UUID>> updated) {
+        var previous = sharedOwners;
+        sharedOwners = updated;
+        try {
+            save(rubberOwner);
+        } catch (RuntimeException error) {
+            sharedOwners = previous;
+            throw error;
+        }
+    }
+
+    private static void addSharedClaim(Player player, String fruit) {
+        var updated = new HashMap<>(sharedOwners);
+        var owners = new HashSet<>(updated.getOrDefault(fruit, Set.of()));
+        owners.add(player.getUUID());
+        updated.put(fruit, owners);
+        saveSharedOwners(updated);
+    }
+
+    static void releaseSharedClaims(Player player) {
+        UUID id = player.getUUID();
+        var updated = new HashMap<>(sharedOwners);
+        for (var entry : sharedOwners.entrySet()) {
+            if (!entry.getValue().contains(id)) continue;
+            var owners = new HashSet<>(entry.getValue());
+            owners.remove(id);
+            if (owners.isEmpty()) updated.remove(entry.getKey());
+            else updated.put(entry.getKey(), owners);
+        }
+        if (!updated.equals(sharedOwners)) saveSharedOwners(updated);
+    }
+
+    private static long ownedCount(Player p){return Dark.FRUITS.stream().filter(f->owns(p, f)).count();}
     private static boolean room(Player p,String fruit){
         if(HolyBag.unlocked(p))return true;
         long count=ownedCount(p);
@@ -117,13 +182,13 @@ public final class FruitClaims {
             return "You can eat a Creeper Fruit while alive and outside Spectator mode.";
         if (!Dark.FRUITS.contains(fruit)) return "This item is not a recognized Creeper Fruit.";
         UUID currentOwner = owner(fruit);
-        if (p.getUUID().equals(currentOwner)) return "You already own this Creeper Fruit. Press G to select it.";
+        if (owns(p, fruit)) return "You already own this Creeper Fruit. Press G to select it.";
         String token = Relics.captureToken(item);
         if (!token.isEmpty()) {
             if (currentOwner == null || !currentOwner.toString().equalsIgnoreCase(token))
                 return "This captured fruit is no longer reserved. Use a fresh copy.";
-        } else if (currentOwner != null) {
-            var ownerPlayer = level.getServer().getPlayerList().getPlayer(currentOwner);
+        } else if (!canOffer(fruit)) {
+            var ownerPlayer = currentOwner == null ? null : level.getServer().getPlayerList().getPlayer(currentOwner);
             return ownerPlayer == null ? "This Creeper Fruit is already claimed in this world."
                 : "This Creeper Fruit is already claimed by " + ownerPlayer.getGameProfile().name() + ".";
         }
@@ -135,12 +200,14 @@ public final class FruitClaims {
         if (!claimProblem(p, item, fruit).isEmpty()) return false;
         HolyBag.beforeConsume(p);
         for (String other : Dark.FRUITS) {
-            if (!p.getUUID().equals(owner(other))) HolyBag.removeTags(p, other);
+            if (!owns(p, other)) HolyBag.removeTags(p, other);
         }
-        setOwner(fruit,p.getUUID());return true;
+        if (owner(fruit) != null && Relics.captureToken(item).isEmpty()) addSharedClaim(p, fruit);
+        else setOwner(fruit, p.getUUID());
+        return true;
     }
     public static boolean eatCapture(Player p,String fruit,UUID token){
-        if(!Dark.unlocked(p)||ownedCount(p)!=1||fruit.equals("dark")||!token.equals(owner(fruit))||!p.isAlive()||p.isSpectator())return false;
+        if(owns(p,fruit)||!Dark.unlocked(p)||ownedCount(p)!=1||fruit.equals("dark")||!token.equals(owner(fruit))||!p.isAlive()||p.isSpectator())return false;
         setOwner(fruit,p.getUUID());return true;
     }
     public static void releaseItem(net.minecraft.world.item.ItemStack item){
@@ -149,13 +216,13 @@ public final class FruitClaims {
         try{String fruit=kind.substring(6);if(UUID.fromString(token).equals(owner(fruit)))setOwner(fruit,null);}catch(IllegalArgumentException ignored){}
     }
     public static boolean available(){return rubberOwner==null;}
-    public static boolean owns(Player p){return p.getUUID().equals(rubberOwner);}
+    public static boolean owns(Player p){return owns(p, "rubber");}
     public static boolean doorAvailable(){return doorOwner==null;}
-    public static boolean ownsDoor(Player p){return p.getUUID().equals(doorOwner);}
+    public static boolean ownsDoor(Player p){return owns(p, "door");}
     public static boolean phoenixAvailable(){return phoenixOwner==null;}
-    public static boolean ownsPhoenix(Player p){return p.getUUID().equals(phoenixOwner);}
+    public static boolean ownsPhoenix(Player p){return owns(p, "phoenix");}
     public static boolean lightningAvailable(){return lightningOwner==null;}
-    public static boolean ownsLightning(Player p){return p.getUUID().equals(lightningOwner);}
+    public static boolean ownsLightning(Player p){return owns(p, "lightning");}
     public static boolean claimLightning(Player p){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!lightningAvailable()||hasFruit(p))return false;
         save(rubberOwner,doorOwner,phoenixOwner,p.getUUID());return true;
@@ -177,7 +244,7 @@ public final class FruitClaims {
     }
     /** Upgrade old alpha saves on join. Disconnects and dimension changes never release a claim. */
     public static void reconcile(Player p){
-        if(HolyBag.unlocked(p))return;
+        if (HolyBag.unlocked(p) || sharedOwners.values().stream().anyMatch(owners -> owners.contains(p.getUUID()))) return;
         if (ownedCount(p) == 1) {
             for (String fruit : Dark.FRUITS) {
                 if (p.getUUID().equals(owner(fruit))) p.addTag("cb_fruit_" + fruit);
@@ -251,6 +318,7 @@ public final class FruitClaims {
     public static void releaseOnDeath(Player p){
         BrushPowers.forget(p);
         if(HolyBag.unlocked(p)){HolyBag.died(p);return;}
+        releaseSharedClaims(p);
         WildPowers.forget(p);GasPowers.forget(p);TimePowers.forget(p);
         ZoanPowers.forget(p);
         CelestialPowers.forget(p);NaturePowers.forget(p);for(String f:java.util.List.of("tree","petal","glint","straw","flame","buddha","fox","axolotl","time","gas","wild","brush")){if(p.getUUID().equals(owner(f)))setOwner(f,null);for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
@@ -281,6 +349,6 @@ public final class FruitClaims {
         resetFruitProgress(p);
         WaterRules.forget(p);
     }
-    public static void clear(){rubberOwner=null;doorOwner=null;phoenixOwner=null;lightningOwner=null;darkOwner=null;opOwner=null;gravityOwner=null;stringOwner=null;pawOwner=null;tremorOwner=null;loveOwner=null;sandOwner=null;iceOwner=null;magmaOwner=null;azureOwner=null;treeOwner=null;petalOwner=null;glintOwner=null;strawOwner=null;flameOwner=null;buddhaOwner=null;foxOwner=null;axolotlOwner=null;timeOwner=null;gasOwner=null;wildOwner=null;brushOwner=null;path=null;}
+    public static void clear(){rubberOwner=null;doorOwner=null;phoenixOwner=null;lightningOwner=null;darkOwner=null;opOwner=null;gravityOwner=null;stringOwner=null;pawOwner=null;tremorOwner=null;loveOwner=null;sandOwner=null;iceOwner=null;magmaOwner=null;azureOwner=null;treeOwner=null;petalOwner=null;glintOwner=null;strawOwner=null;flameOwner=null;buddhaOwner=null;foxOwner=null;axolotlOwner=null;timeOwner=null;gasOwner=null;wildOwner=null;brushOwner=null;sharedFruitTesting=false;sharedOwners=Map.of();path=null;}
 }
 

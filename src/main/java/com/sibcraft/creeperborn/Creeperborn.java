@@ -264,6 +264,23 @@ public final class Creeperborn implements ModInitializer {
                     ServerPlayer p=ctx.getSource().getPlayerOrException();if(!DoorFruit.unlocked(p))return 0;
                     DoorFruit.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));say(p,DoorFruit.status(p));return 1;
                 })));
+            root.then(Commands.literal("sharedfruits")
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal("Shared fruit testing is "
+                        + (FruitClaims.sharedFruitTesting() ? "on." : "off.")), false);
+                    return 1;
+                })
+                .then(Commands.literal("on").executes(ctx -> {
+                    FruitClaims.setSharedFruitTesting(true);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Shared fruit testing is on. Multiple players can eat the same fruit."), true);
+                    return 1;
+                }))
+                .then(Commands.literal("off").executes(ctx -> {
+                    FruitClaims.setSharedFruitTesting(false);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Shared fruit testing is off. Existing fruit powers are kept. New duplicate claims are blocked."), true);
+                    return 1;
+                })));
             root.then(Commands.literal("testfruit").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .executes(ctx -> { chat(ctx.getSource().getPlayerOrException(),"Usage: /creeperborn testfruit rubber|door|phoenix|lightning|dark|op|gravity|string|paw|tremor|love|sand|ice|magma|azure|tree|petal|glint|straw|brush"); return 0; })
                 .then(Commands.literal("fox").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.zoanFruit("fox"));return 1;}))
@@ -304,7 +321,7 @@ public final class Creeperborn implements ModInitializer {
                     Phoenix.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));say(p,Phoenix.status(p));return 1;
                 })));
             for(String fruit:Dark.FRUITS){
-                if(java.util.Set.of("gas","time","rubber","wild","brush").contains(fruit))root.then(Commands.literal(fruit+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var player=ctx.getSource().getPlayerOrException();if(!player.getUUID().equals(FruitClaims.owner(fruit))){chat(player,"Eat the "+fruit+" Creeper fruit first.");return 0;}Dark.grantFruit(player,fruit,IntegerArgumentType.getInteger(ctx,"tier"));chat(player,fruit+" mastery set to tier "+IntegerArgumentType.getInteger(ctx,"tier"));return 1;})));
+                if(java.util.Set.of("gas","time","rubber","wild","brush").contains(fruit))root.then(Commands.literal(fruit+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var player=ctx.getSource().getPlayerOrException();if(!FruitClaims.owns(player, fruit)){chat(player,"Eat the "+fruit+" Creeper fruit first.");return 0;}Dark.grantFruit(player,fruit,IntegerArgumentType.getInteger(ctx,"tier"));chat(player,fruit+" mastery set to tier "+IntegerArgumentType.getInteger(ctx,"tier"));return 1;})));
             }
             root.then(Commands.literal("fruitmastery").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx -> {

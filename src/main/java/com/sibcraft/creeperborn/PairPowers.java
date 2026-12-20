@@ -32,7 +32,7 @@ public final class PairPowers {
     private static final Map<UUID,Long> landing=new HashMap<>();
     private static final Set<UUID> moving=new HashSet<>();
     private static long now(Entity e){return e.level().getGameTime();}
-    public static boolean unlocked(Player p,String f){return (f.equals("love")||f.equals("sand"))&&p.entityTags().contains("cb_fruit_"+f)&&p.getUUID().equals(FruitClaims.owner(f));}
+    public static boolean unlocked(Player p,String f){return (f.equals("love")||f.equals("sand"))&&p.entityTags().contains("cb_fruit_"+f)&&FruitClaims.owns(p, f);}
     public static boolean selected(Player p,String f){return unlocked(p,f)&&p.entityTags().contains("cb_mode_fruit")&&Dark.matches(p,f);}
     public static String current(Player p){return selected(p,"love")?"love":selected(p,"sand")?"sand":"";}
     public static int tier(Player p,String f){return unlocked(p,f)?Rubber.progressTier(Mastery.get(p,"cb_"+f+"_uses_"),Mastery.get(p,"cb_"+f+"_time_")):0;}
