@@ -48,7 +48,7 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
             check(!FruitClaims.sharedFruitTesting() && Rubber.unlocked(sibling) && !eat(third, "rubber"),
                 "Turning sharing off keeps existing powers and blocks new duplicate claims");
             FruitClaims.releaseOnDeath(first);
-            check(Rubber.unlocked(sibling) && !FruitClaims.canOffer("rubber") && !eat(third, "rubber"),
+            check(Rubber.unlocked(sibling) && !FruitClaims.available() && !FruitClaims.canOffer("rubber") && !eat(third, "rubber"),
                 "The remaining shared owner still occupies the world claim after the original owner dies");
             FruitClaims.releaseOnDeath(sibling);
             check(eat(third, "rubber"), "The fruit becomes available once its last owner dies");

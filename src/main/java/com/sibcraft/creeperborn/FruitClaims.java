@@ -74,7 +74,7 @@ public final class FruitClaims {
             rubberOwner=next;doorOwner=nextDoor;phoenixOwner=nextPhoenix;lightningOwner=nextLightning;darkOwner=nextDark;opOwner=nextOp;gravityOwner=nextGravity;stringOwner=nextString;pawOwner=nextPaw;tremorOwner=nextTremor;loveOwner=nextLove;sandOwner=nextSand;iceOwner=nextIce;magmaOwner=nextMagma;azureOwner=nextAzure;
         }catch(Exception error){throw new IllegalStateException("Cannot save Creeperborn fruit ownership",error);}
     }
-    public static boolean darkAvailable(){return darkOwner==null;}
+    public static boolean darkAvailable(){return !claimed("dark");}
     public static boolean ownsDark(Player p){return owns(p, "dark");}
     public static boolean claimDark(Player p){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!darkAvailable()||hasFruit(p))return false;
@@ -215,13 +215,13 @@ public final class FruitClaims {
         if(token.isEmpty()||!kind.startsWith("fruit:"))return;
         try{String fruit=kind.substring(6);if(UUID.fromString(token).equals(owner(fruit)))setOwner(fruit,null);}catch(IllegalArgumentException ignored){}
     }
-    public static boolean available(){return rubberOwner==null;}
+    public static boolean available(){return !claimed("rubber");}
     public static boolean owns(Player p){return owns(p, "rubber");}
-    public static boolean doorAvailable(){return doorOwner==null;}
+    public static boolean doorAvailable(){return !claimed("door");}
     public static boolean ownsDoor(Player p){return owns(p, "door");}
-    public static boolean phoenixAvailable(){return phoenixOwner==null;}
+    public static boolean phoenixAvailable(){return !claimed("phoenix");}
     public static boolean ownsPhoenix(Player p){return owns(p, "phoenix");}
-    public static boolean lightningAvailable(){return lightningOwner==null;}
+    public static boolean lightningAvailable(){return !claimed("lightning");}
     public static boolean ownsLightning(Player p){return owns(p, "lightning");}
     public static boolean claimLightning(Player p){
         if(!(p.level() instanceof ServerLevel)||!p.isAlive()||p.isSpectator()||!lightningAvailable()||hasFruit(p))return false;
@@ -244,32 +244,34 @@ public final class FruitClaims {
     }
     /** Upgrade old alpha saves on join. Disconnects and dimension changes never release a claim. */
     public static void reconcile(Player p){
-        if (HolyBag.unlocked(p) || sharedOwners.values().stream().anyMatch(owners -> owners.contains(p.getUUID()))) return;
+        if (HolyBag.unlocked(p)) return;
+        // Shared claims already use the current ledger and never need legacy tag migration.
+        if (sharedOwners.values().stream().anyMatch(owners -> owners.contains(p.getUUID()))) return;
         if (ownedCount(p) == 1) {
             for (String fruit : Dark.FRUITS) {
                 if (p.getUUID().equals(owner(fruit))) p.addTag("cb_fruit_" + fruit);
             }
         }
-        for(String f:java.util.List.of("tree","petal","glint","straw","flame","buddha","fox","axolotl","time","gas","wild","brush"))if(p.entityTags().contains("cb_fruit_"+f)){if(owner(f)==null)setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
+        for(String f:java.util.List.of("tree","petal","glint","straw","flame","buddha","fox","axolotl","time","gas","wild","brush"))if(p.entityTags().contains("cb_fruit_"+f)){if(!claimed(f))setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
 
-        if(p.entityTags().contains("cb_fruit_azure")){if(azureOwner==null)setOwner("azure",p.getUUID());else if(!p.getUUID().equals(azureOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_azure")||t.startsWith("cb_azure_"))p.removeTag(t);}
+        if(p.entityTags().contains("cb_fruit_azure")){if(!claimed("azure"))setOwner("azure",p.getUUID());else if(!p.getUUID().equals(azureOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_azure")||t.startsWith("cb_azure_"))p.removeTag(t);}
 
-        for(String f:java.util.List.of("ice","magma"))if(p.entityTags().contains("cb_fruit_"+f)){if(owner(f)==null)setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
+        for(String f:java.util.List.of("ice","magma"))if(p.entityTags().contains("cb_fruit_"+f)){if(!claimed(f))setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
 
-        for(String f:java.util.List.of("love","sand"))if(p.entityTags().contains("cb_fruit_"+f)){if(owner(f)==null)setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
+        for(String f:java.util.List.of("love","sand"))if(p.entityTags().contains("cb_fruit_"+f)){if(!claimed(f))setOwner(f,p.getUUID());else if(!p.getUUID().equals(owner(f)))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_"+f)||t.startsWith(f.equals("time")?"cb_chrono_":"cb_"+f+"_"))p.removeTag(t);}
 
-        if(p.entityTags().contains("cb_fruit_tremor")){if(tremorOwner==null)setOwner("tremor",p.getUUID());else if(!p.getUUID().equals(tremorOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_tremor")||t.startsWith("cb_tremor_"))p.removeTag(t);}
+        if(p.entityTags().contains("cb_fruit_tremor")){if(!claimed("tremor"))setOwner("tremor",p.getUUID());else if(!p.getUUID().equals(tremorOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_tremor")||t.startsWith("cb_tremor_"))p.removeTag(t);}
 
-        if(p.entityTags().contains("cb_fruit_paw")){if(pawOwner==null)setOwner("paw",p.getUUID());else if(!p.getUUID().equals(pawOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_paw")||t.startsWith("cb_paw_"))p.removeTag(t);}
+        if(p.entityTags().contains("cb_fruit_paw")){if(!claimed("paw"))setOwner("paw",p.getUUID());else if(!p.getUUID().equals(pawOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_paw")||t.startsWith("cb_paw_"))p.removeTag(t);}
 
-        if(p.entityTags().contains("cb_fruit_string")){if(stringOwner==null)setOwner("string",p.getUUID());else if(!p.getUUID().equals(stringOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_string")||t.startsWith("cb_string_"))p.removeTag(t);}
+        if(p.entityTags().contains("cb_fruit_string")){if(!claimed("string"))setOwner("string",p.getUUID());else if(!p.getUUID().equals(stringOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_string")||t.startsWith("cb_string_"))p.removeTag(t);}
 
         if(p.entityTags().contains("cb_fruit_gravity")){
-            if(gravityOwner==null)setOwner("gravity",p.getUUID());
+            if(!claimed("gravity"))setOwner("gravity",p.getUUID());
             else if(!p.getUUID().equals(gravityOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_gravity")||t.startsWith("cb_gravity_"))p.removeTag(t);
         }
         if(p.entityTags().contains("cb_fruit_op")){
-            if(opOwner==null)setOwner("op",p.getUUID());
+            if(!claimed("op"))setOwner("op",p.getUUID());
             else if(!p.getUUID().equals(opOwner))for(String t:Set.copyOf(p.entityTags()))if(t.equals("cb_fruit_op")||t.startsWith("cb_op_"))p.removeTag(t);
         }
         if(p.entityTags().contains("cb_fruit_dark")){
