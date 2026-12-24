@@ -584,9 +584,11 @@ final class BrushRegression {
             "Save a wearable jetpack");
         clock(level, 35);
         owner.snapTo(buildX + .5, y, z + 1.5, 0, 0);
-        check(BrushPowers.summon(owner, 2).contains("Worn jetpack") && owner.getAbilities().flying
-                && BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
-            "Jetpack grants flight and anchors behind the owner");
+        String jetpack = BrushPowers.summon(owner, 2);
+        check(jetpack.contains("Worn jetpack"), "Equip a jetpack: " + jetpack);
+        check(owner.getAbilities().flying, "Jetpack grants flight");
+        check(BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
+            "Jetpack anchors behind the owner");
         BrushPowers.summon(owner, 2);
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
                 new BrushDrawing("Flying hat", ladder().pixels())).isEmpty(), "Save a flying hat");
