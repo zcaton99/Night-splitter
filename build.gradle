@@ -109,11 +109,13 @@ loom.runs {
     multiplayerAlpha {
         client(); source sourceSets.testmod; runDir "build/multiplayer/alpha"
         vmArg "-Dcreeperborn.multiplayer=true"; vmArg "-Xmx1024M"
+        vmArg "-Drenderpearl.vulkan.allowcpudevice=true"
         programArgs "--username", "LanAlpha", "--width", "640", "--height", "480"
     }
     multiplayerBeta {
         client(); source sourceSets.testmod; runDir "build/multiplayer/beta"
         vmArg "-Dcreeperborn.multiplayer=true"; vmArg "-Xmx1024M"
+        vmArg "-Drenderpearl.vulkan.allowcpudevice=true"
         programArgs "--username", "LanBeta", "--width", "640", "--height", "480"
     }
 }
