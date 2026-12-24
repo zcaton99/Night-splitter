@@ -289,7 +289,8 @@ public final class WildPowers {
         SoundEvent sound = switch (f) {
             case WOLF -> {
                 var sounds = SoundEvents.WOLF_SOUNDS.get(net.minecraft.world.entity.animal.wolf.WolfSoundVariants.SoundSet.CLASSIC).adultSounds();
-                yield (action ? sounds.growlSound() : sounds.ambientSound()).value();
+                yield (action ? sounds.growlSound() : sounds.ambientSound())
+                    .map(net.minecraft.core.Holder::value).orElse(null);
             }
             case BEAR -> action ? SoundEvents.POLAR_BEAR_WARNING : SoundEvents.POLAR_BEAR_AMBIENT;
             case SPIDER -> SoundEvents.SPIDER_AMBIENT;
@@ -297,7 +298,7 @@ public final class WildPowers {
             case DOLPHIN -> SoundEvents.DOLPHIN_AMBIENT_WATER;
             case TURTLE -> SoundEvents.TURTLE_AMBIENT_LAND;
         };
-        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), sound, SoundSource.PLAYERS, .7f, 1);
+        if (sound != null) p.level().playSound(null, p.getX(), p.getY(), p.getZ(), sound, SoundSource.PLAYERS, .7f, 1);
     }
     private static void updateFlags(State s) {
         Player p = s.owner;

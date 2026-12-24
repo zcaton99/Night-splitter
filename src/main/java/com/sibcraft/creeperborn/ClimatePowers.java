@@ -219,7 +219,7 @@ public final class ClimatePowers {
     }
 
     public static boolean connectionMove(ServerPlayer p,net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet){
-        State s=states.get(p.getUUID());if(s!=null&&(s.slide||s.flying)){float yaw=packet.getYRot(p.getYRot()),pitch=packet.getXRot(p.getXRot());if(Float.isFinite(yaw)&&Float.isFinite(pitch)){p.setYRot(net.minecraft.util.Mth.wrapDegrees(yaw));p.setXRot(net.minecraft.util.Mth.clamp(pitch,-90,90));}
+        State s=states.get(p.getUUID());if(s!=null&&(s.slide||s.flying)){float yaw=packet.getYRot(p.getYRot()),pitch=packet.getXRot(p.getXRot());if(Float.isFinite(yaw)&&Float.isFinite(pitch)){p.setYRot(net.minecraft.util.Mth.wrapDegrees(yaw));p.setXRot(Math.clamp(pitch,-90,90));}
             Vec3 at=new Vec3(packet.getX(p.getX()),packet.getY(p.getY()),packet.getZ(p.getZ()));if(Double.isFinite(at.x)&&Double.isFinite(at.y)&&Double.isFinite(at.z)&&at.distanceToSqr(p.position())>Math.max(16,Math.pow((s.slide?slideSpeed(tier(p,"ice"),inIceAge(p)):.6)*4,2))&&now(p)-s.correction>=10){s.correction=now(p);p.teleportTo((ServerLevel)p.level(),p.getX(),p.getY(),p.getZ(),Set.of(),p.getYRot(),p.getXRot(),false);}return true;}
         if(!unlocked(p,"ice"))return false;Vec3 at=new Vec3(packet.getX(p.getX()),packet.getY(p.getY()),packet.getZ(p.getZ()));return Double.isFinite(at.x)&&Double.isFinite(at.y)&&Double.isFinite(at.z)&&at.distanceToSqr(p.position())<4096&&beforeMove(p,at.subtract(p.position()));
     }

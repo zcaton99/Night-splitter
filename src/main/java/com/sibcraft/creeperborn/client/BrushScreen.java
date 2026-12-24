@@ -135,7 +135,7 @@ public abstract class BrushScreen extends Screen {
             ClientPlayNetworking.send(new BrushNetwork.Save(book.revision(), index, new BrushDrawing(draft.name(), painting.clone())));
         }
 
-        @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+        @Override public void extractRenderState(GuiGraphicsExtractor gui) {
             gui.fill(0, 0, width, height, 0xA6191526);
             int rightEdge = right + controlWidth;
             int bottom = Math.min(height - 1, Math.max(top + side + 24, save.getY() + 35));
@@ -166,7 +166,7 @@ public abstract class BrushScreen extends Screen {
                 gui.fill(x + 2, y + 2, x + swatch - 2, y + swatch - 2, 0xFF000000 | BrushDrawing.COLORS[i]);
             }
             String hint = notice.isEmpty() ? "Draw with left click • Erase with right click" : notice;
-            int px = mouseX - right, py = mouseY - paletteY;
+            int px = gui.mouseX() - right, py = gui.mouseY() - paletteY;
             if (notice.isEmpty() && kind.horizontal()) hint = "Top view • draw the nose at the top";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.FIGHTER && draft.snakeProfile())
                 hint = "Side view • head left, leave gaps between snakes";
@@ -190,7 +190,7 @@ public abstract class BrushScreen extends Screen {
             }
             gui.text(font, font.plainSubstrByWidth(hint, rightEdge - left - 68), left + 68, top + side + 9, MUTED);
             save.active = !waiting && draft.valid(tier);
-            super.extractRenderState(gui, mouseX, mouseY, delta);
+            super.extractRenderState(gui);
         }
 
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -261,7 +261,7 @@ public abstract class BrushScreen extends Screen {
                 super(x, y, w, h, Component.literal("Drawing " + (index + 1)));
                 this.index = index;
             }
-            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor gui, int mx, int my, float delta) {
+            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor gui) {
                 int x = getX(), y = getY();
                 boolean filled = index < book.drawings().size() && index < BrushDrawing.capacity(tier);
                 gui.fill(x, y, x + width, y + height, index == selected && filled ? 0xED846551 : 0xC826213B);
@@ -335,7 +335,7 @@ public abstract class BrushScreen extends Screen {
             return true;
         }
 
-        @Override public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float delta) {
+        @Override public void extractRenderState(GuiGraphicsExtractor gui) {
             gui.fill(0, 0, width, height, 0x43150E25);
             center(gui, "Sketchbook  •  " + book.drawings().size() + "/" + BrushDrawing.capacity(tier), cx, 8, GOLD);
             for (int y = -orbitY; y <= orbitY; y++) {
@@ -358,7 +358,7 @@ public abstract class BrushScreen extends Screen {
             String message = confirmDelete == selected ? "Delete this saved drawing and clear its summon slots?"
                 : notice.isEmpty() ? "Select a painting, then choose a summon key." : notice;
             center(gui, message, cx, height - 14, MUTED);
-            super.extractRenderState(gui, mx, my, delta);
+            super.extractRenderState(gui);
         }
     }
 }
