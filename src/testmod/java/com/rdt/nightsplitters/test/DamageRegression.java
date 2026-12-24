@@ -168,6 +168,8 @@ public final class DamageRegression implements ModInitializer {
             check(!launch.isInFlight(jumper), "Physical landing restores ground pursuit");
             check(!jumper.isIgnoringFallDamageFromCurrentImpulse(),
                 "Physical landing clears pounce protection");
+            jumper.causeFallDamage(8.0, 1.0F, level.damageSources().fall());
+            check(jumper.getHealth() < before, "A subsequent ordinary fall can damage the spider");
             System.out.println("POUNCE_PHYSICS_PASS height=" + height + " peak=" + peak);
         }
     }

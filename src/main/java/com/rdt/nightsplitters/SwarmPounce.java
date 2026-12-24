@@ -14,6 +14,10 @@ public final class SwarmPounce {
     public boolean isInFlight(CaveSpider spider) {
         if (inFlight && (spider.onGround() || spider.isInWater() || spider.isInLava())) {
             inFlight = false;
+            // A short landing may leave the vanilla impulse active in 26.4.
+            if (spider.isIgnoringFallDamageFromCurrentImpulse()) {
+                spider.resetCurrentImpulseContext();
+            }
         }
         return inFlight;
     }
@@ -37,7 +41,7 @@ public final class SwarmPounce {
         spider.getNavigation().stop();
         spider.getMoveControl().strafe(0.0F, 0.0F);
         spider.resetFallDistance();
-        // Vanilla impulse protection discounts the pounce height, then expires on landing.
+        // Vanilla impulse protection discounts the height gained during the pounce.
         // Falling below the launch height can still cause ordinary cliff-fall damage.
         spider.setIgnoreFallDamageFromCurrentImpulse(true, spider.position());
         spider.setOnGround(false);
