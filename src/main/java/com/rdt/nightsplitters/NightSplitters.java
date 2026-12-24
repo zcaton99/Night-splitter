@@ -9,13 +9,13 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -106,7 +106,7 @@ public final class NightSplitters implements ModInitializer {
                     ctx.getSource().sendSuccess(() -> Component.literal("Removed " + count + " loaded swarm spiders."), true);
                     return count;
                 }))));
-        LOG.info("Night Splitters initialized for Minecraft 26.3 (dedicated and integrated server)");
+        LOG.info("Night Splitters initialized");
     }
 
     private boolean night(ServerLevel level) {
