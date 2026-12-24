@@ -73,10 +73,11 @@ public final class CreeperbornClient implements ClientModInitializer {
     private void cancel(){if(holding()||StringVisuals.controlling())send(8,0);java.util.Arrays.fill(held,false);waitingForRelease=true;}
     private void changeSelection(){boolean wasHolding=holding();cancel();waitingForRelease=wasHolding;}
     @Override public void onInitializeClient(){
-        net.minecraft.client.renderer.entity.EntityRenderers.register(
-            (net.minecraft.core.WritableRegistry<net.minecraft.client.renderer.entity.EntityRendererProvider<?>>)
-                net.minecraft.client.registry.BuiltInClientRegistries.ENTITY_RENDERER,
-            com.sibcraft.creeperborn.PaintedCreation.TYPE, PaintedCreationRenderer::new);
+        net.minecraft.core.Registry.register(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER,
+            net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(com.sibcraft.creeperborn.PaintedCreation.TYPE),
+            (net.minecraft.client.renderer.entity.EntityRendererProvider<com.sibcraft.creeperborn.PaintedCreation>)
+                PaintedCreationRenderer::new);
         BrushScreen.register();
         ClientPlayNetworking.registerGlobalReceiver(com.sibcraft.creeperborn.EarthLiftPayload.TYPE,
             (payload, context) -> EarthLiftVisuals.start(payload, context.client()));
