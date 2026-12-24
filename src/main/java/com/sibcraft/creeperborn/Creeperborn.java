@@ -2,8 +2,8 @@ package com.sibcraft.creeperborn;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -21,7 +21,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -177,13 +177,13 @@ public final class Creeperborn implements ModInitializer {
                 nationCommand.then(command);
             }
             root.then(nationCommand);
-            root.then(Commands.literal("reset").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            root.then(Commands.literal("reset").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx->{var p=ctx.getSource().getPlayerOrException();PlayerReset.apply(p);chat(p,"Creeperborn reset: elements, fruits, Holy Bag, mastery and power items cleared. Ordinary gear and XP kept.");return 1;})
                 .then(Commands.argument("player",net.minecraft.commands.arguments.EntityArgument.player()).executes(ctx->{var p=net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player");PlayerReset.apply(p);ctx.getSource().sendSuccess(()->Component.literal("Creeperborn reset for "+p.getName().getString()+". Ordinary gear and XP kept."),true);return 1;})));
             root.then(Commands.literal("formoff").executes(ctx->{var p=ctx.getSource().getPlayerOrException();FormCarry.cancel(p);chat(p,"Transformation ended.");return 1;}));
-            root.then(Commands.literal("testholybag").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.holyBag());return 1;}));
-            root.then(Commands.literal("testdragon").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(ThreeHeadedDragon.active())return 0;ThreeHeadedDragon.begin((ServerLevel)p.level(),p.position().add(0,6,24),1);return 1;}));
-            root.then(Commands.literal("canceldragon").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).executes(ctx->{ThreeHeadedDragon.dismiss(ctx.getSource().getServer());return 1;}));
+            root.then(Commands.literal("testholybag").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.holyBag());return 1;}));
+            root.then(Commands.literal("testdragon").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(ThreeHeadedDragon.active())return 0;ThreeHeadedDragon.begin((ServerLevel)p.level(),p.position().add(0,6,24),1);return 1;}));
+            root.then(Commands.literal("canceldragon").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(ctx->{ThreeHeadedDragon.dismiss(ctx.getSource().getServer());return 1;}));
             var bagCommand=Commands.literal("bag").executes(ctx->{HolyBag.show(ctx.getSource().getPlayerOrException());return 1;});
             for(String fruit:Dark.FRUITS)bagCommand.then(Commands.literal(fruit).executes(ctx->{var p=ctx.getSource().getPlayerOrException();chat(p,HolyBag.select(p,fruit));return 1;}));
             root.then(bagCommand);
@@ -213,8 +213,8 @@ public final class Creeperborn implements ModInitializer {
                 return 1;
             }));
             root.then(Commands.literal("cast").executes(ctx -> { ServerPlayer p = ctx.getSource().getPlayerOrException(); say(p, ABILITIES.cast(p)); return 1; }));
-            root.then(Commands.literal("move").then(Commands.argument("slot", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
-                ServerPlayer p = ctx.getSource().getPlayerOrException(); int index = IntegerArgumentType.getInteger(ctx, "slot") - 1;
+            root.then(Commands.literal("move").then(Commands.argument("slot", IntegerArgument.integer(1, 3)).executes(ctx -> {
+                ServerPlayer p = ctx.getSource().getPlayerOrException(); int index = IntegerArgument.getInteger(ctx, "slot") - 1;
                 ABILITIES.move(p, index); Element e = Progress.selected(p); say(p, "Move " + (index + 1) + (e == null ? "" : ": " + e.moves[index])); return 1;
             })));
             var element = Commands.literal("element");
@@ -223,17 +223,17 @@ public final class Creeperborn implements ModInitializer {
             }));
             root.then(element);
             var use = Commands.literal("use");
-            var mastery = Commands.literal("mastery").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+            var mastery = Commands.literal("mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
             for (Element e : Element.values()) {
-                use.then(Commands.literal(e.key()).then(Commands.argument("slot", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
+                use.then(Commands.literal(e.key()).then(Commands.argument("slot", IntegerArgument.integer(1, 3)).executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     if (!Progress.select(p,e)) { say(p, "Consume the " + e.title + " heart first."); return 0; }
-                    ABILITIES.move(p, IntegerArgumentType.getInteger(ctx, "slot") - 1); say(p, ABILITIES.cast(p)); return 1;
+                    ABILITIES.move(p, IntegerArgument.getInteger(ctx, "slot") - 1); say(p, ABILITIES.cast(p)); return 1;
                 })));
-                mastery.then(Commands.literal(e.key()).then(Commands.argument("tier", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
+                mastery.then(Commands.literal(e.key()).then(Commands.argument("tier", IntegerArgument.integer(1, 3)).executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     if (!Progress.unlocked(p,e)) { say(p, "Consume this heart first."); return 0; }
-                    Mastery.grant(p, e, IntegerArgumentType.getInteger(ctx, "tier")); say(p, e.title + " testing mastery set to " + Mastery.tier(p,e)); return 1;
+                    Mastery.grant(p, e, IntegerArgument.getInteger(ctx, "tier")); say(p, e.title + " testing mastery set to " + Mastery.tier(p,e)); return 1;
                 })));
             }
             root.then(use); root.then(mastery);
@@ -246,8 +246,8 @@ public final class Creeperborn implements ModInitializer {
                 ServerPlayer p = ctx.getSource().getPlayerOrException(); Villager v = nearestOwned(p);
                 if (v == null) return 0; GUARDIANS.release(p, v); say(p, "Guardian released; vanilla villager routines continue."); return 1;
             }));
-            var test = Commands.literal("testcreeper").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
-            var hearts = Commands.literal("testheart").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+            var test = Commands.literal("testcreeper").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
+            var hearts = Commands.literal("testheart").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
             for (Element e : Element.values()) {
                 test.then(Commands.literal(e.key()).executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException(); ServerLevel level = (ServerLevel)p.level();
@@ -259,13 +259,13 @@ public final class Creeperborn implements ModInitializer {
                 hearts.then(Commands.literal(e.key()).executes(ctx -> { Progress.give(ctx.getSource().getPlayerOrException(), Relics.heart(e)); return 1; }));
             }
             root.then(Commands.literal("door").then(Commands.literal("exit").executes(ctx->{say(ctx.getSource().getPlayerOrException(),DoorSpace.exit(ctx.getSource().getPlayerOrException()));return 1;})));
-            root.then(Commands.literal("doormastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{
+            root.then(Commands.literal("doormastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{
                     ServerPlayer p=ctx.getSource().getPlayerOrException();if(!DoorFruit.unlocked(p))return 0;
-                    DoorFruit.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));say(p,DoorFruit.status(p));return 1;
+                    DoorFruit.grant(p,IntegerArgument.getInteger(ctx,"tier"));say(p,DoorFruit.status(p));return 1;
                 })));
             root.then(Commands.literal("sharedfruits")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal("Shared fruit testing is "
                         + (FruitClaims.sharedFruitTesting() ? "on." : "off.")), false);
@@ -281,7 +281,7 @@ public final class Creeperborn implements ModInitializer {
                     ctx.getSource().sendSuccess(() -> Component.literal("Shared fruit testing is off. Existing fruit powers are kept. New duplicate claims are blocked."), true);
                     return 1;
                 })));
-            root.then(Commands.literal("testfruit").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+            root.then(Commands.literal("testfruit").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx -> { chat(ctx.getSource().getPlayerOrException(),"Usage: /creeperborn testfruit rubber|door|phoenix|lightning|dark|op|gravity|string|paw|tremor|love|sand|ice|magma|azure|tree|petal|glint|straw|brush"); return 0; })
                 .then(Commands.literal("fox").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.zoanFruit("fox"));return 1;}))
                 .then(Commands.literal("brush").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.brushFruit());return 1;}))
@@ -310,22 +310,22 @@ public final class Creeperborn implements ModInitializer {
                 .then(Commands.literal("phoenix").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.phoenixFruit());return 1;}))
                 .then(Commands.literal("lightning").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.lightningFruit());return 1;}))
                 .then(Commands.literal("dark").executes(ctx->{Progress.give(ctx.getSource().getPlayerOrException(),Relics.darkFruit());return 1;})));
-            root.then(Commands.literal("lightningmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{
+            root.then(Commands.literal("lightningmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{
                     var p=ctx.getSource().getPlayerOrException();if(!Lightning.unlocked(p))return 0;
-                    Lightning.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Lightning.status(p));return 1;
+                    Lightning.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Lightning.status(p));return 1;
                 })));
-            root.then(Commands.literal("phoenixmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{
+            root.then(Commands.literal("phoenixmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{
                     var p=ctx.getSource().getPlayerOrException();if(!Phoenix.unlocked(p))return 0;
-                    Phoenix.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));say(p,Phoenix.status(p));return 1;
+                    Phoenix.grant(p,IntegerArgument.getInteger(ctx,"tier"));say(p,Phoenix.status(p));return 1;
                 })));
             for(String fruit:Dark.FRUITS){
-                if(java.util.Set.of("gas","time","rubber","wild","brush").contains(fruit))root.then(Commands.literal(fruit+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var player=ctx.getSource().getPlayerOrException();if(!FruitClaims.owns(player, fruit)){chat(player,"Eat the "+fruit+" Creeper fruit first.");return 0;}Dark.grantFruit(player,fruit,IntegerArgumentType.getInteger(ctx,"tier"));chat(player,fruit+" mastery set to tier "+IntegerArgumentType.getInteger(ctx,"tier"));return 1;})));
+                if(java.util.Set.of("gas","time","rubber","wild","brush").contains(fruit))root.then(Commands.literal(fruit+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var player=ctx.getSource().getPlayerOrException();if(!FruitClaims.owns(player, fruit)){chat(player,"Eat the "+fruit+" Creeper fruit first.");return 0;}Dark.grantFruit(player,fruit,IntegerArgument.getInteger(ctx,"tier"));chat(player,fruit+" mastery set to tier "+IntegerArgument.getInteger(ctx,"tier"));return 1;})));
             }
-            root.then(Commands.literal("fruitmastery").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx -> {
-                    ServerPlayer p=ctx.getSource().getPlayerOrException();int tier=IntegerArgumentType.getInteger(ctx,"tier");
+            root.then(Commands.literal("fruitmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx -> {
+                    ServerPlayer p=ctx.getSource().getPlayerOrException();int tier=IntegerArgument.getInteger(ctx,"tier");
                     if(BrushPowers.unlocked(p)){BrushPowers.grant(p,tier);chat(p,BrushPowers.status(p));}
                     else if(WildPowers.unlocked(p)){WildPowers.grant(p,tier);chat(p,WildPowers.status(p));}
                     else if(GasPowers.unlocked(p)){GasPowers.grant(p,tier);chat(p,GasPowers.status(p));}
@@ -389,58 +389,58 @@ public final class Creeperborn implements ModInitializer {
             dark.then(Commands.literal("captures").executes(ctx->{for(var capture:Dark.captures(ctx.getSource().getPlayerOrException()))Dark.show(ctx.getSource().getPlayerOrException(),capture);return 1;}));
             for(String action:new String[]{"eat","materialize"})dark.then(Commands.literal(action)
                 .executes(ctx->{chat(ctx.getSource().getPlayerOrException(),Dark.decide(ctx.getSource().getPlayerOrException(),"",action.equals("eat")));return 1;})
-                .then(Commands.argument("token",StringArgumentType.word()).executes(ctx->{chat(ctx.getSource().getPlayerOrException(),Dark.decide(ctx.getSource().getPlayerOrException(),StringArgumentType.getString(ctx,"token"),action.equals("eat")));return 1;})));
+                .then(Commands.argument("token",StringArgument.word()).executes(ctx->{chat(ctx.getSource().getPlayerOrException(),Dark.decide(ctx.getSource().getPlayerOrException(),StringArgument.getString(ctx,"token"),action.equals("eat")));return 1;})));
             root.then(dark);
-            root.then(Commands.literal("darkmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Dark.unlocked(p))return 0;Dark.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Dark.status(p));return 1;})));
+            root.then(Commands.literal("darkmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Dark.unlocked(p))return 0;Dark.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Dark.status(p));return 1;})));
             test.then(Commands.literal("op").executes(ctx->{
                 var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();
                 Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;
                 c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignOp(c);
                 if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;
             }));
-            root.then(Commands.literal("opmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Op.unlocked(p))return 0;Op.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Op.status(p));return 1;})));
+            root.then(Commands.literal("opmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Op.unlocked(p))return 0;Op.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Op.status(p));return 1;})));
             test.then(Commands.literal("gravity").executes(ctx->{
                 var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();
                 Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;
                 c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignGravity(c);
                 if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;
             }));
-            root.then(Commands.literal("gravitymastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Gravity.unlocked(p))return 0;Gravity.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Gravity.status(p));chat(p,StringFruit.status(p));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
+            root.then(Commands.literal("gravitymastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Gravity.unlocked(p))return 0;Gravity.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Gravity.status(p));chat(p,StringFruit.status(p));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
             test.then(Commands.literal("string").executes(ctx->{
                 var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();
                 Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;
                 c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignString(c);
                 if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;
             }));
-            root.then(Commands.literal("stringmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!StringFruit.unlocked(p))return 0;StringFruit.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,StringFruit.status(p));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
+            root.then(Commands.literal("stringmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!StringFruit.unlocked(p))return 0;StringFruit.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,StringFruit.status(p));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
             for(String f:java.util.List.of("glint","straw","flame","buddha")){
-                root.then(Commands.literal(f+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!CelestialPowers.unlocked(p,f))return 0;CelestialPowers.grant(p,f,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,CelestialPowers.status(p,f));return 1;})));
+                root.then(Commands.literal(f+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!CelestialPowers.unlocked(p,f))return 0;CelestialPowers.grant(p,f,IntegerArgument.getInteger(ctx,"tier"));chat(p,CelestialPowers.status(p,f));return 1;})));
                 test.then(Commands.literal(f).executes(ctx->{var p=ctx.getSource().getPlayerOrException();var c=EntityTypes.CREEPER.create(p.level(),EntitySpawnReason.COMMAND);c.snapTo(p.getX()+3,p.getY(),p.getZ());FruitCreepers.assignCelestial(c,f);p.level().addFreshEntity(c);return 1;}));
             }
             for(String f:java.util.List.of("tree","petal")){
-                root.then(Commands.literal(f+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!NaturePowers.unlocked(p,f))return 0;NaturePowers.grant(p,f,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,NaturePowers.status(p,f));return 1;})));
+                root.then(Commands.literal(f+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!NaturePowers.unlocked(p,f))return 0;NaturePowers.grant(p,f,IntegerArgument.getInteger(ctx,"tier"));chat(p,NaturePowers.status(p,f));return 1;})));
                 test.then(Commands.literal(f).executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignNature(c,f);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
             }
-            root.then(Commands.literal("azuremastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Azure.unlocked(p))return 0;Azure.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,CelestialPowers.status(p,"glint"));chat(p,CelestialPowers.status(p,"straw"));chat(p,NaturePowers.status(p,"tree"));chat(p,NaturePowers.status(p,"petal"));chat(p,Azure.status(p));return 1;})));
+            root.then(Commands.literal("azuremastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Azure.unlocked(p))return 0;Azure.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,CelestialPowers.status(p,"glint"));chat(p,CelestialPowers.status(p,"straw"));chat(p,NaturePowers.status(p,"tree"));chat(p,NaturePowers.status(p,"petal"));chat(p,Azure.status(p));return 1;})));
             test.then(Commands.literal("azure").executes(ctx->{var p=ctx.getSource().getPlayerOrException();var l=(ServerLevel)p.level();var c=EntityTypes.CREEPER.create(l,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignAzure(c);if(!l.noCollision(c,c.getBoundingBox())||!l.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
             for(String f:java.util.List.of("ice","magma")){
                 test.then(Commands.literal(f).executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());if(f.equals("ice"))FruitCreepers.assignIce(c);else FruitCreepers.assignMagma(c);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
-                root.then(Commands.literal(f+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!ClimatePowers.unlocked(p,f))return 0;ClimatePowers.grant(p,f,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,ClimatePowers.status(p,f));return 1;})));
+                root.then(Commands.literal(f+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!ClimatePowers.unlocked(p,f))return 0;ClimatePowers.grant(p,f,IntegerArgument.getInteger(ctx,"tier"));chat(p,ClimatePowers.status(p,f));return 1;})));
             }
             for(String f:java.util.List.of("love","sand")){
                 test.then(Commands.literal(f).executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());if(f.equals("love"))FruitCreepers.assignLove(c);else FruitCreepers.assignSand(c);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
-                root.then(Commands.literal(f+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!PairPowers.unlocked(p,f))return 0;PairPowers.grant(p,f,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,PairPowers.status(p,f));return 1;})));
+                root.then(Commands.literal(f+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!PairPowers.unlocked(p,f))return 0;PairPowers.grant(p,f,IntegerArgument.getInteger(ctx,"tier"));chat(p,PairPowers.status(p,f));return 1;})));
             }
             test.then(Commands.literal("tremor").executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignTremor(c);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
-            root.then(Commands.literal("tremormastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Tremor.unlocked(p))return 0;Tremor.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
+            root.then(Commands.literal("tremormastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Tremor.unlocked(p))return 0;Tremor.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
             test.then(Commands.literal("paw").executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();Creeper c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignPaw(c);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
-            root.then(Commands.literal("pawmastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Paw.unlocked(p))return 0;Paw.grant(p,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
+            root.then(Commands.literal("pawmastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!Paw.unlocked(p))return 0;Paw.grant(p,IntegerArgument.getInteger(ctx,"tier"));chat(p,Paw.status(p));chat(p,Tremor.status(p));chat(p,PairPowers.status(p,"love"));chat(p,PairPowers.status(p,"sand"));chat(p,ClimatePowers.status(p,"ice"));chat(p,ClimatePowers.status(p,"magma"));return 1;})));
             for(String f:ZoanPowers.FRUITS){
-                root.then(Commands.literal(f+"mastery").requires(source->source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)).then(Commands.argument("tier",IntegerArgumentType.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!ZoanPowers.unlocked(p,f))return 0;ZoanPowers.grant(p,f,IntegerArgumentType.getInteger(ctx,"tier"));chat(p,ZoanPowers.status(p,f));return 1;})));
+                root.then(Commands.literal(f+"mastery").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).then(Commands.argument("tier",IntegerArgument.integer(1,3)).executes(ctx->{var p=ctx.getSource().getPlayerOrException();if(!ZoanPowers.unlocked(p,f))return 0;ZoanPowers.grant(p,f,IntegerArgument.getInteger(ctx,"tier"));chat(p,ZoanPowers.status(p,f));return 1;})));
                 test.then(Commands.literal(f).executes(ctx->{var p=ctx.getSource().getPlayerOrException();var c=EntityTypes.CREEPER.create(p.level(),EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignZoan(c,f);if(!p.level().noCollision(c,c.getBoundingBox())||!p.level().addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));
             }
             test.then(Commands.literal("brush").executes(ctx->{var p=ctx.getSource().getPlayerOrException();var level=(ServerLevel)p.level();var c=EntityTypes.CREEPER.create(level,EntitySpawnReason.COMMAND);if(c==null)return 0;c.snapTo(p.getX()+5,p.getY(),p.getZ());FruitCreepers.assignBrush(c);if(!level.noCollision(c,c.getBoundingBox())||!level.addFreshEntity(c)){FruitCreepers.unload(c);return 0;}return 1;}));

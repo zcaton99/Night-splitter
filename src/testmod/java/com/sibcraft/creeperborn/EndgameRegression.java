@@ -26,43 +26,38 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
         var first = player(level);
         var sibling = player(level);
         var third = player(level);
-        var dispatcher = server.getCommands().getDispatcher();
         var console = server.createCommandSourceStack();
         check(!FruitClaims.sharedFruitTesting() && eat(first, "rubber") && !eat(sibling, "rubber"),
             "A fresh world blocks duplicate fruits");
-        try {
-            dispatcher.execute("creeperborn sharedfruits on", console);
-            FruitClaims.load(server);
-            check(FruitClaims.sharedFruitTesting() && eat(sibling, "rubber")
-                && Rubber.unlocked(first) && Rubber.unlocked(sibling),
-                "Console enables shared ownership and the setting survives reload");
-            Rubber.grant(first, 3);
-            check(Rubber.tier(first) == 3 && Rubber.tier(sibling) == 1 && !eat(sibling, "door"),
-                "Shared copies have independent mastery and use ordinary fruit slots");
-            FruitClaims.load(server);
-            FruitClaims.reconcile(sibling);
-            check(Rubber.unlocked(sibling), "An additional owner keeps their fruit after reload and login");
+        check(CommandChecks.execute(server, console, "creeperborn sharedfruits on") == 1, "Shared fruits command succeeds");
+        FruitClaims.load(server);
+        check(FruitClaims.sharedFruitTesting() && eat(sibling, "rubber")
+            && Rubber.unlocked(first) && Rubber.unlocked(sibling),
+            "Console enables shared ownership and the setting survives reload");
+        Rubber.grant(first, 3);
+        check(Rubber.tier(first) == 3 && Rubber.tier(sibling) == 1 && !eat(sibling, "door"),
+            "Shared copies have independent mastery and use ordinary fruit slots");
+        FruitClaims.load(server);
+        FruitClaims.reconcile(sibling);
+        check(Rubber.unlocked(sibling), "An additional owner keeps their fruit after reload and login");
 
-            dispatcher.execute("creeperborn sharedfruits off", console);
-            FruitClaims.load(server);
-            check(!FruitClaims.sharedFruitTesting() && Rubber.unlocked(sibling) && !eat(third, "rubber"),
-                "Turning sharing off keeps existing powers and blocks new duplicate claims");
-            FruitClaims.releaseOnDeath(first);
-            check(Rubber.unlocked(sibling) && !FruitClaims.available() && !FruitClaims.canOffer("rubber") && !eat(third, "rubber"),
-                "The remaining shared owner still occupies the world claim after the original owner dies");
-            FruitClaims.releaseOnDeath(sibling);
-            check(eat(third, "rubber"), "The fruit becomes available once its last owner dies");
+        check(CommandChecks.execute(server, console, "creeperborn sharedfruits off") == 1, "Shared fruits command succeeds");
+        FruitClaims.load(server);
+        check(!FruitClaims.sharedFruitTesting() && Rubber.unlocked(sibling) && !eat(third, "rubber"),
+            "Turning sharing off keeps existing powers and blocks new duplicate claims");
+        FruitClaims.releaseOnDeath(first);
+        check(Rubber.unlocked(sibling) && !FruitClaims.available() && !FruitClaims.canOffer("rubber") && !eat(third, "rubber"),
+            "The remaining shared owner still occupies the world claim after the original owner dies");
+        FruitClaims.releaseOnDeath(sibling);
+        check(eat(third, "rubber"), "The fruit becomes available once its last owner dies");
 
-            dispatcher.execute("creeperborn sharedfruits on", console);
-            check(eat(sibling, "rubber"), "A player who lost a shared fruit can eat another copy");
-            FruitClaims.releaseOnDeath(sibling);
-            check(Rubber.unlocked(third) && !FruitClaims.owns(sibling, "rubber"),
-                "Death of the additional owner leaves the original owner's fruit intact");
-            FruitClaims.releaseOnDeath(third);
-            dispatcher.execute("creeperborn sharedfruits off", console);
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException error) {
-            throw new AssertionError("Shared fruit testing command failed", error);
-        }
+        check(CommandChecks.execute(server, console, "creeperborn sharedfruits on") == 1, "Shared fruits command succeeds");
+        check(eat(sibling, "rubber"), "A player who lost a shared fruit can eat another copy");
+        FruitClaims.releaseOnDeath(sibling);
+        check(Rubber.unlocked(third) && !FruitClaims.owns(sibling, "rubber"),
+            "Death of the additional owner leaves the original owner's fruit intact");
+        FruitClaims.releaseOnDeath(third);
+        check(CommandChecks.execute(server, console, "creeperborn sharedfruits off") == 1, "Shared fruits command succeeds");
     }
 
     static void run(MinecraftServer server){

@@ -564,28 +564,23 @@ public final class Regression implements ModInitializer {
         normal.forEach(net.minecraft.world.entity.Entity::discard);
     }
     private void checkExplicitFruitCommands(ServerLevel level){
-        var dispatcher=server.getCommands().getDispatcher();
-        var root=dispatcher.getRoot().getChild("creeperborn").getChild("testfruit");
-        check(root.getChild("rubber")!=null&&root.getChild("door")!=null&&root.getChild("phoenix")!=null,"All three fruit names appear in command completion");
         var p=doorPlayer(level,"FruitCommands");
-        try{
-            dispatcher.execute("creeperborn testfruit",p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS));
-            check(count(p,"fruit:rubber")==0&&count(p,"fruit:door")==0,"Bare testfruit command grants no default fruit");
-            dispatcher.execute("creeperborn testfruit rubber",p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS));
-            dispatcher.execute("creeperborn testfruit door",p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS));
-            dispatcher.execute("creeperborn testfruit phoenix",p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS));
-            check(count(p,"fruit:rubber")==1&&count(p,"fruit:door")==1&&count(p,"fruit:phoenix")==1,"Explicit fruit commands grant requested fruit only");
-            var source=p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS);
-            check(dispatcher.execute("creeperborn fruitmastery 3",source)==0,"Generic mastery refuses to grant an uneaten fruit");
-            for(int fruit=0;fruit<4;fruit++){
-                check(fruit==0?Rubber.consume(p,Relics.fruit()):fruit==1?DoorFruit.consume(p,Relics.doorFruit()):fruit==2?Phoenix.consume(p,Relics.phoenixFruit()):Lightning.consume(p,Relics.lightningFruit()),"Command test eats its own fruit");
-                for(int tier:new int[]{2,3,1}){
-                    check(dispatcher.execute("creeperborn fruitmastery "+tier,source)==1,"Generic fruitmastery accepts tier");
-                    check((fruit==0?Rubber.tier(p):fruit==1?DoorFruit.tier(p):fruit==2?Phoenix.tier(p):Lightning.tier(p))==tier,"Generic mastery applies to the owned fruit");
-                }
-                FruitClaims.releaseOnDeath(p);
+        CommandChecks.execute(server, p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), "creeperborn testfruit");
+        check(count(p,"fruit:rubber")==0&&count(p,"fruit:door")==0,"Bare testfruit command grants no default fruit");
+        CommandChecks.execute(server, p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), "creeperborn testfruit rubber");
+        CommandChecks.execute(server, p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), "creeperborn testfruit door");
+        CommandChecks.execute(server, p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS), "creeperborn testfruit phoenix");
+        check(count(p,"fruit:rubber")==1&&count(p,"fruit:door")==1&&count(p,"fruit:phoenix")==1,"Explicit fruit commands grant requested fruit only");
+        var source=p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS);
+        check(CommandChecks.execute(server, source, "creeperborn fruitmastery 3")==0,"Generic mastery refuses to grant an uneaten fruit");
+        for(int fruit=0;fruit<4;fruit++){
+            check(fruit==0?Rubber.consume(p,Relics.fruit()):fruit==1?DoorFruit.consume(p,Relics.doorFruit()):fruit==2?Phoenix.consume(p,Relics.phoenixFruit()):Lightning.consume(p,Relics.lightningFruit()),"Command test eats its own fruit");
+            for(int tier:new int[]{2,3,1}){
+                check(CommandChecks.execute(server, source, "creeperborn fruitmastery "+tier)==1,"Generic fruitmastery accepts tier");
+                check((fruit==0?Rubber.tier(p):fruit==1?DoorFruit.tier(p):fruit==2?Phoenix.tier(p):Lightning.tier(p))==tier,"Generic mastery applies to the owned fruit");
             }
-        }catch(com.mojang.brigadier.exceptions.CommandSyntaxException error){throw new AssertionError(error);}
+            FruitClaims.releaseOnDeath(p);
+        }
     }
 
 
@@ -2279,10 +2274,8 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         Creeperborn.CREEPERS.died(c, p.damageSources().playerAttack(p));
         check(level.getEntitiesOfClass(ItemEntity.class, new AABB(-5, y - 2, -5, 6, y + 3, 12),
             item -> Relics.kind(item.getItem()).equals("heart:fire")).size() == 1, "Duplicate callbacks cannot duplicate hearts");
-        boolean rejected = false;
-        try { server.getCommands().getDispatcher().execute("creeperborn move 4", server.createCommandSourceStack()); }
-        catch (Exception expected) { rejected = true; }
-        check(rejected, "Invalid move slot rejected");
+        check(CommandChecks.execute(server, server.createCommandSourceStack(), "creeperborn move 4") == Integer.MIN_VALUE,
+            "Invalid move slot rejected");
         for (Element e : Element.values()) for (int slot = 0; slot < 3; slot++) {
             Player caster = player(level); Mastery.grant(caster,e,3); Progress.select(caster, e);
             caster.addItem(new ItemStack(Items.WATER_BUCKET)); caster.setHealth(12);

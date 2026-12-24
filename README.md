@@ -4,7 +4,7 @@ An original Sibcraft mod: hunt rare elemental creepers, consume their hearts, ma
 
 ## First alpha scope
 
-Minecraft **26.3**, Java **25**, Fabric Loader **0.19.5+**, Fabric API **0.161.0+26.3**. Install the JAR on the server or in singleplayer. Install the same JAR on a Fabric client to get the optional combat keys. Vanilla clients can still connect and use commands. No resource pack is required. Test in a copied world. This prototype is not yet published to Modrinth.
+Minecraft **26.4.1**, Java **25**, Fabric Loader **0.20.1+**, Fabric API **0.170.1+26.4.1**. Install the JAR on the server or in singleplayer. Install the same JAR on a Fabric client to get the optional combat keys. Vanilla clients can still connect and use commands. No resource pack is required. Test in a copied world. This prototype is not yet published to Modrinth.
 
 - **2%** of unexamined vanilla creepers become a random Earth, Water, Fire, or Air creeper when loaded. Each creeper is checked only once; unloading/reloading does not reroll it. Existing unexamined creepers can also convert. Night Splitters' marked creepers are excluded.
 - Elemental creepers have visible names/particles and a short elemental attack every six seconds against their vanilla target within ten blocks. They retain normal creeper explosions. Hearts drop once only when a player kills one before it explodes.
@@ -210,7 +210,7 @@ Damage occurs once, when the narrow swept fist path first reaches a hostile mob;
 
 The matching Fabric client renders the stretched arm/fist using the caster's current skin, with classic/slim widths and sleeve visibility. The animation is a world-rendered effect visible from first person, third person, and other modded clients. Unmodified clients see vanilla display-block fallback visuals. Native player arm/item poses are retained in this first visual prototype, so first-person alignment and overlapping held-item poses need playtesting. No external assets or player textures are copied into the JAR.
 
-Automated checks exercise swept delayed hits, one-hit retraction, alternating hands, cleanup, and an unchanged body hitbox. Rendering is compiled against Minecraft 26.3 APIs; actual visuals and multiplayer appearance require in-game client testing. Use a copied world, compare tap/charged punches, switch camera views, try walls, and have a second player watch.
+Automated checks exercise swept delayed hits, one-hit retraction, alternating hands, cleanup, and an unchanged body hitbox. Rendering is compiled against Minecraft 26.4.1 APIs; actual visuals and multiplayer appearance require in-game client testing. Use a copied world, compare tap/charged punches, switch camera views, try walls, and have a second player watch.
 
 ## Later milestones
 
