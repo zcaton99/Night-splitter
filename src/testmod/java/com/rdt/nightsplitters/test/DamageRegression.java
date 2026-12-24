@@ -4,9 +4,11 @@ import com.mojang.authlib.GameProfile;
 import com.rdt.nightsplitters.SwarmPounce;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -18,6 +20,16 @@ import net.minecraft.world.level.GameType;
 public final class DamageRegression implements ModInitializer {
     @Override public void onInitialize() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            AtomicBoolean statusSucceeded = new AtomicBoolean();
+            var console = server.createCommandSourceStack()
+                .withCallback((success, result) -> statusSucceeded.set(success && result == 1));
+            server.getCommands().performPrefixedCommand(console, "nightsplitters status");
+            check(statusSucceeded.get(), "Console can run the Night Splitters status command");
+            statusSucceeded.set(false);
+            var unprivileged = console.withPermission(PermissionSet.NO_PERMISSIONS).withSuppressedOutput();
+            server.getCommands().performPrefixedCommand(unprivileged, "nightsplitters status");
+            check(!statusSucceeded.get(), "Night Splitters status requires operator permissions");
+
             ServerLevel level = server.overworld();
             server.setDifficulty(Difficulty.NORMAL, true);
             CaveSpider swarm = EntityTypes.CAVE_SPIDER.create(level, EntitySpawnReason.EVENT);
@@ -156,6 +168,8 @@ public final class DamageRegression implements ModInitializer {
             check(!launch.isInFlight(jumper), "Physical landing restores ground pursuit");
             check(!jumper.isIgnoringFallDamageFromCurrentImpulse(),
                 "Physical landing clears pounce protection");
+            jumper.causeFallDamage(8.0, 1.0F, level.damageSources().fall());
+            check(jumper.getHealth() < before, "A subsequent ordinary fall can damage the spider");
             System.out.println("POUNCE_PHYSICS_PASS height=" + height + " peak=" + peak);
         }
     }
