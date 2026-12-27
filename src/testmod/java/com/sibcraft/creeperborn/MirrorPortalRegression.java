@@ -70,6 +70,7 @@ final class MirrorPortalRegression {
         scoreboard.addPlayerToTeam(guest.getScoreboardName(), team);
         manage(owner, first, 0, first.name(), true);
         manage(owner, second, 0, second.name(), true);
+        MirrorPortals.disconnect(guest);
         cross(guest, first);
         check(Math.abs(guest.getX() - second.x()) < .01
             && Math.abs(guest.getZ() - second.z()) > 1, "One eligible destination instantly transports a teammate");
