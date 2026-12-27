@@ -27,8 +27,8 @@ final class MirrorPortalRegression {
         check(BrushPowers.consume(owner, Relics.brushFruit()), "The painter learns Brush");
         BrushPowers.grant(owner, 2);
 
-        int x = 40, y = 146, z = 8;
-        for (int dx = -2; dx <= 25; dx++) for (int dz = -4; dz <= 4; dz++) {
+        int x = 34, y = 146, z = 8;
+        for (int dx = -2; dx <= 13; dx++) for (int dz = -4; dz <= 4; dz++) {
             level.setBlockAndUpdate(new BlockPos(x + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());
             for (int dy = 0; dy < 4; dy++)
                 level.setBlockAndUpdate(new BlockPos(x + dx, y + dy, z + dz), Blocks.AIR.defaultBlockState());
@@ -44,13 +44,13 @@ final class MirrorPortalRegression {
                 && BrushPowers.summon(owner, 0).contains("1/4 mirrors"), "Summoning a saved painting places the first mirror");
 
         for (int i = 1; i <= 3; i++)
-            place(owner, level, x + i * 5, y, z, "Base " + i);
+            place(owner, level, x + i * 3, y, z, "Base " + i);
         var original = MirrorPortals.owned(owner).getFirst();
         manage(owner, original, 0, "Renamed Hall", false);
         check(MirrorPortals.owned(owner).getFirst().id().equals(original.id())
             && MirrorPortals.owned(owner).getFirst().name().equals("Renamed Hall"), "Renaming keeps a mirror's original placement order");
 
-        var result = place(owner, level, x + 20, y, z, "Base 4");
+        var result = place(owner, level, x + 12, y, z, "Base 4");
         check(result.contains("4/4 mirrors") && result.contains("Replaced Renamed Hall")
             && MirrorPortals.owned(owner).stream().map(MirrorPortals.Portal::name).toList()
                 .equals(List.of("Base 1", "Base 2", "Base 3", "Base 4")),
