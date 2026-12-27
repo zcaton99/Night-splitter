@@ -50,7 +50,8 @@ public final class MultiplayerServer implements ModInitializer {
    if(age>600)throw new AssertionError("Native clients did not acknowledge completion");
    return;
   }
-  if(ticks>7200)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);
+  // Two software-rendered clients can need more than six minutes to reach the final flight check.
+  if(ticks>8400)throw new AssertionError("Multiplayer scenario timeout at stage "+stage);
   ServerPlayer a=find("LanAlpha"),b=find("LanBeta");for(var p:server.getPlayerList().getPlayers())p.getFoodData().setFoodLevel(20);
   if(stage==0){if(a==null||b==null||!ServerPlayNetworking.canSend(a,MultiplayerProbe.TYPE)||!ServerPlayNetworking.canSend(b,MultiplayerProbe.TYPE))return;var l=server.overworld();for(int x=-4;x<=3;x++)for(int z=-2;z<=8;z++)l.setChunkForced(x,z,true);for(int x=-20;x<=20;x++)for(int z=-10;z<=30;z++)l.setBlock(new BlockPos(x,120,z),Blocks.STONE.defaultBlockState(),3);if(!brushAuditStarted){
       brushAuditStarted=true;
