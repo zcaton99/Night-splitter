@@ -33,7 +33,7 @@ public record BrushDrawing(String name, byte[] pixels) {
         SHOES("Worn shoes"), FLYING_SHOES("Flying shoes"),
         BLASTER("Held laser"), GUN("Held ink pistol"), SHOTGUN("Held ink shotgun"), ASSAULT("Held assault rifle"),
         SNIPER("Held sniper rifle"), LAUNCHER("Held rocket launcher"), SWORD("Held sword"), SPEAR("Held spear"), KNIFE("Held knife"), TRAMPOLINE("Bouncing trampoline"),
-        SCULPTURE("Living sculpture"), SIGIL("Painted sigil");
+        SCULPTURE("Living sculpture"), SIGIL("Painted sigil"), MIRROR_PORTAL("Mirror portal");
 
         public boolean hat() { return this == HAT || this == FLYING_HAT; }
         public boolean headwear() { return hat() || this == MASK || this == SCUBA; }
@@ -220,6 +220,7 @@ public record BrushDrawing(String name, byte[] pixels) {
 
     public Kind kind() {
         Set<String> words = words();
+        if (words.contains("mirror") && words.contains("portal")) return Kind.MIRROR_PORTAL;
         if (any(words, "sigil", "rune") || words.contains("spell") && words.contains("sign")) return Kind.SIGIL;
         if (any(words, "hide", "disguise", "costume")) return Kind.DISGUISE;
         boolean mask = any(words, "mask", "facemask", "goggles", "visor");

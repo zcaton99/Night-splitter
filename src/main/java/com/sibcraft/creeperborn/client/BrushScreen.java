@@ -182,6 +182,7 @@ public abstract class BrushScreen extends Screen {
             if (notice.isEmpty() && sigil != null) hint = sigil.effects().isEmpty()
                 ? "Sigil • paint a patch of spell color"
                 : "Aim at ground • " + sigil.description();
+            if (notice.isEmpty() && kind == BrushDrawing.Kind.MIRROR_PORTAL) hint = "Aim at dry ground • place an upright portal";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.BRIDGE) hint = "Face a gap with a level landing";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Face the ledge from open ground";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.JETPACK) hint = "Back view • draw the top at the top";

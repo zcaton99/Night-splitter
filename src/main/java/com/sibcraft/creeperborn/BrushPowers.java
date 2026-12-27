@@ -197,6 +197,13 @@ public final class BrushPowers {
         if (!drawing.valid(tier)) return "That drawing needs more Brush mastery.";
         ServerLevel level = (ServerLevel) player.level();
         Kind kind = drawing.kind();
+        if (kind == Kind.MIRROR_PORTAL) {
+            BlockHitResult ground = ray(player, 8, ClipContext.Fluid.NONE);
+            if (ground.getType() == HitResult.Type.MISS || ground.getDirection() != Direction.UP
+                    || !level.getFluidState(ground.getBlockPos().above()).isEmpty())
+                return "Aim at dry ground to place a mirror portal.";
+            return MirrorPortals.place(player, level, drawing, ground.getLocation(), player.getYRot());
+        }
         if (now(player) < savedTime(player, PaintingGroup.of(kind).readyTag())) return "Your brush is recovering.";
         ServerPlayer skinTarget = kind == Kind.DISGUISE ? skinTarget(level, drawing) : null;
         if (kind == Kind.DISGUISE && drawing.requestsPlayerSkin() && skinTarget == null)
@@ -536,12 +543,12 @@ public final class BrushPowers {
         return c != null && c.board == boat && c.body().hurtServer(c.level, source, amount);
     }
 
-    private static Display.BlockDisplay createArt(ServerLevel level, Player owner, BrushDrawing painting, Kind kind, Vec3 at, float yaw, int height) {
+    static Display.BlockDisplay createArt(ServerLevel level, Player owner, BrushDrawing painting, Kind kind, Vec3 at, float yaw, int height) {
         var art = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
         if (art == null) return null;
         art.setBlockState(Blocks.STONE.defaultBlockState());
         art.setCustomName(Component.literal(ART_PREFIX + kind.name() + "|" + height + "|" +
-            Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels()) + "|" + owner.getUUID()
+            Base64.getUrlEncoder().withoutPadding().encodeToString(painting.pixels()) + "|" + (owner == null ? "" : owner.getUUID())
             + (kind.ranged() ? "|" + (painting.automatic() ? "auto" : "semi")
                 + (painting.muzzleLeft() ? "-left" : "") + "|" + painting.scopeLength() : "")));
         art.setCustomNameVisible(false);
@@ -576,6 +583,7 @@ public final class BrushPowers {
             case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
             case SHOES, FLYING_SHOES -> { x = .33f; y = .34f; z = .45f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
+            case MIRROR_PORTAL -> { x = MirrorPortals.WIDTH; y = MirrorPortals.HEIGHT; z = .09f; }
             case SIGIL -> { x = width(kind); y = .035f; z = x; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .55f; y = .49f; z = .08f; }

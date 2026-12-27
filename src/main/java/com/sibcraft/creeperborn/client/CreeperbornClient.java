@@ -79,6 +79,7 @@ public final class CreeperbornClient implements ClientModInitializer {
             (net.minecraft.client.renderer.entity.EntityRendererProvider<com.sibcraft.creeperborn.PaintedCreation>)
                 PaintedCreationRenderer::new);
         BrushScreen.register();
+        MirrorPortalScreen.register();
         ClientPlayNetworking.registerGlobalReceiver(com.sibcraft.creeperborn.EarthLiftPayload.TYPE,
             (payload, context) -> EarthLiftVisuals.start(payload, context.client()));
         ClientPlayNetworking.registerGlobalReceiver(com.sibcraft.creeperborn.SelectionInfo.TYPE,(payload,context)->SelectionOverlay.show(payload.text(),payload.selection()));

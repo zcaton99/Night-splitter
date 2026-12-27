@@ -13,6 +13,12 @@ Minecraft **26.4.1**, Java **25**, Fabric Loader **0.20.1+**, Fabric API **0.170
 - Use **R** to cycle unlocked elements and **Z/X/C** to cast. Sneak-right-click the trident to cycle unlocked elements. `/creeperborn element earth|water|fire|air` selects directly. `/creeperborn move 1|2|3` selects a move. `/creeperborn cast` casts the selected move.
 - All player attacks target hostile mobs only. No PvP, friendly fire, terrain removal, placed fire, or permanent barriers in this alpha.
 
+## Brush Brush mirror portals
+
+Name a painting `mirror portal: Base`, bind it in the sketchbook, aim at dry ground, and summon it. Mirror portals persist across restarts and link your mirrors in the same dimension. Walk, jump, or fly through a mirror. With one eligible destination it sends you there immediately. With multiple destinations, choose by name and coordinates.
+
+Right-click your placed mirror to rename or delete it, see your mirror count, or allow scoreboard teammates. Mirrors are private by default. The placement limits at Brush mastery tiers 1–3 are **2, 4, and 8**. Placing another at the limit replaces the oldest placed mirror. Renaming keeps its place in that order.
+
 ## Brush Brush sigils
 
 Name a sketch with `sigil` or `rune`, then equip it on X, Hold X, C, or Hold C. Aim at dry ground and summon it. It arms after half a second, lasts until its ink expires, and casts once when an enemy steps on it. Friends and the painter can walk over it. Enemies can break it first.

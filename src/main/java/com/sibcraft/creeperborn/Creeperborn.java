@@ -47,6 +47,11 @@ public final class Creeperborn implements ModInitializer {
         CombatNetwork.init();
         PaintedCreation.register();
         BrushNetwork.init();
+        MirrorPortalNetwork.init();
+        ServerLifecycleEvents.SERVER_STARTING.register(MirrorPortals::load);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> MirrorPortals.clear());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+            (handler, server) -> MirrorPortals.disconnect(handler.player));
         ServerLifecycleEvents.SERVER_STARTING.register(BrushBook::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> BrushPowers.clear());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> BrushBook.clear());
@@ -81,6 +86,7 @@ public final class Creeperborn implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {Nations.clear();HolyBag.clear();ThreeHeadedDragon.clear(); WildPowers.clear();GasPowers.clear();TimePowers.clear();ZoanPowers.clear();FlightReconciliation.clear();CelestialPowers.clear();NaturePowers.clear(); DoorSpace.clear(); DoorFruit.clear(); Phoenix.clear(); Lightning.clear(); Dark.clear();Gravity.clear();StringFruit.clear();Paw.clear();Tremor.clear();PairPowers.clear();ClimatePowers.clear();Azure.clear();Op.clear(); Hearts.clear();FruitClaims.clear(); WaterRules.clear(); Rubber.clear(); FruitCreepers.clear(); ABILITIES.clear(); Mastery.clear(); CombatNetwork.clear(); GUARDIANS.clear(); CREEPERS.clear(); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             BrushPowers.tick(server);
+            MirrorPortals.tick(server);
             Nations.tick(server);ThreeHeadedDragon.tick(server);if(server.getTickCount()%200==0)HolyBag.save(server);WildPowers.tick(server);GasPowers.tick(server);TimePowers.tick(server);LuffyPowers.tick(server);ZoanPowers.tick(server);DoorSpace.tick(server); CombatNetwork.tick(server); WaterRules.tick(server); ABILITIES.tick(); Rubber.tick(server); Phoenix.tick(server); Lightning.tick(server); Dark.tick(server);Gravity.tick(server);StringFruit.tick(server);Paw.tick(server);Tremor.tick(server);PairPowers.tick(server);ClimatePowers.tick(server);Azure.tick(server);CelestialPowers.tick(server);NaturePowers.tick(server);Op.tick(server);Hearts.tick(server);for(var p:server.getPlayerList().getPlayers())FormCarry.tick(p);
             if (server.getTickCount() % 20 == 0) {Mastery.tick(server);DoorFruit.tick(server);for(var p:server.getPlayerList().getPlayers())Relics.refreshFruitModels(p);}
             if (server.getTickCount() % 10 == 0) { CREEPERS.tick(); GUARDIANS.tick(); }
@@ -137,6 +143,8 @@ public final class Creeperborn implements ModInitializer {
             return InteractionResult.SUCCESS;
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (player instanceof ServerPlayer serverPlayer && MirrorPortals.interact(serverPlayer, entity))
+                return InteractionResult.SUCCESS;
             InteractionResult fruit = useFruit(player, hand);
             if (fruit != InteractionResult.PASS) return fruit;
             InteractionResult caught=ZoanPowers.catchFish(player,hand,entity);if(caught!=InteractionResult.PASS)return caught;

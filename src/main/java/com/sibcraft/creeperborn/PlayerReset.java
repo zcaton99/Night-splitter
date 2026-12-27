@@ -30,6 +30,7 @@ public final class PlayerReset {
         BrushPowers.forget(p);
         BrushSigils.forget(p);
         BrushBook.reset(p);
+        MirrorPortals.reset(p);
         HolyBag.reset(p);
         FruitClaims.releaseSharedClaims(p);
         for(String fruit:Dark.FRUITS)if(p.getUUID().equals(FruitClaims.owner(fruit)))FruitClaims.setOwner(fruit,null);
