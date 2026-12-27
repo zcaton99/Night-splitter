@@ -587,8 +587,13 @@ final class BrushRegression {
         String jetpack = BrushPowers.summon(owner, 2);
         check(jetpack.contains("Worn jetpack"), "Equip a jetpack: " + jetpack);
         check(owner.getAbilities().flying, "Jetpack grants flight");
-        check(BrushPowers.attachedPosition(BrushDrawing.Kind.JETPACK, owner, 1).z < owner.getZ(),
-            "Jetpack anchors behind the owner");
+        var jetpackArt = level.getEntitiesOfClass(Display.BlockDisplay.class, owner.getBoundingBox().inflate(3),
+            art -> art.getCustomName() != null && art.getCustomName().getString().startsWith(BrushPowers.ART_PREFIX + "JETPACK|"))
+            .getFirst();
+        var behind = jetpackArt.position().subtract(owner.getPosition(1));
+        var forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, owner.getViewYRot(1));
+        check(behind.dot(forward) < -.30 && Math.abs(behind.y - .77) < .01,
+            "Jetpack anchors behind the owner at torso height");
         BrushPowers.summon(owner, 2);
         check(BrushBook.save(owner, BrushBook.get(owner).revision(), 7,
                 new BrushDrawing("Flying hat", ladder().pixels())).isEmpty(), "Save a flying hat");
