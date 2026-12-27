@@ -164,6 +164,7 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
         all.forEach(Entity::discard);ThreeHeadedDragon.clear();ThreeHeadedDragon.load(server);
         sharedFruitTesting(server);
         BrushRegression.run(l);
+        MirrorPortalRegression.run(server);
         HotfixRegression.run(server);System.out.println("CREEPERBORN_ENDGAME_REGRESSION_PASSED");
     }
 }

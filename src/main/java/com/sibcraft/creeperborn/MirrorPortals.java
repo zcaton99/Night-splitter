@@ -274,7 +274,7 @@ public final class MirrorPortals {
             && at.y < HEIGHT && at.y + playerHeight > 0;
     }
 
-    private static void tickPlayer(ServerPlayer player) {
+    static void tickPlayer(ServerPlayer player) {
         ServerLevel level = player.level();
         Position prior = previous.put(player.getUUID(), new Position(level, player.position()));
         Pending request = pending.get(player.getUUID());
