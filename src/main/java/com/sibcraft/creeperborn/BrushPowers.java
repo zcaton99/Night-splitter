@@ -327,6 +327,7 @@ public final class BrushPowers {
             player.setInvisible(true);
         }
         activate(player, drawing, slot, List.of(new Part(drawing, art, body)), board, tier);
+        if (ink != null) return drawing.name() + " — " + ink.label() + " • " + ink.description() + " • " + health + " HP";
         if (kind.barrier()) {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, body.getBoundingBox().inflate(12))) {
                 if (mob instanceof Enemy) mob.getNavigation().stop();
