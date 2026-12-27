@@ -733,5 +733,84 @@ final class BrushRegression {
                 && !owner.getAbilities().flying, "Testing reset releases Brush and clears its whole loadout");
         owner.discard();
         sibling.discard();
+        sigils(level);
+    }
+
+    private static void sigils(ServerLevel level) {
+        byte[] fire = new byte[BrushDrawing.PIXELS];
+        for (int row = 6; row < 16; row++) {
+            for (int col = 6; col < 16; col++) fire[row * BrushDrawing.SIZE + col] = 3;
+        }
+        fire[0] = 6;
+        var red = new BrushDrawing("Fire sigil", fire);
+        check(red.kind() == BrushDrawing.Kind.SIGIL
+                && BrushSigilInk.read(red, 1).effects().equals(java.util.List.of(BrushSigilInk.Color.FIRE)),
+            "A tiny blue accent does not add a spell to a fire sigil");
+        byte[] trap = fire.clone();
+        int[] colors = {3, 6, 8, 4, 9};
+        for (int row = 6; row < 16; row++) {
+            for (int col = 6; col < 16; col++) trap[row * BrushDrawing.SIZE + col] = (byte) colors[(col - 6) / 2];
+        }
+        var rainbow = new BrushDrawing("Rainbow hand sigil", trap);
+        var advanced = BrushSigilInk.read(rainbow, 2);
+        check(advanced.trap() && !advanced.rainbow() && advanced.effects().size() == 2,
+            "Tier two earns a binding trap with its two dominant colors");
+        var mastered = BrushSigilInk.read(rainbow, 3);
+        check(mastered.rainbow() && mastered.binds() && mastered.effects().size() == 5,
+            "A detailed tier-three sigil with all five spell colors earns every effect");
+
+        Player painter = player(level);
+        check(BrushPowers.consume(painter, Relics.brushFruit()), "Learn Brush for a fresh sigil test");
+        BrushPowers.grant(painter, 3);
+        int x = 40, y = 142, z = 8;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 7; dz++) {
+            level.setBlockAndUpdate(new BlockPos(x + dx, y - 1, z + dz), Blocks.STONE.defaultBlockState());
+            for (int dy = 0; dy <= 3; dy++)
+                level.setBlockAndUpdate(new BlockPos(x + dx, y + dy, z + dz), Blocks.AIR.defaultBlockState());
+        }
+        painter.snapTo(x + .5, y, z + .5, 0, 40);
+        save(painter, rainbow);
+        check(BrushBook.equip(painter, BrushBook.get(painter).revision(), 0, 0).isEmpty(), "Equip the rainbow sigil");
+        String placed = BrushPowers.summon(painter, 0);
+        check(placed.contains("Rainbow binding trap"), "Place the rainbow sigil on dry ground: " + placed);
+        var pad = level.getEntitiesOfClass(PaintedCreation.class, painter.getBoundingBox().inflate(5)).getFirst();
+        var position = pad.position();
+        painter.snapTo(position, 0, 0);
+        clock(level, 11);
+        BrushPowers.tickPlayer(painter);
+        check(pad.isAlive(), "A painter stepping on their own sigil leaves it armed");
+
+        var target = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        target.setNoAi(true);
+        target.snapTo(position.add(0, 1, 0), 0, 0);
+        level.addFreshEntity(target);
+        BrushPowers.tickPlayer(painter);
+        check(pad.isAlive(), "An enemy passing above a sigil does not step on it");
+        target.snapTo(position, 0, 0);
+        BrushPowers.tickPlayer(painter);
+        check(pad.isRemoved() && Shackles.rooted(target) && target.isOnFire()
+                && target.hasEffect(net.minecraft.world.effect.MobEffects.POISON) && target.getHealth() < target.getMaxHealth(),
+            "The rainbow traps once and applies fire, poison and shock on contact");
+        target.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(.8, 0, 0));
+        check(target.position().distanceToSqr(position) < .001, "The rainbow bind holds an enemy in place");
+        clock(level, 39);
+        BrushSigils.tick();
+        check(Shackles.rooted(target), "The bind lasts for its full two seconds");
+        clock(level, 1);
+        BrushSigils.tick();
+        check(!Shackles.rooted(target) && target.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)
+                && target.getDeltaMovement().horizontalDistanceSqr() > 0,
+            "Release adds slowness and the delayed shock knockback");
+
+        target.snapTo(position.add(0, 0, 5), 0, 0);
+        painter.snapTo(x + .5, y, z + .5, 0, 40);
+        clock(level, 100);
+        check(BrushPowers.summon(painter, 0).contains("Rainbow binding trap"), "The sigil can be placed again after recharge");
+        var replacement = level.getEntitiesOfClass(PaintedCreation.class, painter.getBoundingBox().inflate(5)).getFirst();
+        check(replacement.hurtServer(level, target.damageSources().mobAttack(target), 100)
+                && replacement.isRemoved() && !Shackles.rooted(target), "An enemy can break a sigil without triggering its spells");
+        target.discard();
+        PlayerReset.apply(painter);
+        painter.discard();
     }
 }

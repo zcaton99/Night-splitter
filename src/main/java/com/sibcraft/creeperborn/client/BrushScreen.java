@@ -157,7 +157,9 @@ public abstract class BrushScreen extends Screen {
             String label = kind.ranged() ? (draft.automatic() ? "Auto " : "Semi-auto ")
                 + kind.label.substring("Held ".length())
                 : kind == BrushDrawing.Kind.FIGHTER && draft.guarding() ? "Paint guard" : kind.label;
-            String modifier = draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
+            var sigil = kind == BrushDrawing.Kind.SIGIL ? com.sibcraft.creeperborn.BrushSigilInk.read(draft, tier) : null;
+            if (sigil != null) label = sigil.label();
+            String modifier = sigil != null ? "" : draft.effect() == BrushDrawing.Effect.NONE ? "" : " + " + draft.effect().label;
             gui.text(font, font.plainSubstrByWidth(label + modifier + "  •  Detail " + draft.detail() + "/6",
                 controlWidth), right, top + 34, GOLD);
             for (int i = 1; i < BrushDrawing.colors(tier); i++) {
@@ -177,6 +179,9 @@ public abstract class BrushScreen extends Screen {
             if (notice.isEmpty() && kind == BrushDrawing.Kind.DISGUISE)
                 hint = draft.playerSkinName().isEmpty() && !draft.requestsPlayerSkin()
                     ? "Paint what you want to look like" : "Match a skin with Hide as player <username>";
+            if (notice.isEmpty() && sigil != null) hint = sigil.effects().isEmpty()
+                ? "Sigil • paint a patch of spell color"
+                : "Aim at ground • " + sigil.description();
             if (notice.isEmpty() && kind == BrushDrawing.Kind.BRIDGE) hint = "Face a gap with a level landing";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.STAIRS) hint = "Face the ledge from open ground";
             if (notice.isEmpty() && kind == BrushDrawing.Kind.JETPACK) hint = "Back view • draw the top at the top";
@@ -186,7 +191,10 @@ public abstract class BrushScreen extends Screen {
                 hint = "Leave blank space between separate fighters";
             if (notice.isEmpty() && px >= 0 && py >= 0 && px < swatch * 7 && py < swatch * 3) {
                 int hover = 1 + px / swatch + 7 * (py / swatch);
-                if (hover < BrushDrawing.colors(tier)) hint = BrushDrawing.PALETTE_NAMES[hover];
+                if (hover < BrushDrawing.colors(tier)) {
+                    var spell = sigil == null ? null : com.sibcraft.creeperborn.BrushSigilInk.Color.of(hover);
+                    hint = BrushDrawing.PALETTE_NAMES[hover] + (spell == null ? "" : " • " + spell.label);
+                }
             }
             gui.text(font, font.plainSubstrByWidth(hint, rightEdge - left - 68), left + 68, top + side + 9, MUTED);
             save.active = !waiting && draft.valid(tier);

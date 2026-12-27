@@ -64,9 +64,10 @@ public final class BrushPowers {
     }
 
     private enum PaintingGroup {
-        WEAPON, FIGHTER, BARRIER, FLIGHT, OTHER;
+        WEAPON, FIGHTER, BARRIER, FLIGHT, OTHER, SIGIL;
 
         static PaintingGroup of(Kind kind) {
+            if (kind == Kind.SIGIL) return SIGIL;
             if (kind.held()) return WEAPON;
             if (kind == Kind.FIGHTER) return FIGHTER;
             if (kind.barrier()) return BARRIER;
@@ -75,6 +76,7 @@ public final class BrushPowers {
         }
 
         boolean conflicts(PaintingGroup other) {
+            if (this == SIGIL || other == SIGIL) return this == other;
             return this == other || this == OTHER || other == OTHER;
         }
 
@@ -102,7 +104,7 @@ public final class BrushPowers {
     }
 
     private record Creation(Player player, ServerLevel level, BrushDrawing drawing, Kind kind, BrushDrawing.Effect effect, boolean automatic, boolean guarding, int slot,
-                            List<Part> parts, AbstractBoat board, long expires) {
+                            List<Part> parts, AbstractBoat board, long expires, long armedAt, BrushSigilInk ink) {
         Part firstPart() { return parts.getFirst(); }
         Display.BlockDisplay art() { return parts.getFirst().art; }
         PaintedCreation body() { return parts.getFirst().body; }
@@ -204,6 +206,8 @@ public final class BrushPowers {
         Creation ride = active(player, PaintingGroup.OTHER);
         if (player.isPassenger() && (ride == null || player.getVehicle() != ride.board))
             return "Get off your current ride first.";
+        BrushSigilInk ink = kind == Kind.SIGIL ? BrushSigilInk.read(drawing, tier) : null;
+        if (ink != null && ink.effects().isEmpty()) return "Paint a visible patch of red, blue, green, gold, or violet ink.";
         if (kind.structure()) return summonStructure(player, drawing, slot, tier);
         if (kind.footwear()) return summonShoes(player, drawing, slot, tier);
         Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
@@ -237,6 +241,12 @@ public final class BrushPowers {
             yaw = outward.toYRot();
         } else if (followsOwner(kind)) {
             at = attachedPosition(kind, player, 1);
+        } else if (kind == Kind.SIGIL) {
+            BlockHitResult hit = ray(player, 8 + 2 * tier, ClipContext.Fluid.NONE);
+            if (hit.getType() == HitResult.Type.MISS || hit.getDirection() != Direction.UP
+                    || !level.getFluidState(hit.getBlockPos().above()).isEmpty())
+                return "Aim at dry ground to place your sigil.";
+            at = hit.getLocation().add(0, .025, 0);
         } else {
             BlockHitResult ground = kind == Kind.TRAMPOLINE
                 ? ray(player, 8 + 8 * tier, ClipContext.Fluid.NONE) : null;
@@ -337,7 +347,9 @@ public final class BrushPowers {
 
     private static void activate(Player player, BrushDrawing drawing, int slot, List<Part> parts, AbstractBoat board, int tier) {
         Kind kind = drawing.kind();
+        BrushSigilInk ink = kind == Kind.SIGIL ? BrushSigilInk.read(drawing, tier) : null;
         long seconds = switch (kind) {
+            case SIGIL -> ink.rainbow() ? 45 : 30 + 10 * tier;
             case BOARD, BOOST_BOARD, FLIGHT, JETPACK, SCUBA, FLYING_HAT, FLYING_SHOES -> 20 + 15 * tier + drawing.detail() * 4;
             case LADDER, STAIRS, BRIDGE, SCULPTURE, TRAMPOLINE, WALL, FENCE, HAT, MASK, SHOES -> 25 + 10 * tier;
             default -> 10 + 5 * tier + drawing.detail();
@@ -345,9 +357,9 @@ public final class BrushPowers {
         PaintingGroup group = PaintingGroup.of(kind);
         creations.computeIfAbsent(player.getUUID(), ignored -> new java.util.EnumMap<>(PaintingGroup.class))
             .put(group, new Creation(player, (ServerLevel)player.level(), drawing, kind, drawing.effect(),
-            kind.ranged() && drawing.automatic(), kind == Kind.FIGHTER && drawing.guarding(), slot, new java.util.ArrayList<>(parts), board, now(player) + 20 * seconds));
-        player.causeFoodExhaustion(1);
-        storeTime(player, group.readyTag(), now(player) + 30);
+            kind.ranged() && drawing.automatic(), kind == Kind.FIGHTER && drawing.guarding(), slot, new java.util.ArrayList<>(parts), board, now(player) + 20 * seconds, now(player) + 10, ink));
+        player.causeFoodExhaustion(ink != null && ink.rainbow() ? 4 : 1);
+        storeTime(player, group.readyTag(), now(player) + (ink != null && ink.rainbow() ? 100 : 30));
         Mastery.set(player, "cb_brush_uses_", Mastery.get(player, "cb_brush_uses_") + 1);
         Mastery.set(player, "cb_brush_time_", Mastery.get(player, "cb_brush_time_") + 45 + 5 * drawing.detail());
     }
@@ -488,6 +500,7 @@ public final class BrushPowers {
             case BOARD, BOOST_BOARD, FLIGHT -> 1.65f;
             case FIGHTER, TANK -> .95f;
             case TRAMPOLINE -> 2.4f;
+            case SIGIL -> (float)(2 * BrushSigils.RADIUS);
             case WALL, FENCE -> 3.6f;
             case BLASTER, GUN, SHOTGUN, ASSAULT, SNIPER, LAUNCHER, SWORD, KNIFE, SPEAR, HAT, FLYING_HAT, MASK, SCUBA -> .58f;
             case LADDER, STAIRS, SHIELD, MIRROR -> .95f;
@@ -502,6 +515,7 @@ public final class BrushPowers {
             case HAT, FLYING_HAT, MASK, SCUBA -> .48f;
             case LADDER, STAIRS -> height;
             case TANK -> 1.1f;
+            case SIGIL -> .23f;
             case SHIELD, MIRROR -> 1.4f;
             case WALL -> 2.4f;
             case FENCE -> 1.5f;
@@ -561,6 +575,7 @@ public final class BrushPowers {
             case MASK, SCUBA -> { x = .55f; y = .47f; z = .13f; }
             case SHOES, FLYING_SHOES -> { x = .33f; y = .34f; z = .45f; }
             case TRAMPOLINE -> { x = 2.4f; y = .16f; z = 2.4f; }
+            case SIGIL -> { x = width(kind); y = .035f; z = x; }
             case WALL, FENCE -> { x = width(kind); y = bodyHeight(kind, 0); z = .36f; }
             case BLASTER, GUN -> { x = .55f; y = .49f; z = .08f; }
             case SHOTGUN -> { x = .92f; y = .61f; z = .15f; }
@@ -748,6 +763,7 @@ public final class BrushPowers {
     static void tick(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) tickPlayer(player);
         tickPellets();
+        BrushSigils.tick();
     }
 
     static void tickPlayer(Player player) {
@@ -758,12 +774,22 @@ public final class BrushPowers {
     }
 
     private static void tickCreation(Player player, Creation c, long time) {
-        boolean withElement = c.kind == Kind.FIGHTER && !player.entityTags().contains("cb_mode_fruit")
+        boolean withElement = (c.kind == Kind.FIGHTER || c.kind == Kind.SIGIL) && !player.entityTags().contains("cb_mode_fruit")
             && Progress.selected(player) != null && unlocked(player) && Dark.matches(player, "brush");
         if (c.player != player || player.level() != c.level || !available(player)
                 || !(selected(player) || withElement) || time >= c.expires
                 || c.parts.stream().anyMatch(part -> part.art.isRemoved() || !part.body.isAlive()) || c.board != null && (c.board.isRemoved() || player.getVehicle() != c.board)) {
             finish(c);
+            return;
+        }
+        if (c.kind == Kind.SIGIL) {
+            if (time < c.armedAt) return;
+            Vec3 origin = c.art().position();
+            LivingEntity target = BrushSigils.steppedOn(player, c.level, origin);
+            if (target != null) {
+                finish(c);
+                BrushSigils.cast(player, target, c.level, origin, c.ink);
+            }
             return;
         }
         if (c.kind.footwear()) {
@@ -1192,12 +1218,14 @@ public final class BrushPowers {
     }
 
     static void forget(Player player) {
+        BrushSigils.forget(player);
         cancelInput(player);
         for (Creation creation : List.copyOf(activePaintings(player).values())) finish(creation);
         recover(player);
     }
 
     static void clear() {
+        BrushSigils.clear();
         for (Map<PaintingGroup, Creation> paintings : List.copyOf(creations.values()))
             for (Creation c : List.copyOf(paintings.values())) finish(c);
         presses.clear();
