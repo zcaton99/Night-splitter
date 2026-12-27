@@ -1218,7 +1218,6 @@ public final class BrushPowers {
     }
 
     static void forget(Player player) {
-        BrushSigils.forget(player);
         cancelInput(player);
         for (Creation creation : List.copyOf(activePaintings(player).values())) finish(creation);
         recover(player);

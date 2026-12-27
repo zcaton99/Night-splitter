@@ -13,6 +13,12 @@ Minecraft **26.4.1**, Java **25**, Fabric Loader **0.20.1+**, Fabric API **0.170
 - Use **R** to cycle unlocked elements and **Z/X/C** to cast. Sneak-right-click the trident to cycle unlocked elements. `/creeperborn element earth|water|fire|air` selects directly. `/creeperborn move 1|2|3` selects a move. `/creeperborn cast` casts the selected move.
 - All player attacks target hostile mobs only. No PvP, friendly fire, terrain removal, placed fire, or permanent barriers in this alpha.
 
+## Brush Brush sigils
+
+Name a sketch with `sigil` or `rune`, then equip it on X, Hold X, C, or Hold C. Aim at dry ground and summon it. It arms after half a second, lasts until its ink expires, and casts once when an enemy steps on it. Friends and the painter can walk over it. Enemies can break it first.
+
+Red burns, blue slows, green poisons, gold shocks and pushes, and violet binds. Neutral ink is decorative. A sigil uses its two largest spell-color groups. At mastery tier 2, a detailed sketch with at least three prominent groups also binds. At tier 3, use all five groups in a detailed sketch to apply every effect at reduced strength. The rainbow trap binds for two seconds, then slows and pushes on release. It uses four times as much food exhaustion and takes five seconds to recharge.
+
 ## Combat controls and mastery
 
 Press **B** to toggle elemental combat (starts OFF). **R** cycles through unlocked elements in Earth → Water → Fire → Air order; **Shift + R** cycles backward. **Z/X/C** cast moves 1/2/3 for the selected element. The server selects the element and shows its name and move list onscreen when cycling. Normal movement, jumping, sprinting, weapon attacks, and offhand swap remain available. Hold **X** with Air selected to repeat Air Step. **V** is free for voice chat. All five bindings can be changed in Options → Controls → Key Binds → Creeperborn Combat; resolve conflicts with other mods there. Keys are ignored while menus/chat are open. The mode resets OFF after disconnecting.

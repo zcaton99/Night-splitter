@@ -10,7 +10,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class BrushSigils {
@@ -37,7 +39,9 @@ public final class BrushSigils {
                 entity -> eligible(owner, entity) && !entity.isPassenger()
                     && entity.getY() >= position.y - .20 && entity.getY() <= position.y + .19)) {
             double candidate = target.distanceToSqr(position);
-            if (candidate >= distance) continue;
+            if (candidate >= distance || level.clip(new ClipContext(position.add(0, .12, 0),
+                    target.position().add(0, .12, 0), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, target)).getType() != HitResult.Type.MISS) continue;
             closest = target;
             distance = candidate;
         }

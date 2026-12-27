@@ -28,6 +28,7 @@ public final class PlayerReset {
         GasPowers.resetGrace(p);Azure.resetGrace(p);Paw.resetGrace(p);Tremor.resetGrace(p);NaturePowers.resetGrace(p);
         CelestialPowers.resetGrace(p);PairPowers.resetGrace(p);ClimatePowers.resetGrace(p);Phoenix.resetGrace(p);
         BrushPowers.forget(p);
+        BrushSigils.forget(p);
         BrushBook.reset(p);
         HolyBag.reset(p);
         FruitClaims.releaseSharedClaims(p);

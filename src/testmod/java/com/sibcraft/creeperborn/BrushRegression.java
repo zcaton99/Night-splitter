@@ -788,17 +788,17 @@ final class BrushRegression {
         check(pad.isAlive(), "An enemy passing above a sigil does not step on it");
         target.snapTo(position, 0, 0);
         BrushPowers.tickPlayer(painter);
-        check(pad.isRemoved() && Shackles.rooted(target) && target.isOnFire()
+        check(pad.isRemoved() && BrushSigils.rooted(target) && target.isOnFire()
                 && target.hasEffect(net.minecraft.world.effect.MobEffects.POISON) && target.getHealth() < target.getMaxHealth(),
             "The rainbow traps once and applies fire, poison and shock on contact");
         target.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(.8, 0, 0));
         check(target.position().distanceToSqr(position) < .001, "The rainbow bind holds an enemy in place");
         clock(level, 39);
         BrushSigils.tick();
-        check(Shackles.rooted(target), "The bind lasts for its full two seconds");
+        check(BrushSigils.rooted(target), "The bind lasts for its full two seconds");
         clock(level, 1);
         BrushSigils.tick();
-        check(!Shackles.rooted(target) && target.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)
+        check(!BrushSigils.rooted(target) && target.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)
                 && target.getDeltaMovement().horizontalDistanceSqr() > 0,
             "Release adds slowness and the delayed shock knockback");
 
@@ -808,7 +808,7 @@ final class BrushRegression {
         check(BrushPowers.summon(painter, 0).contains("Rainbow binding trap"), "The sigil can be placed again after recharge");
         var replacement = level.getEntitiesOfClass(PaintedCreation.class, painter.getBoundingBox().inflate(5)).getFirst();
         check(replacement.hurtServer(level, target.damageSources().mobAttack(target), 100)
-                && replacement.isRemoved() && !Shackles.rooted(target), "An enemy can break a sigil without triggering its spells");
+                && replacement.isRemoved() && !BrushSigils.rooted(target), "An enemy can break a sigil without triggering its spells");
         target.discard();
         PlayerReset.apply(painter);
         painter.discard();
