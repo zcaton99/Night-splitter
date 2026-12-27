@@ -125,6 +125,10 @@ public final class EndgameRegression implements net.fabricmc.api.ModInitializer 
         ThreeHeadedDragon.damage((LivingEntity)body,l.damageSources().playerAttack(p),100);
         check(l.getEntitiesOfClass(ItemEntity.class,new AABB(-100,0,-100,100,400,100)).stream().filter(v->Relics.kind(v.getItem()).equals("holy_bag")).count()==1,"Repeated death processing cannot duplicate the bag");
         for(String fruit:Dark.FRUITS)FruitClaims.setOwner(fruit,null);
+        for (int dx = -1; dx <= 0; dx++) for (int dz = -1; dz <= 0; dz++) for (int dy = 0; dy < 3; dy++) {
+            l.setBlockAndUpdate(new net.minecraft.core.BlockPos(-8 + dx, 145 + dy, 24 + dz),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
         Player owner=player(l);owner.snapTo(-8,145,24);check(HolyBag.consume(owner,bags.getFirst().getItem()),"Holy Bag is consumed to permanently unlock collection");bags.getFirst().discard();
         check(Rubber.consume(owner,Relics.fruit()),"Bag user can consume first fruit");Rubber.grant(owner,3);
         check(ZoanPowers.consume(owner,Relics.zoanFruit("fox"),"fox"),"Bag user can collect a second non-Dark fruit");
