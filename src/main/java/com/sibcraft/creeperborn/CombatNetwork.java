@@ -146,7 +146,7 @@ public final class CombatNetwork {
                 else if(StringFruit.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"String — Z Slash / hold Whip | X Glide / hold Parasite | C Knight / hold Birdcage");}
                 else if(Gravity.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Gravity — Z Press / hold Wave | X Levitate / hold Rock Ride | C Orbit Guard / hold 3s Meteor");}
                 else if(Op.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Op-Op — Z Gamma Knife / hold ROOM | X Shock / hold Heart | C Shambles / hold Takt");}
-                else if(Lightning.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Lightning — Z: Bolt / hold 8s Judgment | X: Flash / hold Rush | C: Storm Form");}
+                else if(Lightning.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Lightning — Z: Bolt / hold 8s Judgment | X: Flash / hold Rush | C: Static Field / hold Storm Form");}
                 else if(Phoenix.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Phoenix — Z: Talon / hold Dive | X: Wings / hold Form | C: Healing Circle / hold Ally Blessing");}
                 else if(Rubber.unlocked(p)) { p.addTag("cb_mode_fruit"); Creeperborn.say(p,LuffyPowers.status(p)); }
                 else if(DoorFruit.unlocked(p)){p.addTag("cb_mode_fruit");Creeperborn.say(p,"Door-Door — Z: Passage | X: Rescue | C: Shared Passage");}

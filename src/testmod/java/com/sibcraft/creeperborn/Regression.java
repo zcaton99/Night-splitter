@@ -735,7 +735,7 @@ public final class Regression implements ModInitializer {
         check(CombatNetwork.selection(p)==7&&WaterRules.vulnerable(p),"Lightning uses fruit controls and inherits the water curse");
         check(!Phoenix.consume(p,Relics.phoenixFruit())&&!Lightning.consume(player(level),Relics.lightningFruit()),"Lightning obeys personal and world ownership limits");
         FruitClaims.load(server);check(Lightning.unlocked(p),"Lightning claim persists across reload");
-        check(Lightning.cast(p,1,0).contains("needs")&&Lightning.cast(p,2,0).contains("needs"),"Movement and Storm are mastery gated");
+        check(Lightning.cast(p,1,0).contains("needs")&&Lightning.cast(p,2,7).contains("needs"),"Movement and Storm are mastery gated");
         Zombie target=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.EVENT),chain=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.EVENT);
         target.snapTo(-12.5,y+26,20.5);chain.snapTo(-10.5,y+26,21.5);
         for(Zombie e:new Zombie[]{target,chain}){e.setNoAi(true);e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);level.addFreshEntity(e);}
@@ -787,7 +787,7 @@ public final class Regression implements ModInitializer {
         check(LightningBolts.wakeCount()==0,"Ordinary movement after Rush produces no wake");
         check(Lightning.ready(p,"rush")>level.getGameTime(),"Releasing Rush starts recovery");
         Lightning.grant(p,3);p.getFoodData().setFoodLevel(20);
-        check(Lightning.cast(p,2,0).startsWith("Storm Form!")&&Lightning.storm(p)&&p.getAbilities().flying,"Storm Form grants flight at tier three");
+        check(Lightning.cast(p,2,7).startsWith("Storm Form!")&&Lightning.storm(p)&&p.getAbilities().flying,"Storm Form grants flight at tier three");
         check(Lightning.duration(p)==1200&&Lightning.damage(p,p.damageSources().generic(),10)==5,"Unmastered Storm lasts sixty seconds and halves damage");
         target=EntityTypes.ZOMBIE.create(level,EntitySpawnReason.EVENT);target.snapTo(-12.5,y+26,30.5);target.setNoAi(true);
         target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
@@ -796,7 +796,7 @@ public final class Regression implements ModInitializer {
         check(Math.abs(target.getHealth()-86)<.001,"Storm aims powerful fourteen-damage strikes over twenty blocks");
         Lightning.end(p);check(!p.getAbilities().mayfly&&!p.getAbilities().flying,"Ending Storm restores original flight permissions");
         for(Element element:Element.values())Mastery.grant(p,element,3);
-        clock(level,level.getGameTime()+901);Lightning.cast(p,2,0);
+        clock(level,level.getGameTime()+901);Lightning.cast(p,2,7);
         check(Lightning.duration(p)==1800&&Lightning.storm(p),"All-four mastery extends Storm to ninety seconds");
         target.setHealth(100);target.damageCooldownTime=0;Lightning.cast(p,0,0);
         check(Math.abs(target.getHealth()-82.5)<.001,"Mastered Storm boosts strike damage by twenty-five percent");
@@ -807,10 +807,10 @@ public final class Regression implements ModInitializer {
         check(Math.abs(p.getHealth()-18)<.001,"All-four master can hurt Storm at half damage");
         Lightning.forget(p);FruitClaims.load(server);
         check(Lightning.unlocked(p)&&Lightning.tier(p)==3&&!p.getAbilities().mayfly&&Lightning.ready(p,"storm")>level.getGameTime(),"Logout keeps ownership/mastery and recovery without leaked flight");
-        Mastery.grant(p,Element.EARTH,2);clock(level,level.getGameTime()+901);p.getFoodData().setFoodLevel(20);Lightning.cast(p,2,0);
+        Mastery.grant(p,Element.EARTH,2);clock(level,level.getGameTime()+901);p.getFoodData().setFoodLevel(20);Lightning.cast(p,2,7);
         clock(level,level.getGameTime()+1201);Lightning.tickPlayer(p);
         check(!Lightning.storm(p)&&!p.getAbilities().mayfly,"Unmastered Storm expires at sixty seconds");
-        clock(level,level.getGameTime()+901);p.getFoodData().setFoodLevel(20);Lightning.cast(p,2,0);
+        clock(level,level.getGameTime()+901);p.getFoodData().setFoodLevel(20);Lightning.cast(p,2,7);
         level.setBlockAndUpdate(p.blockPosition().above(),Blocks.WATER.defaultBlockState());
         check(WaterRules.suppressed(p),"Lightning water curse returns without all-four mastery");
         WaterRules.apply(p);check(!Lightning.storm(p)&&!p.getAbilities().mayfly,"Submersion ends Storm and restores flight");
@@ -845,7 +845,7 @@ public final class Regression implements ModInitializer {
         clock(level,level.getGameTime()+301);Lightning.press(p,0);clock(level,level.getGameTime()+16);Lightning.tickPlayer(p);
         check(Lightning.chargeTicks(p)==0,"Missing heartbeat still cancels stale held input");
         p.getFoodData().setFoodLevel(20);Lightning.grant(p,3);
-        check(Lightning.cast(p,2,0).startsWith("Storm Form!"),"Low health does not block Storm Form");
+        check(Lightning.cast(p,2,7).startsWith("Storm Form!"),"Low health does not block Storm Form");
         target.setHealth(100);target.damageCooldownTime=0;
         holdJudgment(level,p,160);Lightning.release(p,0);
         check(Math.abs(target.getHealth()-60)<.001,"Storm Judgment retains its eight-second charge and damage");
@@ -870,6 +870,70 @@ public final class Regression implements ModInitializer {
             "Wake frames are accepted within their declared range");
         check(LightningBolts.variant("cb_lightning_bolt|2|30")==2&&LightningBolts.variant("cb_lightning_bolt|0|NaN")==-1,"Bolt metadata rejects invalid ray lengths");
         target.discard();FruitClaims.releaseOnDeath(p);Lightning.clear();
+    }
+
+    private void checkStaticField(ServerLevel level) {
+        Player caster = player(level);
+        double floorY = y + 31;
+        caster.snapTo(-12.5, floorY, 8.5);
+        for (int x = -17; x <= -8; x++) {
+            for (int z = 4; z <= 13; z++) {
+                level.setBlockAndUpdate(new BlockPos(x, (int)floorY - 1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        check(Lightning.consume(caster, Relics.lightningFruit()), "Static Field fixture can claim Lightning");
+
+        Lightning.press(caster, 2);
+        Lightning.release(caster, 2);
+        check(!Lightning.storm(caster), "Tapping C places a field without starting Storm Form");
+        check(Lightning.cast(caster, 2, 0).contains("recovering"), "Static Field uses its own cooldown");
+        long start = level.getGameTime();
+
+        Player victim = player(level);
+        victim.snapTo(-12.5, floorY, 13.5);
+        check(level.addFreshEntity(victim), "Static Field PvP fixture joins entity queries");
+        Zombie mob = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        mob.setNoAi(true);
+        mob.snapTo(-12.5, floorY, 9.5);
+        check(level.addFreshEntity(mob), "Static Field mob fixture joins entity queries");
+
+        caster.snapTo(-12.5, floorY, 3.5);
+        Lightning.tickPlayer(caster);
+        check(mob.getHealth() < 20 && mob.hasEffect(MobEffects.SLOWNESS),
+            "The planted field damages and slows a mob after its caster moves away");
+        check(victim.getHealth() == 20 && !victim.hasEffect(MobEffects.SLOWNESS),
+            "Players outside the ring are unaffected");
+        victim.snapTo(-11.5, floorY, 10.5);
+        clock(level, start + 4);
+        Lightning.tickPlayer(caster);
+        check(victim.getHealth() == 17 && victim.hasEffect(MobEffects.SLOWNESS),
+            "A player entering the field takes Lightning damage and Slowness");
+        victim.damageCooldownTime = 0;
+        clock(level, start + 8);
+        Lightning.tickPlayer(caster);
+        check(victim.getHealth() == 17, "The field respects each target's pulse cooldown");
+        clock(level, start + 24);
+        Lightning.tickPlayer(caster);
+        check(victim.getHealth() == 14, "The field pulses again after one second");
+
+        Lightning.grant(caster, 3);
+        Lightning.press(caster, 2);
+        clock(level, start + 31);
+        Lightning.release(caster, 2);
+        check(Lightning.storm(caster), "Holding C and releasing toggles Storm during Static Field recovery");
+        Lightning.press(caster, 2);
+        clock(level, start + 38);
+        Lightning.release(caster, 2);
+        check(!Lightning.storm(caster), "Holding C again ends Storm Form");
+
+        victim.damageCooldownTime = 0;
+        clock(level, start + 120);
+        Lightning.tickPlayer(caster);
+        check(victim.getHealth() == 14, "The field stops damaging targets after six seconds");
+        victim.discard();
+        mob.discard();
+        FruitClaims.releaseOnDeath(caster);
+        Lightning.clear();
     }
 
     private void checkRubberLightningCounter(ServerLevel level){
@@ -2146,6 +2210,7 @@ Azure.grant(p,2);check(Azure.kanaboSlashRange(p)==48,"Tier two increases lightni
         checkPhoenix(level);
         checkLightning(level);
         checkLightningChargeAndFlashes(level);
+        checkStaticField(level);
         checkRubberLightningCounter(level);
         checkDarkMoves(level);
         checkDarkCaptures(level);

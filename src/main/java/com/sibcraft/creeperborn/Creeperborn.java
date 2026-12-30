@@ -493,7 +493,7 @@ public final class Creeperborn implements ModInitializer {
         }else if(kind.equals("fruit:dark")){
             say(player,Dark.consume(player,stack)?"Dark unlocked! G selects fruit; Z Vortex/Grasp; X Mantle/Liberation; C Surge/Void Collapse.":"Dark may already be claimed, or both fruit slots are full.");
         }else if(kind.equals("fruit:lightning")){
-            say(player,Lightning.consume(player,stack)?"Lightning unlocked! G selects fruit; tap Z bolt, hold Z eight seconds Judgment; X electric movement, C Storm Form.":"Fruit slot full, or Lightning is already claimed.");
+            say(player,Lightning.consume(player,stack)?"Lightning unlocked! G selects fruit; tap Z bolt, hold Z eight seconds Judgment; X electric movement, tap C Static Field, hold C Storm Form.":"Fruit slot full, or Lightning is already claimed.");
         }else if(kind.equals("fruit:phoenix")){
             say(player,Phoenix.consume(player,stack)?"Phoenix unlocked! G selects fruit; Z attacks, X wings, hold X form, tap C healing circle; hold C ally blessing.":"Fruit slot full, or Phoenix is already claimed.");
         }else if(kind.equals("fruit:door")){

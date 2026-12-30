@@ -19,6 +19,7 @@ public final class Lightning {
     private static final class State {
         Player owner;ServerLevel level;int held=-1;long press,heartbeat,recent=-1000,attackReady,flareUntil,stormUntil,rushStart;
         boolean flight,granted,oldFlying;float oldSpeed;Vec3 last,rushTrail;
+        StaticField staticField;
     }
     private record View(int entity,int flags){}
     private static final Map<UUID,State> states=new HashMap<>();
@@ -56,7 +57,7 @@ public final class Lightning {
         for(String t:Set.copyOf(p.entityTags()))if(t.startsWith(prefix))p.removeTag(t);
         p.addTag(prefix+(now(p)+ticks));
     }
-    private static void credit(Player p){
+    static void credit(Player p){
         State s=state(p);if(now(p)-s.recent>=20)Mastery.set(p,"cb_lightning_uses_",uses(p)+1);s.recent=now(p);
     }
     public static void press(Player p,int move){
@@ -108,6 +109,14 @@ public final class Lightning {
             return "Flash Step! "+flashCharges(p)+"/"+flashCapacity(p)+" charges";
         }
         if(move==2){
+            if (held < 7) {
+                if (now(p) < ready(p, "static")) return "Static Field recovering.";
+                StaticField field = StaticField.place(p);
+                if (field == null) return "Aim at solid ground to place Static Field.";
+                s.staticField = field;
+                cooldown(p, "static", StaticField.COOLDOWN);
+                return "Static Field!";
+            }
             if(storm(p)){end(p);return "Storm Form ended.";}
             if(tier(p)<3)return "Storm Form needs 40 uses + one active hour.";
             if(now(p)<ready(p,"storm"))return "Storm Form recovering.";
@@ -237,7 +246,11 @@ public final class Lightning {
     }
     public static void tickPlayer(Player p){
         State s=state(p);long now=now(p);
-        if(!unlocked(p)||!p.isAlive()||p.isSpectator()||WaterRules.suppressed(p)||s.level!=null&&s.level!=p.level()){end(p);cancelInput(p);return;}
+        if(!unlocked(p)||!p.isAlive()||p.isSpectator()||WaterRules.suppressed(p)||s.level!=null&&s.level!=p.level()){
+            s.staticField = null;
+            end(p);cancelInput(p);return;
+        }
+        if (s.staticField != null && (Dark.suppressed(p) || !s.staticField.tick(p))) s.staticField = null;
         if(s.held>=0&&(!selected(p)||now>s.heartbeat))cancelInput(p);
         if(s.stormUntil>0&&(now>=s.stormUntil||tier(p)<3||p.getFoodData().getFoodLevel()<=6))end(p);
         if(s.held==0&&now-s.press>=7&&now%5==0){

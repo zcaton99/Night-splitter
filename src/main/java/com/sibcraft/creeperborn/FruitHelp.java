@@ -23,7 +23,7 @@ public final class FruitHelp {
             case "op"->Op.status(p)+" | Z Gamma Knife (aim to split in ROOM) / hold ROOM | X Shock / hold Heart | C Shambles / hold Takt";
             case "gravity"->Gravity.status(p)+" | Z Press / hold Wave | X Levitate / hold Rock Ride | C Orbit Guard / hold Meteor";
             case "string"->StringFruit.status(p)+" | Z Slash / hold Whip | X Glide / hold Parasite | C Knight / hold Birdcage";
-            case "lightning"->Lightning.status(p)+" | Z Bolt / hold Judgment | X Flash / hold Rush | C Storm Form";
+            case "lightning"->Lightning.status(p)+" | Z Bolt / hold Judgment | X Flash / hold Rush | C Field / hold Storm";
             case "phoenix"->Phoenix.status(p)+" | Z Talon / hold Dive | X Wings / hold Form | C Heal / hold Blessing";
             case "door"->DoorFruit.status(p)+" | Z Passage | X Rescue | C Shared Passage";
             default->f;
