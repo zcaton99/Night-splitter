@@ -874,9 +874,9 @@ public final class Regression implements ModInitializer {
 
     private void checkStaticField(ServerLevel level) {
         Player caster = player(level);
-        double floorY = y + 31;
-        caster.snapTo(-12.5, floorY, 8.5);
-        for (int x = -17; x <= -8; x++) {
+        double floorY = y + 34;
+        caster.snapTo(8.5, floorY, 8.5);
+        for (int x = 4; x <= 13; x++) {
             for (int z = 4; z <= 13; z++) {
                 level.setBlockAndUpdate(new BlockPos(x, (int)floorY - 1, z), Blocks.STONE.defaultBlockState());
             }
@@ -890,20 +890,20 @@ public final class Regression implements ModInitializer {
         long start = level.getGameTime();
 
         Player victim = player(level);
-        victim.snapTo(-12.5, floorY, 13.5);
+        victim.snapTo(8.5, floorY, 13.5);
         check(level.addFreshEntity(victim), "Static Field PvP fixture joins entity queries");
         Zombie mob = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
         mob.setNoAi(true);
-        mob.snapTo(-12.5, floorY, 9.5);
+        mob.snapTo(8.5, floorY, 9.5);
         check(level.addFreshEntity(mob), "Static Field mob fixture joins entity queries");
 
-        caster.snapTo(-12.5, floorY, 3.5);
+        caster.snapTo(8.5, floorY, 3.5);
         Lightning.tickPlayer(caster);
         check(mob.getHealth() < 20 && mob.hasEffect(MobEffects.SLOWNESS),
             "The planted field damages and slows a mob after its caster moves away");
         check(victim.getHealth() == 20 && !victim.hasEffect(MobEffects.SLOWNESS),
             "Players outside the ring are unaffected");
-        victim.snapTo(-11.5, floorY, 10.5);
+        victim.snapTo(9.5, floorY, 10.5);
         clock(level, start + 4);
         Lightning.tickPlayer(caster);
         check(victim.getHealth() == 17 && victim.hasEffect(MobEffects.SLOWNESS),
