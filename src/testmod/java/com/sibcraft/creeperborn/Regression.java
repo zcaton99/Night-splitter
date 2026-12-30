@@ -769,10 +769,22 @@ public final class Regression implements ModInitializer {
         check(Lightning.flashDestination(p,20).z<11.8,"Flash Step checks full body clearance before a wall");
         check(Lightning.cast(p,1,0).startsWith("Flash Step!")&&p.getZ()<11.8&&p.getZ()>8.5,"Flash Step moves to the last clear position");
         check(Lightning.flashCharges(p)==2,"One Flash Step spends one of three normal charges");
+        check(LightningBolts.wakeCount()==2,"Flash Step creates a branching wake along the completed jump");
+        p.snapTo(-12.5,y+26,11.65);
+        check(Lightning.cast(p,1,0).startsWith("No clear space")&&LightningBolts.wakeCount()==2&&Lightning.flashCharges(p)==2,
+            "Blocked Flash Step adds no wake and spends no charge");
+        for(int i=0;i<LightningBolts.WAKE_TICKS;i++)LightningBolts.tick();
+        check(LightningBolts.wakeCount()==0,"Flash Step wake expires after eight ticks");
         for(int dy=26;dy<=28;dy++)level.setBlockAndUpdate(new BlockPos(-13,(int)y+dy,12),Blocks.AIR.defaultBlockState());
         p.snapTo(-12.5,y+26,8.5);Lightning.press(p,1);clock(level,level.getGameTime()+7);Lightning.heartbeat(p);Lightning.tickPlayer(p);
         check(p.getDeltaMovement().z>1,"Held X starts fast forward Lightning Rush");
+        check(LightningBolts.wakeCount()==0,"Rush starts without drawing a trail before the player moves");
+        p.snapTo(-12.5,y+26,9.9);clock(level,level.getGameTime()+2);Lightning.heartbeat(p);Lightning.tickPlayer(p);
+        check(LightningBolts.wakeCount()==1,"Rush leaves a streak along the player's actual movement");
         Lightning.release(p,1);check(p.getDeltaMovement().lengthSqr()==0,"Releasing Rush stops its movement immediately");
+        for(int i=0;i<LightningBolts.WAKE_TICKS;i++)LightningBolts.tick();
+        p.snapTo(-12.5,y+26,10.5);Lightning.tickPlayer(p);
+        check(LightningBolts.wakeCount()==0,"Ordinary movement after Rush produces no wake");
         check(Lightning.ready(p,"rush")>level.getGameTime(),"Releasing Rush starts recovery");
         Lightning.grant(p,3);p.getFoodData().setFoodLevel(20);
         check(Lightning.cast(p,2,0).startsWith("Storm Form!")&&Lightning.storm(p)&&p.getAbilities().flying,"Storm Form grants flight at tier three");
@@ -854,6 +866,8 @@ public final class Regression implements ModInitializer {
         Lightning.forget(p);FruitClaims.load(server);check(Lightning.flashCharges(p)==0,"Logout cannot reset spent Flash Step charges");
         clock(level,level.getGameTime()+60);check(Lightning.flashCharges(p)==5,"Mastered Flash Step refills five charges");
         Mastery.grant(p,Element.EARTH,2);check(Lightning.flashCapacity(p)==3&&Lightning.flashCharges(p)==3,"Losing all-four mastery restores normal charge capacity");
+        check(LightningBolts.variant("cb_lightning_bolt|6|20")==6&&LightningBolts.variant("cb_lightning_bolt|7|20")==-1,
+            "Wake frames are accepted within their declared range");
         check(LightningBolts.variant("cb_lightning_bolt|2|30")==2&&LightningBolts.variant("cb_lightning_bolt|0|NaN")==-1,"Bolt metadata rejects invalid ray lengths");
         target.discard();FruitClaims.releaseOnDeath(p);Lightning.clear();
     }

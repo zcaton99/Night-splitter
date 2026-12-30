@@ -18,7 +18,7 @@ import net.minecraft.world.phys.*;
 public final class Lightning {
     private static final class State {
         Player owner;ServerLevel level;int held=-1;long press,heartbeat,recent=-1000,attackReady,flareUntil,stormUntil,rushStart;
-        boolean flight,granted,oldFlying;float oldSpeed;Vec3 last;
+        boolean flight,granted,oldFlying;float oldSpeed;Vec3 last,rushTrail;
     }
     private record View(int entity,int flags){}
     private static final Map<UUID,State> states=new HashMap<>();
@@ -68,7 +68,7 @@ public final class Lightning {
     }
     public static void heartbeat(Player p){State s=states.get(p.getUUID());if(s!=null&&s.held>=0)s.heartbeat=now(p)+15;}
     public static void cancelInput(Player p){State s=states.get(p.getUUID());if(s==null)return;
-        if(s.rushStart>0){cooldown(p,"rush",160);Rubber.impulse(p,Vec3.ZERO);}s.rushStart=0;s.held=-1;
+        if(s.rushStart>0){cooldown(p,"rush",160);Rubber.impulse(p,Vec3.ZERO);}s.rushStart=0;s.rushTrail=null;s.held=-1;
     }
     public static void release(Player p,int move){
         State s=states.get(p.getUUID());if(s==null||s.held!=move)return;
@@ -96,9 +96,14 @@ public final class Lightning {
             if(flashCharges(p)<=0)return "Flash Step recovering: "+((ready(p,"flash")-now(p)+19)/20)+"s.";
             Vec3 from=p.position(),to=flashDestination(p,20);
             if(to.distanceToSqr(from)<.25)return "No clear space to Flash Step.";
-            beam((ServerLevel)p.level(),p.getEyePosition(),to.add(0,p.getEyeHeight(),0),30);
-            if(p instanceof ServerPlayer sp)sp.teleportTo((ServerLevel)p.level(),to.x,to.y,to.z,Set.of(),p.getYRot(),p.getXRot(),false);
-            else p.snapTo(to.x,to.y,to.z);
+            if (p instanceof ServerPlayer sp) {
+                if (!sp.teleportTo((ServerLevel)p.level(), to.x, to.y, to.z, Set.of(), p.getYRot(), p.getXRot(), false)) {
+                    return "No clear space to Flash Step.";
+                }
+            } else {
+                p.snapTo(to.x, to.y, to.z);
+            }
+            LightningBolts.wake(p, from, p.position(), true);
             p.setDeltaMovement(Vec3.ZERO);Mastery.set(p,"cb_lightning_flash_spent_",Mastery.get(p,"cb_lightning_flash_spent_")+1);cooldown(p,"flash",60);credit(p);s.flareUntil=now(p)+10;
             return "Flash Step! "+flashCharges(p)+"/"+flashCapacity(p)+" charges";
         }
@@ -242,13 +247,21 @@ public final class Lightning {
         }
         if(s.held==1&&now-s.press>=7){
             if(tier(p)<2||p.isPassenger()||p.getFoodData().getFoodLevel()<=6||!selected(p)){cancelInput(p);}
-            else if(s.rushStart==0&&now>=ready(p,"rush"))s.rushStart=now;
+            else if (s.rushStart == 0 && now >= ready(p, "rush")) {
+                s.rushStart = now;
+                s.rushTrail = p.position();
+            }
             if(s.rushStart>0){
+                if ((now - s.rushStart) % 2 == 0) {
+                    Vec3 position = p.position();
+                    LightningBolts.wake(p, s.rushTrail, position, false);
+                    s.rushTrail = position;
+                }
                 if(now-s.rushStart>=60){cancelInput(p);Creeperborn.say(p,"Lightning Rush ended.");}
                 else{
                     Vec3 next=flashDestination(p,2),delta=next.subtract(p.position());
                     if(delta.lengthSqr()<.01)cancelInput(p);
-                    else{if(now==s.rushStart)credit(p);Rubber.impulse(p,delta.normalize().scale(Math.min(1.6,delta.length())));if(now%5==0)beam((ServerLevel)p.level(),p.getEyePosition(),p.getEyePosition().subtract(p.getLookAngle()),5);}
+                    else{if(now==s.rushStart)credit(p);Rubber.impulse(p,delta.normalize().scale(Math.min(1.6,delta.length())));}
                 }
             }
         }

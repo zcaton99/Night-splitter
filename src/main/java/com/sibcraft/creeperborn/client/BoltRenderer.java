@@ -1,4 +1,5 @@
 package com.sibcraft.creeperborn.client;
+import com.sibcraft.creeperborn.LightningBolts;
 import net.minecraft.client.model.geom.*;
 import net.minecraft.client.model.geom.builders.*;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -33,14 +34,24 @@ public final class BoltRenderer{
     }
     public static void submit(int variant,float length,PoseStack poses,SubmitNodeCollector nodes){
         if(!Float.isFinite(length)||length<.01f||length>128)return;
-        int phase=Math.floorMod(variant,3);
+        boolean wake = variant >= LightningBolts.WAKE_VARIANT;
+        int phase = wake ? variant - LightningBolts.WAKE_VARIANT : variant;
+        int segments = wake ? Math.clamp((int)Math.ceil(length * 4), 3, 12) : 12;
+        float amplitude = wake ? Math.min(.24f, length * .18f) : .24f;
+        float width = wake ? .047f - phase * .011f : .035f;
+        float branchReach = wake ? Math.min(.7f, length * .32f) : .7f;
         poses.pushPose();poses.scale(1,1/length,1);
         float px=0,py=0,pz=0;
-        for(int i=1;i<=12;i++){
-            float x=i==12?0:(float)Math.sin(i*2.1+phase*2)*.24f;
-            float y=i*length/12,z=i==12?0:(float)Math.cos(i*1.8+phase)*.14f;
-            segment(poses,nodes,px,py,pz,x,y,z,.035f);
-            if(i==4||i==8)segment(poses,nodes,x,y,z,x+(i==4?-.7f:.7f),y+Math.min(1.5f,length*.08f),z+.3f,.022f);
+        for (int i = 1; i <= segments; i++) {
+            float x = i == segments ? 0 : (float)Math.sin(i * 2.1 + phase * 2) * amplitude;
+            float y = i * length / segments;
+            float z = i == segments ? 0 : (float)Math.cos(i * 1.8 + phase) * amplitude * (.14f / .24f);
+            segment(poses, nodes, px, py, pz, x, y, z, width);
+            if (i == segments / 3 || i == segments * 2 / 3) {
+                float side = i == segments / 3 ? -branchReach : branchReach;
+                segment(poses, nodes, x, y, z, x + side, y + Math.min(1.5f, length * .08f),
+                    z + branchReach * (.3f / .7f), width * (.022f / .035f));
+            }
             px=x;py=y;pz=z;
         }
         poses.popPose();
